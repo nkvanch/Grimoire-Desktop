@@ -198,7 +198,7 @@ SheetResult setItemChoices(CharacterDocument& character, IdSource& ids, const st
     };
     if (!allowed(baseArmorChoices(*definition), choices.baseArmor))
         return finish(character, catalog, false, "\"" + choices.baseArmor + "\" is not a base armor this item can have.");
-    if (!allowed(baseWeaponChoices(*definition), choices.baseWeapon))
+    if (!allowed(baseWeaponChoices(*definition, catalog, textMember(character.entity(), "rulesetId")), choices.baseWeapon))
         return finish(character, catalog, false, "\"" + choices.baseWeapon + "\" is not a weapon this item can be.");
     if (!allowed(ammunitionKindChoices(*definition), choices.ammoKind))
         return finish(character, catalog, false, "\"" + choices.ammoKind + "\" is not a kind this ammunition can be.");

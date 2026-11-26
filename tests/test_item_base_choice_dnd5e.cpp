@@ -135,3 +135,28 @@ TEST_CASE("a magic weapon attacks with its chosen base's dice and its chosen bon
     REQUIRE(equipItem(doc, testsupport::ids(), "magic_ammunition", arrows, &srdItems()).changed);
     CHECK(bowDamage() == without + 3);
 }
+
+// backlog 2/07: a pack's weapon type is offered as a base, as its item (the phone's 894ff04): the chosen base attacks with that item
+TEST_CASE("a pack's weapon type is a base a magic weapon can have, by its item", "[items][weapon][base]") {
+    ItemCatalog catalog = srdItems();
+    catalog.setHomebrew("dnd5e.weapon_type", OrderedJson{{"id", "sky_blade"}, {"name", "Sky Blade"}, {"martial", true}, {"ranged", false}});
+    catalog.setHomebrew("item", OrderedJson{{"id", "sky_blade_item"}, {"name", "sky blade"}, {"rulesetId", "dnd5e-2024"}, {"properties", {"martial melee"}}});
+    catalog.setHomebrew("dnd5e.weapon_type", OrderedJson{{"id", "star_bow"}, {"name", "Star Bow"}, {"martial", true}, {"ranged", true}});
+    catalog.setHomebrew("item", OrderedJson{{"id", "star_bow"}, {"name", "Star Bow"}, {"rulesetId", "dnd5e-2024"}, {"properties", {"martial ranged"}}});
+    catalog.setHomebrew("dnd5e.weapon_type", OrderedJson{{"id", "name_only"}, {"name", "Name Only"}, {"martial", false}, {"ranged", false}});
+    auto has = [](const std::vector<std::string>& list, const char* id) { return std::find(list.begin(), list.end(), id) != list.end(); };
+    const auto any = baseWeaponChoices(item("magic_weapon"), &catalog, "dnd5e-2024");
+    CHECK(has(any, "sky_blade_item"));   // paired by name, offered by the item's id
+    CHECK(has(any, "star_bow"));
+    CHECK_FALSE(has(any, "name_only"));   // no item: offered nowhere
+    CHECK(has(any, "longsword"));
+    const auto melee = baseWeaponChoices(item("flame_tongue"), &catalog, "dnd5e-2024");
+    CHECK(has(melee, "sky_blade_item"));
+    CHECK_FALSE(has(melee, "star_bow"));   // "Any Melee Weapon"
+
+    CharacterDocument doc = testsupport::loadCharacter("synthetic/choices-5e24-fighter_2024-L8.json");
+    REQUIRE(addItem(doc, testsupport::ids(), "magic_weapon", &catalog).changed);
+    ItemChoices pick;
+    pick.baseWeapon = "sky_blade_item";
+    CHECK(setItemChoices(doc, testsupport::ids(), lastCopyOf(doc, "magic_weapon"), pick, &catalog).changed);
+}

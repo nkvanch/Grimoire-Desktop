@@ -6,9 +6,11 @@ the two read the same character files and content packs, and can sit at the same
 
 It is an early alpha. Expect rough edges, and please say what you find.
 
+The website, with what it does and how to use it: [nkvanch.github.io/Grimoire-Desktop](https://nkvanch.github.io/Grimoire-Desktop/).
+
 ## Download
 
-**Windows (64-bit) alpha:** [Download Grimoire-Desktop-0.1.0-alpha-windows-x64.zip](https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.0-alpha/Grimoire-Desktop-0.1.0-alpha-windows-x64.zip)
+**Windows (64-bit) alpha:** [Download Grimoire-Desktop-0.1.1-alpha-windows-x64.zip](https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.1-alpha/Grimoire-Desktop-0.1.1-alpha-windows-x64.zip)
 (about 62 MB), or open the [latest release](https://github.com/nkvanch/Grimoire-Desktop/releases/latest) for the checksum and what
 changed.
 

@@ -10,6 +10,7 @@
 #include "core/ruleset/dnd5e/rules/Hitpoints.h"
 #include "core/ruleset/dnd5e/rules/Rest.h"
 #include "core/ruleset/dnd5e/rules/WildShape.h"
+#include "core/ruleset/dnd5e/rules/WeaponMastery.h"
 #include "core/ruleset/dnd5e/ConditionLayout.h"
 #include "core/ruleset/dnd5e/Restrictions.h"
 #include "core/ruleset/dnd5e/Dnd5eFacts.h"
@@ -977,6 +978,13 @@ CardSet generateActionCards(const CharacterDocument& character, const ItemCatalo
         const std::string instId = hasStr(inst, "id") ? textMember(inst, "id") : std::string();
         // a magic weapon with a chosen base weapon is a weapon though its own record says nothing about one (baseWeaponChoices)
         const bool weapon = def && (isWeapon(itemEntryOf(*def)) || !textMember(inst, "baseWeapon").empty());
+        // a mastered weapon names its mastery; a magic weapon with a chosen base is that kind of weapon (the phone's actionCards.ts)
+        std::string masteryNote;
+        if (weapon) {
+            const std::string base = textMember(inst, "baseWeapon");
+            const std::string property = masteryPropertyFor(character, base.empty() ? itemId : base, catalog);
+            if (!property.empty()) masteryNote = "Mastery: " + capitalize(property);
+        }
         const OrderedJson* weaponAttack = nullptr;   // this copy's line in the attack list, when it has one
         for (const auto& a : arr(derived, "attackBonuses")) {
             if (!instId.empty() ? textMember(a, "instanceId") == instId : textMember(a, "id") == itemId) {
@@ -992,6 +1000,7 @@ CardSet generateActionCards(const CharacterDocument& character, const ItemCatalo
             bool damage = false;
             for (const auto& a : arr(*fi, "abilityEffects")) damage = damage || textMember(a, "type") == "damage";
             if (damage) hasAuthoredAttack = true;
+            if (damage && weapon && !masteryNote.empty()) card["layer3"] = masteryNote;
             if (damage && weapon && textMember(obj(*fi, "activation"), "actionType") == "action") {
                 card["isWeaponAttack"] = true;
                 stateDieRule(card, weaponAttack);
@@ -1021,6 +1030,7 @@ CardSet generateActionCards(const CharacterDocument& character, const ItemCatalo
                                  (dmgBonus != 0 ? fmtBonus(dmgBonus) : "") + " " + capitalize(textMember(*attack, "damageType")) + changedByText(*attack);
                 setAttackActivation(card, entity, "action", textMember(*attack, "type") == "ranged" ? "weapon range" : "5 feet");
                 card["isWeaponAttack"] = true;
+                if (!masteryNote.empty()) card["layer3"] = masteryNote;
                 stateDieRule(card, attack);
                 if (!instId.empty()) {
                     card["sourceKind"] = "item";

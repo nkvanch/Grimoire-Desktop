@@ -4,6 +4,8 @@
 #include "core/ruleset/dnd5e/content/Items.h"
 #include "core/io/CharacterDocument.h"
 #include "core/ruleset/dnd5e/rules/WeaponMastery.h"
+#include "core/ruleset/dnd5e/rules/Cards.h"
+#include "core/ruleset/dnd5e/rules/Sheet.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -89,4 +91,69 @@ TEST_CASE("masteryRuleText has an entry for every one of the 8 mastery propertie
         CHECK(rules.count(property) == 1);
         CHECK_FALSE(rules.at(property).empty());
     }
+}
+
+TEST_CASE("a pack weapon type is masterable through the pack item that carries its mastery, as on the phone", "[weaponmastery][req-C27]") {
+    ItemCatalog catalog = srdItems();
+    // paired by name (case-insensitive), since no item has the type's id
+    catalog.setHomebrew("dnd5e.weapon_type", OrderedJson{{"id", "sky_lance"}, {"name", "Sky Lance"}, {"martial", true}, {"ranged", false}});
+    catalog.setHomebrew("item", OrderedJson{{"id", "sky_lance_item"},
+                                            {"name", "sky lance"},
+                                            {"rulesetId", "dnd5e-2024"},
+                                            {"properties", {"martial melee", "finesse", "mastery: topple"}}});
+    // a type with no item that carries a mastery is offered nowhere
+    catalog.setHomebrew("dnd5e.weapon_type", OrderedJson{{"id", "plain_rod"}, {"name", "Plain Rod"}, {"martial", false}, {"ranged", false}});
+
+    CharacterDocument fighter = loadCharacter("synthetic/choices-5e24-fighter_2024-L8.json");   // capacity 4, rule "any"
+    setWeaponMasteryPicks(fighter, {"sky_lance", "plain_rod", "greataxe"}, &catalog);
+    CHECK(masteredWeaponIds(fighter, &catalog) == std::vector<std::string>{"sky_lance", "greataxe"});
+    CHECK(masteryPropertyFor(fighter, "sky_lance", &catalog) == "topple");
+    CHECK(masteryPropertyFor(fighter, "Sky Lance", &catalog) == "topple");
+    CHECK(masteryPropertyFor(fighter, "sky_lance_item", &catalog) == "topple");   // the paired item's own id
+
+    // the Rogue's rule reads finesse and light from the item's properties
+    CharacterDocument rogue = loadCharacter("synthetic/choices-5e24-rogue_2024-L8.json");
+    REQUIRE(weaponMasteryCapacity(rogue, &catalog) > 0);
+    setWeaponMasteryPicks(rogue, {"sky_lance"}, &catalog);
+    CHECK(masteredWeaponIds(rogue, &catalog) == std::vector<std::string>{"sky_lance"});
+}
+
+// backlog 2/07: a weapon card names its mastery, a magic weapon by the base the owner chose (the phone's 894ff04)
+TEST_CASE("a mastered weapon's card notes its mastery, a magic weapon's by its chosen base", "[weaponmastery][req-C27][cards]") {
+    ItemCatalog catalog = srdItems();
+    catalog.setHomebrew("dnd5e.weapon_type", OrderedJson{{"id", "sky_blade"}, {"name", "Sky Blade"}, {"martial", true}, {"ranged", false}});
+    OrderedJson skyBlade{
+        {"id", "sky_blade_item"}, {"name", "Sky Blade"}, {"rulesetId", "dnd5e-2024"}, {"properties", {"martial melee", "light", "mastery: push"}}};
+    skyBlade["features"] = OrderedJson::parse(R"([{"id": "sky_blade_attack", "name": "Sky Blade", "description": "martial melee weapon; 1d6 slashing damage.",
+        "source": {"kind": "item", "refId": "sky_blade_item"}, "level": null, "effects": [], "actions": [], "choices": [], "passive": false,
+        "activation": {"actionType": "action", "resourceCost": null, "range": "5 feet", "target": "single", "requiresSave": null},
+        "abilityEffects": [{"type": "damage", "dice": "1d6", "damageType": "slashing"}]}])");
+    catalog.setHomebrew("item", skyBlade);
+    CharacterDocument doc = loadCharacter("synthetic/choices-5e24-fighter_2024-L8.json");
+    setWeaponMasteryPicks(doc, {"dagger", "sky_blade"}, &catalog);
+    auto equipNew = [&](const std::string& itemId, const std::string& base) {
+        REQUIRE(addItem(doc, testsupport::ids(), itemId, &catalog).changed);
+        std::string copy;
+        for (const auto& i : doc.entity()["inventory"]["carried"])
+            if (i.value("itemId", std::string()) == itemId) copy = i.value("id", std::string());
+        if (!base.empty()) {
+            ItemChoices pick;
+            pick.baseWeapon = base;
+            REQUIRE(setItemChoices(doc, testsupport::ids(), copy, pick, &catalog).changed);
+        }
+        REQUIRE(equipItem(doc, testsupport::ids(), itemId, copy, &catalog).changed);
+        return copy;
+    };
+    auto layer3Of = [&](const std::string& instanceId) {
+        const CardSet set = generateActionCards(doc, &catalog);
+        for (const auto& card : set.cards)
+            if (card.value("sourceId", std::string()) == instanceId && card.value("isWeaponAttack", false)) return card.value("layer3", std::string());
+        return std::string("(no card)");
+    };
+    const std::string dagger = equipNew("dagger", "");
+    CHECK(layer3Of(dagger).find("Mastery: Nick") != std::string::npos);   // its own attack feature's card
+    const std::string plusOne = equipNew("magic_weapon", "dagger");
+    CHECK(layer3Of(plusOne).find("Mastery: Nick") != std::string::npos);   // the base it was given, not its own id
+    const std::string skyMagic = equipNew("magic_weapon", "sky_blade_item");
+    CHECK(layer3Of(skyMagic).find("Mastery: Push") != std::string::npos);   // a pack weapon as the base
 }

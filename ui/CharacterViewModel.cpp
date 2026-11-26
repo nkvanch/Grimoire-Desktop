@@ -766,10 +766,12 @@ void CharacterViewModel::refresh() {
     {
         weaponMastery_["capacity"] = weaponMasteryCapacity(*document_, &content());
         const auto& ruleText = masteryRuleText();
+        // a pack's weapon types are in the eligible list only (masteredWeaponIds keeps eligible ids), so each pick's row is read from there
+        const auto eligibleEntries = eligibleMasteryWeapons(*document_, &content());
         QVariantList mastered;
         for (const auto& id : masteredWeaponIds(*document_, &content())) {
-            const WeaponMasteryEntry* entry = weaponMasteryEntryFor(id);
-            if (!entry) continue;
+            const auto entry = std::find_if(eligibleEntries.begin(), eligibleEntries.end(), [&](const WeaponMasteryEntry& e) { return e.id == id; });
+            if (entry == eligibleEntries.end()) continue;
             QVariantMap row;
             row["id"] = QString::fromStdString(entry->id);
             row["name"] = QString::fromStdString(entry->name);
@@ -780,11 +782,11 @@ void CharacterViewModel::refresh() {
         }
         weaponMastery_["mastered"] = mastered;
         QVariantList eligible;
-        for (const auto* entry : eligibleMasteryWeapons(*document_, &content())) {
+        for (const auto& entry : eligibleEntries) {
             QVariantMap row;
-            row["id"] = QString::fromStdString(entry->id);
-            row["name"] = QString::fromStdString(entry->name);
-            row["mastery"] = QString::fromStdString(entry->mastery);
+            row["id"] = QString::fromStdString(entry.id);
+            row["name"] = QString::fromStdString(entry.name);
+            row["mastery"] = QString::fromStdString(entry.mastery);
             eligible.push_back(row);
         }
         weaponMastery_["eligible"] = eligible;

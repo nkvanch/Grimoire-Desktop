@@ -45,6 +45,42 @@ bool isEligibleForMastery(const WeaponMasteryEntry& entry, const std::string& ru
     return true;   // "any"
 }
 
+std::string lowered(std::string text) {
+    std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return text;
+}
+
+// The books' weapon kinds, then each pack weapon type (packWeapons, core/ruleset/dnd5e/content/Items.h) whose item carries a property
+// "mastery: <one of the 8>" (the books' 2024 Musket and Pistol carry theirs the same way); its finesse, light and the rest come from the
+// item too. The phone app does the same (the phone app).
+std::vector<WeaponMasteryEntry> masteryEntries(const CharacterDocument& character, const ItemCatalog* items) {
+    std::vector<WeaponMasteryEntry> out = weaponMasteryTable();
+    if (!items) return out;
+    for (const auto& pack : packWeapons(*items, textMember(character.entity(), "rulesetId"))) {
+        const OrderedJson& item = *pack.item;
+        if (!item.contains("properties") || !item["properties"].is_array()) continue;
+        WeaponMasteryEntry e;
+        for (const auto& p : item["properties"]) {
+            if (!p.is_string()) continue;
+            const std::string property = lowered(p.get<std::string>());
+            if (property.rfind("mastery:", 0) == 0) {
+                const auto start = property.find_first_not_of(' ', 8);
+                e.mastery = start == std::string::npos ? std::string() : property.substr(start);
+            } else {
+                e.properties.push_back(property);
+            }
+        }
+        if (!masteryRuleText().count(e.mastery)) continue;
+        e.id = pack.type.id;
+        e.name = pack.type.name;
+        e.itemId = textMember(item, "id");
+        e.category = pack.type.martial ? WeaponCategory::Martial : WeaponCategory::Simple;
+        e.kind = pack.type.ranged ? WeaponKind::Ranged : WeaponKind::Melee;
+        out.push_back(e);
+    }
+    return out;
+}
+
 bool truthyJson(const OrderedJson& value) {
     if (value.is_null()) return false;
     if (value.is_boolean()) return value.get<bool>();
@@ -166,13 +202,14 @@ std::vector<std::string> weaponMasteryRules(const CharacterDocument& character, 
     return {rules.begin(), rules.end()};
 }
 
-std::vector<const WeaponMasteryEntry*> eligibleMasteryWeapons(const CharacterDocument& character, const ItemCatalog* items) {
+std::vector<WeaponMasteryEntry> eligibleMasteryWeapons(const CharacterDocument& character, const ItemCatalog* items) {
     const auto rules = weaponMasteryRules(character, items);
-    std::vector<const WeaponMasteryEntry*> out;
-    for (const auto& entry : weaponMasteryTable()) {
+    std::vector<WeaponMasteryEntry> out;
+    if (rules.empty()) return out;
+    for (const auto& entry : masteryEntries(character, items)) {
         for (const auto& rule : rules) {
             if (isEligibleForMastery(entry, rule)) {
-                out.push_back(&entry);
+                out.push_back(entry);
                 break;
             }
         }
@@ -184,7 +221,7 @@ std::vector<std::string> masteredWeaponIds(const CharacterDocument& character, c
     const int capacity = weaponMasteryCapacity(character, items);
     if (capacity <= 0) return {};
     std::set<std::string> eligibleIds;
-    for (const auto* e : eligibleMasteryWeapons(character, items)) eligibleIds.insert(e->id);
+    for (const auto& e : eligibleMasteryWeapons(character, items)) eligibleIds.insert(e.id);
 
     std::vector<std::string> out;
     const OrderedJson& entity = character.entity();
@@ -202,17 +239,21 @@ std::vector<std::string> masteredWeaponIds(const CharacterDocument& character, c
 }
 
 std::string masteryPropertyFor(const CharacterDocument& character, const std::string& itemIdOrName, const ItemCatalog* items) {
-    const WeaponMasteryEntry* entry = weaponMasteryEntryFor(itemIdOrName);
-    if (!entry) return {};
+    if (itemIdOrName.empty()) return {};
+    const std::string normalized = normalizeWeaponId(itemIdOrName);
     const auto mastered = masteredWeaponIds(character, items);
-    if (std::find(mastered.begin(), mastered.end(), entry->id) == mastered.end()) return {};
-    return entry->mastery;
+    for (const auto& e : masteryEntries(character, items)) {
+        if (e.id != itemIdOrName && e.id != normalized && normalizeWeaponId(e.name) != normalized && (e.itemId.empty() || e.itemId != itemIdOrName)) continue;
+        if (std::find(mastered.begin(), mastered.end(), e.id) == mastered.end()) return {};
+        return e.mastery;
+    }
+    return {};
 }
 
 void setWeaponMasteryPicks(CharacterDocument& character, const std::vector<std::string>& picks, const ItemCatalog* items) {
     const int capacity = weaponMasteryCapacity(character, items);
     std::set<std::string> eligibleIds;
-    for (const auto* e : eligibleMasteryWeapons(character, items)) eligibleIds.insert(e->id);
+    for (const auto& e : eligibleMasteryWeapons(character, items)) eligibleIds.insert(e.id);
 
     std::vector<std::string> clean;
     std::set<std::string> seen;

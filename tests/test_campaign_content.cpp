@@ -200,3 +200,36 @@ TEST_CASE("a room's campaign rules name what a character holds that they do not 
     CHECK(roomPolicyIssues(character, nullptr, kInstalled).empty());   // no campaign linked
     CHECK(roomPolicyIssues(character, OrderedJson::parse(R"({"bannedPackIds":[],"bannedSubclassIds":[]})"), kInstalled).empty());
 }
+
+// Backlog 2/07: a campaign's banned subclasses count wherever its banned packages count (decision 8), with the room check's words, so the pickers,
+// the session log and the party list agree.
+TEST_CASE("a subclass the campaign bans is not allowed, in the pickers as in the party list", "[campaign][packages][backlog207]") {
+    Campaign c;
+    c.id = "c1";
+    c.name = "Ash Road";
+    c.party = {"hero"};
+    c.rules["bannedSubclassIds"] = OrderedJson::array({"school_of_moon"});
+    CampaignBook book;
+    book.campaigns.push_back(c);
+
+    const ContentPermission banned = contentPermissionFor(book, kInstalled, "hero", "subclass", "school_of_moon");
+    CHECK_FALSE(banned.allowed);
+    CHECK(banned.message == "\"Ash Road\": Ash Road does not allow this subclass");
+    CHECK(banned.campaignIds == std::vector<std::string>{"c1"});   // the campaign the log line goes to
+    CHECK(contentPermissionInCampaign(book, kInstalled, "c1", "subclass", "school_of_moon").campaignIds == std::vector<std::string>{"c1"});
+    CHECK(contentPermissionFor(book, kInstalled, "hero", "subclass", "school_of_stars").allowed);   // another subclass
+    CHECK(contentPermissionFor(book, kInstalled, "hero", "class", "school_of_moon").allowed);      // the ban is on subclasses only
+
+    OrderedJson choices = OrderedJson::parse(
+        R"([{"id":"sub","mode":"subclass","options":[{"id":"school_of_moon","label":"Moon","unmet":[]},{"id":"school_of_stars","label":"Stars","unmet":[]}]}])");
+    markCampaignRefusals(choices, [&](const std::string& type, const std::string& id) { return contentPermissionFor(book, kInstalled, "hero", type, id); });
+    CHECK(choices[0]["options"][0]["campaignRefusal"] == banned.message);
+    CHECK_FALSE(choices[0]["options"][1].contains("campaignRefusal"));
+
+    // the party list in a room says the same of the same subclass
+    const OrderedJson character = OrderedJson::parse(R"({"identity":{"classes":[{"classId":"wizard","subclassId":"school_of_moon","level":3}]}})");
+    const OrderedJson issues =
+        roomPolicyIssues(character, OrderedJson::parse(R"({"name":"Ash Road","bannedPackIds":[],"bannedSubclassIds":["school_of_moon"]})"), kInstalled);
+    REQUIRE(issues.size() == 1);
+    CHECK(banned.message == "\"Ash Road\": " + issues[0]["why"].get<std::string>());
+}

@@ -23,6 +23,17 @@ std::vector<std::string> packagesCarrying(const std::vector<InstalledPackage>& i
 ContentPermission contentPermission(const Campaign& campaign, const std::vector<InstalledPackage>& installed, const std::string& type, const std::string& id,
                                     const std::string& characterId) {
     ContentPermission out;
+    // the campaign's banned subclasses, in the room check's words (roomPolicyIssues), wherever the content comes from
+    if (type == "subclass" && campaign.rules.is_object() && campaign.rules.contains("bannedSubclassIds") && campaign.rules["bannedSubclassIds"].is_array()) {
+        for (const auto& banned : campaign.rules["bannedSubclassIds"]) {
+            if (banned.is_string() && banned.get<std::string>() == id) {
+                out.allowed = false;
+                out.message = "\"" + campaign.name + "\": " + campaign.name + " does not allow this subclass";
+                out.campaignIds = {campaign.id};
+                return out;
+            }
+        }
+    }
     const std::vector<std::string> carriers = packagesCarrying(installed, type, id);
     if (carriers.empty()) return out;   // not from a package: outside the policy
     const PackagePolicy policy = packagePolicyFromCampaignRules(campaign.rules);

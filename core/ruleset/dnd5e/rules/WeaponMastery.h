@@ -34,6 +34,7 @@ struct WeaponMasteryEntry {
     WeaponKind kind = WeaponKind::Melee;
     std::string mastery;                  // "cleave" | "graze" | "nick" | "push" | "sap" | "slow" | "topple" | "vex"
     std::vector<std::string> properties;  // "finesse" | "light" | "heavy" | "reach" | "thrown" | "two-handed" | "versatile" | "ammunition" | "loading"
+    std::string itemId;                   // a pack weapon type's paired item (its mastery and properties come from it); empty for the books'
 };
 
 const std::vector<WeaponMasteryEntry>& weaponMasteryTable();
@@ -47,11 +48,12 @@ const std::map<std::string, std::string>& masteryRuleText();
 int weaponMasteryCapacity(const CharacterDocument& character, const ItemCatalog* items);
 // eligibility rule keys ("melee" | "any" | "finesse_or_light") the character's own active features grant
 std::vector<std::string> weaponMasteryRules(const CharacterDocument& character, const ItemCatalog* items);
-// every weapon kind eligible under at least one of those rules
-std::vector<const WeaponMasteryEntry*> eligibleMasteryWeapons(const CharacterDocument& character, const ItemCatalog* items);
+// every weapon kind eligible under at least one of those rules: the books' table, then the catalog's pack weapon types whose paired
+// item carries a mastery (see masteryEntries in the .cpp)
+std::vector<WeaponMasteryEntry> eligibleMasteryWeapons(const CharacterDocument& character, const ItemCatalog* items);
 // the character's current picks, filtered to still-eligible ids within capacity (never mutates/deletes a stale pick)
 std::vector<std::string> masteredWeaponIds(const CharacterDocument& character, const ItemCatalog* items);
-// the mastery property usable with this item (an id or a display name), or "" if the weapon isn't mastered
+// the mastery property usable with this item (a weapon kind's id or name, or a pack type's paired item id), or "" if the weapon isn't mastered
 std::string masteryPropertyFor(const CharacterDocument& character, const std::string& itemIdOrName, const ItemCatalog* items);
 
 // stores the player's picks: unknown/ineligible/duplicate ids dropped, cut to current capacity -- matches

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/io/CharacterDocument.h"
+#include "core/ruleset/dnd5e/Dnd5eFacts.h"
 
 #include <map>
 #include <set>
@@ -166,6 +167,17 @@ std::vector<std::string> baseArmorChoices(const OrderedJson& item);
 // +1/+2/+3, Vicious Weapon; "Weapon (Any Melee Weapon)": Flame Tongue), or none when the item names its base, attacks on its own, or is ammunition
 // (itemMechanics.ts baseWeaponChoices).
 std::vector<std::string> baseWeaponChoices(const OrderedJson& item);
+// The same, then the weapons the catalog's packs add (a pack weapon type, as its item's id: see packWeapons), by the same rules.
+std::vector<std::string> baseWeaponChoices(const OrderedJson& item, const ItemCatalog* catalog, const std::string& rulesetId);
+// A weapon type a pack adds (a dnd5e.weapon_type record that is not the books'; a record with a books' id renames that weapon, it adds none),
+// with the item of the same id, else of the same name (case-insensitive) among a ruleset's items. The item is what a chosen base attacks
+// with, and carries the weapon's mastery ("mastery: vex" among its properties). A type with no such item is not here. The phone app's
+// packWeapons.ts.
+struct PackWeapon {
+    dnd5e::VocabularyEntry type;
+    const OrderedJson* item = nullptr;
+};
+std::vector<PackWeapon> packWeapons(const ItemCatalog& catalog, const std::string& rulesetId);
 // The kinds a magic ammunition whose rules leave it open ("Weapon (Any Ammunition)") can be: arrows, bolts, sling bullets, firearm bullets, needles.
 std::vector<std::string> ammunitionKindChoices(const OrderedJson& item);
 // The words in a weapon's name that say it fires this kind of ammunition ("arrows": longbow, shortbow); none for a kind that is not one.

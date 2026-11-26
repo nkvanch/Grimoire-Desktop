@@ -993,7 +993,26 @@ const std::vector<std::pair<std::string, std::vector<std::string>>>& launchers()
 
 } // namespace
 
-std::vector<std::string> baseWeaponChoices(const OrderedJson& item) {
+std::vector<PackWeapon> packWeapons(const ItemCatalog& catalog, const std::string& rulesetId) {
+    const auto& books = dnd5e::bookVocabulary().weaponTypes;
+    std::vector<PackWeapon> out;
+    for (const auto& type : dnd5e::dnd5eVocabulary(catalog).weaponTypes) {
+        if (std::any_of(books.begin(), books.end(), [&](const dnd5e::VocabularyEntry& b) { return b.id == type.id; })) continue;
+        const OrderedJson* item = catalog.find(type.id);
+        if (!item) {
+            for (const OrderedJson* candidate : catalog.itemsFor(rulesetId)) {
+                if (lower(textMember(*candidate, "name")) == lower(type.name)) {
+                    item = candidate;
+                    break;
+                }
+            }
+        }
+        if (item) out.push_back({type, item});
+    }
+    return out;
+}
+
+std::vector<std::string> baseWeaponChoices(const OrderedJson& item, const ItemCatalog* catalog, const std::string& rulesetId) {
     const std::string heading = weaponHeading(item);
     if (heading.empty() || contains(heading, "ammunition")) return {};
     if (item.contains("features") && item["features"].is_array())
@@ -1005,18 +1024,26 @@ std::vector<std::string> baseWeaponChoices(const OrderedJson& item) {
     for (const auto& [key, cls] : baseWeapons())
         if (key != "net" && key != "yklwa" && contains(name, key)) return {};   // it names its base
     static const std::regex simpleOnly(R"(^simple\b(?! or))");
+    auto fits = [&](const std::string& key, const WeaponClass& cls) {
+        if (contains(heading, "melee") && cls.ranged) return false;
+        if (contains(heading, "ranged") && !cls.ranged) return false;
+        if (std::regex_search(heading, simpleOnly) && cls.martial) return false;
+        if (heading.rfind("martial", 0) == 0 && !cls.martial) return false;
+        return !contains(heading, "sword") || contains(key, "sword") || contains(key, "scimitar") || contains(key, "rapier");
+    };
     std::vector<std::string> out;
     for (const auto& [key, cls] : baseWeapons()) {
         if (key == "net" || key == "yklwa") continue;
-        if (contains(heading, "melee") && cls.ranged) continue;
-        if (contains(heading, "ranged") && !cls.ranged) continue;
-        if (std::regex_search(heading, simpleOnly) && cls.martial) continue;
-        if (heading.rfind("martial", 0) == 0 && !cls.martial) continue;
-        if (contains(heading, "sword") && !contains(key, "sword") && !contains(key, "scimitar") && !contains(key, "rapier")) continue;
-        out.push_back(toId(key));
+        if (fits(key, cls)) out.push_back(toId(key));
     }
+    // then the weapons packs add, as their items: the item is what the chosen base attacks with
+    if (catalog)
+        for (const auto& pack : packWeapons(*catalog, rulesetId))
+            if (fits(lower(pack.type.name), {pack.type.martial, pack.type.ranged})) out.push_back(textMember(*pack.item, "id"));
     return out;
 }
+
+std::vector<std::string> baseWeaponChoices(const OrderedJson& item) { return baseWeaponChoices(item, nullptr, std::string()); }
 
 std::vector<std::string> ammunitionKindChoices(const OrderedJson& item) {
     if (!contains(weaponHeading(item), "ammunition")) return {};

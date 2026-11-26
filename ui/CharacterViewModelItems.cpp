@@ -176,7 +176,7 @@ QVariantMap CharacterViewModel::itemChoiceOptions(const QString& instanceId) con
                 return label;
             };
             for (const auto& b : baseArmorChoices(*def)) bases << QVariantMap{{"id", QString::fromStdString(b)}, {"label", capitalised(b)}};
-            for (const auto& w : baseWeaponChoices(*def)) {
+            for (const auto& w : baseWeaponChoices(*def, &content(), textMember(document_->entity(), "rulesetId"))) {
                 const OrderedJson* weapon = content().find(w);
                 weapons << QVariantMap{{"id", QString::fromStdString(w)},
                                        {"label", weapon ? QString::fromStdString(textMember(*weapon, "name")) : capitalised(w)}};

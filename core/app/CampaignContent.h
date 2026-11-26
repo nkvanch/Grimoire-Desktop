@@ -14,6 +14,7 @@ namespace grimoire {
 // Whether a character may newly take a piece of content under a campaign's package policy (ADR-007, CMP-001, CMP-003; MIG-025). The campaign's policy is
 // the one in its rules (`packagePolicyFromCampaignRules`); the content belongs to the installed packages that list it. Content no installed package
 // carries (what ships, and what the person made themselves) is outside the policy. A piece carried by several packages is allowed when any of them is.
+// A subclass in the campaign's rules.bannedSubclassIds is not allowed wherever it comes from, in roomPolicyIssues' words.
 // Content a character already holds is never touched by this: it keeps working and is flagged by whoever shows it. Since the person's decision of
 // 2026-11-25 nothing is refused on this account either: content a campaign does not allow is shown as such, can still be taken, and each campaign
 // that does not allow it is told (its session log).
