@@ -1,0 +1,1129 @@
+{
+  "format": "grimoire-character",
+  "version": 1,
+  "exportedAt": 0,
+  "entity": {
+    "id": "test_test_mechanics",
+    "kind": "character",
+    "identity": {
+      "name": "TEST Mechanics",
+      "level": 5,
+      "raceId": "",
+      "subRaceId": null,
+      "classId": "fighter",
+      "subclassId": null,
+      "backgroundId": "",
+      "alignment": null,
+      "xp": 0,
+      "classes": [
+        {
+          "classId": "fighter",
+          "subclassId": null,
+          "level": 5
+        }
+      ]
+    },
+    "stats": {
+      "str": 8,
+      "dex": 12,
+      "con": 16,
+      "int": 12,
+      "wis": 14,
+      "cha": 16
+    },
+    "derived": {
+      "proficiencyBonus": 3,
+      "ac": 11,
+      "initiative": 1,
+      "speed": 30,
+      "critsNegated": false,
+      "critRange": 20,
+      "passivePerception": 12,
+      "passiveInvestigation": 11,
+      "passiveInsight": 12,
+      "senses": [],
+      "movement": {},
+      "savingThrows": {
+        "str": 6,
+        "dex": 1,
+        "con": 6,
+        "int": 1,
+        "wis": 2,
+        "cha": 3
+      },
+      "attackBonuses": [
+        {
+          "id": "unarmed_strike",
+          "name": "Unarmed Strike",
+          "bonus": 6,
+          "type": "melee",
+          "ability": "str",
+          "damageBonus": 3,
+          "damageDice": "1",
+          "damageType": "bludgeoning"
+        }
+      ],
+      "advantageStates": [],
+      "spellSaveDC": null,
+      "spellAttackBonus": null,
+      "kiSaveDC": null,
+      "abilityBasedDC": {
+        "str": 10,
+        "dex": 12,
+        "con": 14,
+        "int": 12,
+        "wis": 13,
+        "cha": 14
+      },
+      "attackActionAttacks": 2
+    },
+    "skills": {
+      "skills": {
+        "athletics": {
+          "ability": "str",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        },
+        "acrobatics": {
+          "ability": "dex",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        },
+        "sleight_of_hand": {
+          "ability": "dex",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        },
+        "stealth": {
+          "ability": "dex",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        },
+        "arcana": {
+          "ability": "int",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        },
+        "history": {
+          "ability": "int",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        },
+        "investigation": {
+          "ability": "int",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        },
+        "nature": {
+          "ability": "int",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        },
+        "religion": {
+          "ability": "int",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        },
+        "animal_handling": {
+          "ability": "wis",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        },
+        "insight": {
+          "ability": "wis",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        },
+        "medicine": {
+          "ability": "wis",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        },
+        "perception": {
+          "ability": "wis",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        },
+        "survival": {
+          "ability": "wis",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        },
+        "deception": {
+          "ability": "cha",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        },
+        "intimidation": {
+          "ability": "cha",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        },
+        "performance": {
+          "ability": "cha",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        },
+        "persuasion": {
+          "ability": "cha",
+          "trained": false,
+          "expertise": false,
+          "bonus": null
+        }
+      }
+    },
+    "proficiencies": {
+      "armor": [
+        "light",
+        "medium",
+        "heavy",
+        "shield"
+      ],
+      "weapons": [
+        "simple",
+        "martial"
+      ],
+      "tools": [],
+      "languages": [],
+      "savingThrows": [
+        "str",
+        "con"
+      ]
+    },
+    "resources": {
+      "hp": {
+        "current": 59,
+        "maximum": 59,
+        "temp": 0,
+        "conModApplied": 3
+      },
+      "hitDice": {
+        "die": 10,
+        "total": 5,
+        "remaining": 5
+      },
+      "speed": 30,
+      "ac": 0,
+      "custom": [
+        {
+          "id": "second_wind_pool",
+          "name": "Second Wind",
+          "current": 1,
+          "maximum": 1,
+          "recharge": "short_rest",
+          "sourceKind": "class",
+          "sourceId": "fighter"
+        },
+        {
+          "id": "action_surge_pool",
+          "name": "Action Surge",
+          "current": 1,
+          "maximum": 1,
+          "recharge": "short_rest",
+          "sourceKind": "class",
+          "sourceId": "fighter"
+        },
+        {
+          "id": "test_strike_pool",
+          "name": "Refund Strike",
+          "current": 1,
+          "maximum": 1,
+          "recharge": "short_rest"
+        },
+        {
+          "id": "test_burst",
+          "name": "Burst (test)",
+          "current": 0,
+          "maximum": 1,
+          "recharge": "after a turn without moving"
+        }
+      ],
+      "deathSaves": {
+        "successes": 0,
+        "failures": 0,
+        "stable": false
+      }
+    },
+    "spellcasting": null,
+    "inventory": {
+      "equipped": [],
+      "carried": [],
+      "currency": {
+        "pp": 0,
+        "gp": 0,
+        "ep": 0,
+        "sp": 0,
+        "cp": 0
+      }
+    },
+    "conditions": [],
+    "conditionMonitor": {
+      "active": [],
+      "exhaustion": 0,
+      "flags": {}
+    },
+    "features": [
+      {
+        "id": "fighting_style",
+        "name": "Fighting Style",
+        "description": "You adopt a particular style of fighting as your specialty: choose one of Archery, Defense, Dueling, Great Weapon Fighting, Protection or Two-Weapon Fighting (the pick waits with your class choices). You can't take the same Fighting Style option more than once, even if you later get to choose again.",
+        "source": {
+          "kind": "class",
+          "refId": "fighter"
+        },
+        "level": 1,
+        "effects": [],
+        "actions": [],
+        "choices": [],
+        "passive": true,
+        "isActive": true
+      },
+      {
+        "id": "second_wind",
+        "name": "Second Wind",
+        "description": "Regain HP equal to 1d10 + Fighter Level as a bonus action (1 use per short rest).",
+        "source": {
+          "kind": "class",
+          "refId": "fighter"
+        },
+        "level": 1,
+        "effects": [],
+        "actions": [
+          {
+            "id": "use_second_wind",
+            "name": "Second Wind",
+            "description": "Heal 1d10 + lvl"
+          }
+        ],
+        "choices": [],
+        "passive": false,
+        "activation": {
+          "actionType": "bonus_action",
+          "resourceCost": {
+            "resourceId": "second_wind_pool",
+            "quantity": 1
+          },
+          "range": "self",
+          "target": "self",
+          "requiresSave": null
+        },
+        "isActive": true
+      },
+      {
+        "id": "action_surge",
+        "name": "Action Surge",
+        "description": "Once per short rest, take one additional action on your turn.",
+        "source": {
+          "kind": "class",
+          "refId": "fighter"
+        },
+        "level": 2,
+        "effects": [],
+        "actions": [],
+        "choices": [],
+        "passive": false,
+        "activation": {
+          "actionType": "free",
+          "resourceCost": {
+            "resourceId": "action_surge_pool",
+            "quantity": 1
+          },
+          "range": "self",
+          "target": "self",
+          "requiresSave": null
+        },
+        "isActive": true
+      },
+      {
+        "id": "martial_archetype",
+        "name": "Martial Archetype",
+        "description": "At 3rd level you choose an archetype that you emulate in your combat styles and techniques (the SRD offers the Champion). It grants features at 3rd, 7th, 10th, 15th and 18th level.",
+        "source": {
+          "kind": "class",
+          "refId": "fighter"
+        },
+        "level": 3,
+        "effects": [],
+        "actions": [],
+        "choices": [],
+        "passive": true,
+        "isActive": true
+      },
+      {
+        "id": "extra_attack_fighter",
+        "name": "Extra Attack",
+        "description": "You can attack twice whenever you take the Attack action on your turn.",
+        "source": {
+          "kind": "class",
+          "refId": "fighter"
+        },
+        "level": 5,
+        "effects": [
+          {
+            "type": "stat_modifier",
+            "target": "extra_attack",
+            "operation": "set",
+            "value": 1,
+            "condition": null
+          }
+        ],
+        "actions": [],
+        "choices": [],
+        "passive": true,
+        "isActive": true
+      },
+      {
+        "id": "test_lupine_mask",
+        "name": "Lupine Mask (test)",
+        "description": "Lupine Mask (test). Test feature for the 2026-10-11 work.",
+        "source": {
+          "kind": "manual",
+          "refId": "test_lupine_mask"
+        },
+        "level": null,
+        "effects": [
+          {
+            "value": null,
+            "condition": null,
+            "type": "stat_modifier",
+            "target": "skill:perception",
+            "operation": "advantage",
+            "situational": {
+              "id": "test_dark",
+              "question": "Is it dark?"
+            }
+          }
+        ],
+        "actions": [],
+        "choices": [],
+        "passive": true,
+        "isActive": true
+      },
+      {
+        "id": "test_solid_stance",
+        "name": "Solid Stance (test)",
+        "description": "Solid Stance (test). Test feature for the 2026-10-11 work.",
+        "source": {
+          "kind": "manual",
+          "refId": "test_solid_stance"
+        },
+        "level": null,
+        "effects": [
+          {
+            "value": null,
+            "condition": null,
+            "type": "ability_substitute",
+            "target": "",
+            "operation": "set",
+            "substituteFrom": "str",
+            "substituteTo": "con",
+            "substituteFor": [
+              "weapon_attacks",
+              "ability_checks",
+              "saving_throws"
+            ]
+          }
+        ],
+        "actions": [],
+        "choices": [],
+        "passive": true,
+        "isActive": true
+      },
+      {
+        "id": "test_refund_strike",
+        "name": "Refund Strike (test)",
+        "description": "Refund Strike (test). Test feature for the 2026-10-11 work.",
+        "source": {
+          "kind": "manual",
+          "refId": "test_refund_strike"
+        },
+        "level": null,
+        "effects": [],
+        "actions": [],
+        "choices": [],
+        "passive": false,
+        "isActive": true,
+        "activation": {
+          "actionType": "action",
+          "target": "single",
+          "range": "5 feet",
+          "requiresSave": null,
+          "resourceCost": {
+            "resourceId": "test_strike_pool",
+            "quantity": 1
+          }
+        },
+        "outcomes": {
+          "hit": {
+            "description": "Regain the use.",
+            "effects": [
+              {
+                "type": "restore_resource",
+                "resourceId": "test_strike_pool",
+                "amount": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "test_wings",
+        "name": "Wings (test)",
+        "description": "Wings (test). Test feature for the 2026-10-11 work.",
+        "source": {
+          "kind": "manual",
+          "refId": "test_wings"
+        },
+        "level": null,
+        "effects": [],
+        "actions": [],
+        "choices": [],
+        "passive": false,
+        "isActive": true,
+        "activation": {
+          "actionType": "bonus_action",
+          "target": "self",
+          "range": "Self",
+          "requiresSave": null,
+          "resourceCost": null
+        },
+        "abilityEffects": [
+          {
+            "type": "grant_speed",
+            "speedType": "fly",
+            "amount": 40,
+            "duration": {
+              "unit": "rounds",
+              "remaining": 3
+            }
+          }
+        ]
+      }
+    ],
+    "choices": [
+      {
+        "id": "fighter:fighter_skills_lvl_1_1",
+        "definition": {
+          "id": "fighter_skills_lvl_1",
+          "prompt": "Choose 2 skills from: Acrobatics, Animal Handling, Athletics, History, Insight, Intimidation, Perception, Survival",
+          "kind": "skill",
+          "count": 2,
+          "pool": [
+            {
+              "id": "acrobatics",
+              "label": "Acrobatics",
+              "value": "acrobatics"
+            },
+            {
+              "id": "animal_handling",
+              "label": "Animal Handling",
+              "value": "animal_handling"
+            },
+            {
+              "id": "athletics",
+              "label": "Athletics",
+              "value": "athletics"
+            },
+            {
+              "id": "history",
+              "label": "History",
+              "value": "history"
+            },
+            {
+              "id": "insight",
+              "label": "Insight",
+              "value": "insight"
+            },
+            {
+              "id": "intimidation",
+              "label": "Intimidation",
+              "value": "intimidation"
+            },
+            {
+              "id": "perception",
+              "label": "Perception",
+              "value": "perception"
+            },
+            {
+              "id": "survival",
+              "label": "Survival",
+              "value": "survival"
+            }
+          ],
+          "grants": [],
+          "required": true,
+          "resolved": false,
+          "forClassId": "fighter"
+        },
+        "grantedAt": 1,
+        "resolved": false,
+        "selections": [],
+        "sourceKind": "class",
+        "sourceId": "fighter"
+      },
+      {
+        "id": "fighter:fighter_equip_a_1",
+        "definition": {
+          "id": "fighter_equip_a",
+          "prompt": "Choose armor: (a) chain mail or (b) leather armor, longbow, and 20 arrows",
+          "kind": "equipment",
+          "count": 1,
+          "pool": [
+            {
+              "id": "chain",
+              "label": "Chain Mail",
+              "value": [
+                "chain_mail"
+              ]
+            },
+            {
+              "id": "leather",
+              "label": "Leather Armor + Longbow + 20 arrows",
+              "value": [
+                "leather_armor",
+                "longbow",
+                "arrows_20"
+              ]
+            }
+          ],
+          "grants": [],
+          "required": true,
+          "resolved": false,
+          "equipmentGroup": "Armor",
+          "forClassId": "fighter"
+        },
+        "grantedAt": 1,
+        "resolved": false,
+        "selections": [],
+        "sourceKind": "class",
+        "sourceId": "fighter"
+      },
+      {
+        "id": "fighter:fighter_equip_b_1",
+        "definition": {
+          "id": "fighter_equip_b",
+          "prompt": "Choose: (a) a martial weapon and a shield or (b) two martial weapons",
+          "kind": "equipment",
+          "count": 1,
+          "grants": [],
+          "required": true,
+          "resolved": false,
+          "equipmentStyle": "exact_options",
+          "equipmentGroup": "Weapons",
+          "pool": [
+            {
+              "id": "weapon_shield",
+              "label": "A martial weapon and a shield",
+              "value": [
+                "shield"
+              ],
+              "itemFilter": {
+                "constraint": {
+                  "category": "weapon",
+                  "weaponClass": "martial"
+                },
+                "quantity": 1
+              }
+            },
+            {
+              "id": "two_martial",
+              "label": "Two martial weapons",
+              "value": [],
+              "itemFilter": {
+                "constraint": {
+                  "category": "weapon",
+                  "weaponClass": "martial"
+                },
+                "quantity": 2
+              }
+            }
+          ],
+          "forClassId": "fighter"
+        },
+        "grantedAt": 1,
+        "resolved": false,
+        "selections": [],
+        "sourceKind": "class",
+        "sourceId": "fighter"
+      },
+      {
+        "id": "fighter:fighter_equip_c_1",
+        "definition": {
+          "id": "fighter_equip_c",
+          "prompt": "Choose: (a) a light crossbow and 20 bolts or (b) two handaxes",
+          "kind": "equipment",
+          "count": 1,
+          "pool": [
+            {
+              "id": "crossbow",
+              "label": "Light Crossbow & 20 bolts",
+              "value": [
+                "light_crossbow",
+                "bolts_20"
+              ]
+            },
+            {
+              "id": "handaxes",
+              "label": "Two Handaxes",
+              "value": [
+                "handaxe",
+                "handaxe"
+              ]
+            }
+          ],
+          "grants": [],
+          "required": true,
+          "resolved": false,
+          "equipmentGroup": "Ranged / Secondary Weapon",
+          "forClassId": "fighter"
+        },
+        "grantedAt": 1,
+        "resolved": false,
+        "selections": [],
+        "sourceKind": "class",
+        "sourceId": "fighter"
+      },
+      {
+        "id": "fighter:fighter_equip_d_1",
+        "definition": {
+          "id": "fighter_equip_d",
+          "prompt": "Choose a pack: (a) dungeoneer's or (b) explorer's",
+          "kind": "equipment",
+          "count": 1,
+          "pool": [
+            {
+              "id": "dungeoneer",
+              "label": "Dungeoneer's Pack",
+              "value": [
+                "dungeoneers_pack"
+              ]
+            },
+            {
+              "id": "explorer",
+              "label": "Explorer's Pack",
+              "value": [
+                "explorers_pack"
+              ]
+            }
+          ],
+          "grants": [],
+          "required": true,
+          "resolved": false,
+          "equipmentStyle": "bundle_options",
+          "equipmentGroup": "Pack",
+          "forClassId": "fighter"
+        },
+        "grantedAt": 1,
+        "resolved": false,
+        "selections": [],
+        "sourceKind": "class",
+        "sourceId": "fighter"
+      },
+      {
+        "id": "fighter:fighter_fighting_style_1",
+        "definition": {
+          "id": "fighter_fighting_style",
+          "prompt": "Choose a Fighting Style.",
+          "kind": "feature_pool",
+          "count": 1,
+          "pool": [
+            {
+              "id": "fs_archery",
+              "label": "Archery",
+              "value": {
+                "id": "fighting_style_srd51_archery",
+                "name": "Fighting Style: Archery",
+                "description": "You gain a +2 bonus to attack rolls you make with ranged weapons.",
+                "source": {
+                  "kind": "class",
+                  "refId": "fighter"
+                },
+                "level": null,
+                "effects": [],
+                "actions": [],
+                "choices": [],
+                "passive": true
+              }
+            },
+            {
+              "id": "fs_defense",
+              "label": "Defense",
+              "value": {
+                "id": "fighting_style_srd51_defense",
+                "name": "Fighting Style: Defense",
+                "description": "While you are wearing armor, you gain a +1 bonus to AC.",
+                "source": {
+                  "kind": "class",
+                  "refId": "fighter"
+                },
+                "level": null,
+                "effects": [
+                  {
+                    "type": "stat_modifier",
+                    "target": "ac",
+                    "operation": "add",
+                    "value": 1,
+                    "condition": null,
+                    "situational": {
+                      "id": "fighting_style_defense_armored",
+                      "question": "Are you wearing armor?"
+                    }
+                  }
+                ],
+                "actions": [],
+                "choices": [],
+                "passive": true
+              }
+            },
+            {
+              "id": "fs_dueling",
+              "label": "Dueling",
+              "value": {
+                "id": "fighting_style_srd51_dueling",
+                "name": "Fighting Style: Dueling",
+                "description": "When you are wielding a melee weapon in one hand and no other weapons, you gain a +2 bonus to damage rolls with that weapon.",
+                "source": {
+                  "kind": "class",
+                  "refId": "fighter"
+                },
+                "level": null,
+                "effects": [],
+                "actions": [],
+                "choices": [],
+                "passive": true
+              }
+            },
+            {
+              "id": "fs_great_weapon_fighting",
+              "label": "Great Weapon Fighting",
+              "value": {
+                "id": "fighting_style_srd51_great_weapon_fighting",
+                "name": "Fighting Style: Great Weapon Fighting",
+                "description": "When you roll a 1 or 2 on a damage die for an attack you make with a melee weapon that you are wielding with two hands, you can reroll the die and must use the new roll, even if it is a 1 or a 2. The weapon must have the two-handed or versatile property.",
+                "source": {
+                  "kind": "class",
+                  "refId": "fighter"
+                },
+                "level": null,
+                "effects": [],
+                "actions": [],
+                "choices": [],
+                "passive": true
+              }
+            },
+            {
+              "id": "fs_protection",
+              "label": "Protection",
+              "value": {
+                "id": "fighting_style_srd51_protection",
+                "name": "Fighting Style: Protection",
+                "description": "When a creature you can see attacks a target other than you that is within 5 feet of you, you can use your reaction to impose disadvantage on the attack roll. You must be wielding a shield.",
+                "source": {
+                  "kind": "class",
+                  "refId": "fighter"
+                },
+                "level": null,
+                "effects": [],
+                "actions": [],
+                "choices": [],
+                "passive": false,
+                "activation": {
+                  "actionType": "reaction",
+                  "resourceCost": null,
+                  "range": "5 feet",
+                  "target": "single",
+                  "requiresSave": null
+                }
+              }
+            },
+            {
+              "id": "fs_two_weapon_fighting",
+              "label": "Two-Weapon Fighting",
+              "value": {
+                "id": "fighting_style_srd51_two_weapon_fighting",
+                "name": "Fighting Style: Two-Weapon Fighting",
+                "description": "When you engage in two-weapon fighting, you can add your ability modifier to the damage of the second attack.",
+                "source": {
+                  "kind": "class",
+                  "refId": "fighter"
+                },
+                "level": null,
+                "effects": [],
+                "actions": [],
+                "choices": [],
+                "passive": true
+              }
+            }
+          ],
+          "grants": [],
+          "required": true,
+          "resolved": false,
+          "forClassId": "fighter"
+        },
+        "grantedAt": 1,
+        "resolved": false,
+        "selections": [],
+        "sourceKind": "class",
+        "sourceId": "fighter"
+      },
+      {
+        "id": "fighter:martial_archetype_choice_3",
+        "definition": {
+          "id": "martial_archetype_choice",
+          "prompt": "Choose a Martial Archetype.",
+          "kind": "subclass",
+          "count": 1,
+          "pool": "all",
+          "grants": [],
+          "required": true,
+          "resolved": false,
+          "forClassId": "fighter"
+        },
+        "grantedAt": 3,
+        "resolved": false,
+        "selections": [],
+        "sourceKind": "class",
+        "sourceId": "fighter"
+      },
+      {
+        "id": "fighter:fighter_asi_4_4",
+        "definition": {
+          "id": "fighter_asi_4",
+          "prompt": "Choose an Ability Score Increase (+2 to one or +1 to two) or a Feat.",
+          "kind": "asi",
+          "count": 1,
+          "pool": "all",
+          "grants": [],
+          "required": true,
+          "resolved": false,
+          "forClassId": "fighter"
+        },
+        "grantedAt": 4,
+        "resolved": false,
+        "selections": [],
+        "sourceKind": "class",
+        "sourceId": "fighter"
+      }
+    ],
+    "characterOverrides": [],
+    "dmOverrides": [],
+    "wildShapeState": null,
+    "notes": "",
+    "entitlements": [
+      {
+        "kind": "armor_proficiency",
+        "key": "light",
+        "sourceKind": "class",
+        "sourceId": "fighter"
+      },
+      {
+        "kind": "armor_proficiency",
+        "key": "medium",
+        "sourceKind": "class",
+        "sourceId": "fighter"
+      },
+      {
+        "kind": "armor_proficiency",
+        "key": "heavy",
+        "sourceKind": "class",
+        "sourceId": "fighter"
+      },
+      {
+        "kind": "armor_proficiency",
+        "key": "shield",
+        "sourceKind": "class",
+        "sourceId": "fighter"
+      },
+      {
+        "kind": "weapon_proficiency",
+        "key": "simple",
+        "sourceKind": "class",
+        "sourceId": "fighter"
+      },
+      {
+        "kind": "weapon_proficiency",
+        "key": "martial",
+        "sourceKind": "class",
+        "sourceId": "fighter"
+      },
+      {
+        "kind": "resource_grant",
+        "key": "second_wind_pool",
+        "sourceKind": "class",
+        "sourceId": "fighter"
+      },
+      {
+        "kind": "resource_grant",
+        "key": "action_surge_pool",
+        "sourceKind": "class",
+        "sourceId": "fighter"
+      }
+    ],
+    "entitlementInputsVersion": 1,
+    "actionCards": [
+      {
+        "featureId": "second_wind",
+        "name": "Second Wind",
+        "cardType": "utility",
+        "color": "gray",
+        "layer1": "Class • Bonus Action • Utility",
+        "layer2": "Regain HP equal to 1d10 + Fighter Level as a bonus action…",
+        "layer3": null,
+        "outcomes": [],
+        "triggerNote": null,
+        "activation": {
+          "actionType": "bonus_action",
+          "resourceCost": {
+            "resourceId": "second_wind_pool",
+            "quantity": 1
+          },
+          "range": "self",
+          "target": "self",
+          "requiresSave": null
+        },
+        "resourceCost": {
+          "resourceId": "second_wind_pool",
+          "quantity": 1
+        },
+        "tabs": [
+          "features",
+          "actions"
+        ],
+        "available": true,
+        "unavailableReason": null
+      },
+      {
+        "featureId": "action_surge",
+        "name": "Action Surge",
+        "cardType": "utility",
+        "color": "gray",
+        "layer1": "Class • Free Action • Utility",
+        "layer2": "Once per short rest, take one additional action on your…",
+        "layer3": null,
+        "outcomes": [],
+        "triggerNote": null,
+        "activation": {
+          "actionType": "free",
+          "resourceCost": {
+            "resourceId": "action_surge_pool",
+            "quantity": 1
+          },
+          "range": "self",
+          "target": "self",
+          "requiresSave": null
+        },
+        "resourceCost": {
+          "resourceId": "action_surge_pool",
+          "quantity": 1
+        },
+        "tabs": [
+          "features",
+          "actions"
+        ],
+        "available": true,
+        "unavailableReason": null
+      },
+      {
+        "featureId": "test_refund_strike",
+        "name": "Refund Strike (test)",
+        "cardType": "utility",
+        "color": "gray",
+        "layer1": "Manual • Action • Utility",
+        "layer2": "Range 5 feet",
+        "layer3": null,
+        "outcomes": [
+          "On hit: Regain the use. (+1 test strike pool)"
+        ],
+        "triggerNote": null,
+        "activation": {
+          "actionType": "action",
+          "target": "single",
+          "range": "5 feet",
+          "requiresSave": null,
+          "resourceCost": {
+            "resourceId": "test_strike_pool",
+            "quantity": 1
+          }
+        },
+        "resourceCost": {
+          "resourceId": "test_strike_pool",
+          "quantity": 1
+        },
+        "tabs": [
+          "features",
+          "actions"
+        ],
+        "available": true,
+        "unavailableReason": null
+      },
+      {
+        "featureId": "test_wings",
+        "name": "Wings (test)",
+        "cardType": "utility",
+        "color": "gray",
+        "layer1": "Manual • Bonus Action • Utility",
+        "layer2": "Fly speed 40 ft • Range Self",
+        "layer3": null,
+        "outcomes": [],
+        "triggerNote": null,
+        "activation": {
+          "actionType": "bonus_action",
+          "target": "self",
+          "range": "Self",
+          "requiresSave": null,
+          "resourceCost": null
+        },
+        "resourceCost": null,
+        "tabs": [
+          "features",
+          "actions"
+        ],
+        "available": true,
+        "unavailableReason": null
+      },
+      {
+        "featureId": "unarmed_strike",
+        "name": "Unarmed Strike",
+        "cardType": "damage",
+        "color": "red",
+        "layer1": "Action • Damage",
+        "layer2": "+6 to hit • 4 Bludgeoning",
+        "layer3": null,
+        "outcomes": [],
+        "triggerNote": null,
+        "activation": {
+          "actionType": "action",
+          "resourceCost": null,
+          "range": "5 feet",
+          "target": "single",
+          "requiresSave": null
+        },
+        "resourceCost": null,
+        "tabs": [
+          "actions",
+          "features"
+        ],
+        "available": true,
+        "unavailableReason": null,
+        "isWeaponAttack": true
+      }
+    ]
+  }
+}

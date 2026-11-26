@@ -1,0 +1,4 @@
+{
+ "comment": "Known architecture violations, each owned by a migration task in docs/architecture/MIGRATION_PLAN.md. check.py fails on a violation that is not listed here and on a listed one that no longer occurs, so this file only ever shrinks. It is not an exemption: --strict ignores it, and the architecture is not implemented until it is empty.",
+ "violations": []
+}

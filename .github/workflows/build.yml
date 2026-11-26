@@ -1,0 +1,37 @@
+name: build
+on: [push, pull_request]
+
+jobs:
+  # The engine without Qt: every layer library, the layer link checks, the core suite and the architecture check.
+  core:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --config Release
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+  # The window: the application and both UI suites (view models, and the real window driven offscreen), which ctest runs with Qt on the PATH.
+  ui:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+          cache: true
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Configure
+        run: cmake -S . -B build-ui -G Ninja -DCMAKE_BUILD_TYPE=Release -DGRIMOIRE_BUILD_UI=ON
+      - name: Build
+        run: cmake --build build-ui
+      - name: Test
+        run: ctest --test-dir build-ui --output-on-failure

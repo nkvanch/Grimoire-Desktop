@@ -1,0 +1,45 @@
+{
+  "fixtureVersion": 1,
+  "cases": [
+    {
+      "json": "{\"b\":1,\"a\":2,\"c\":{\"z\":null,\"y\":[3,2,1]}}",
+      "canonical": "{\"a\":2,\"b\":1,\"c\":{\"y\":[3,2,1],\"z\":null}}"
+    },
+    {
+      "json": "{\"plain\":\"a \\\"quoted\\\" word, a back\\\\slash, a slash / and a tab\\t and a newline\\n\"}",
+      "canonical": "{\"plain\":\"a \\\"quoted\\\" word, a back\\\\slash, a slash / and a tab\\t and a newline\\n\"}"
+    },
+    {
+      "json": "{\"control\":\"\\u0001\\u001f\\u007f\",\"unicode\":\"caf\\u00e9 \\u2028 \\u2029 \\ud83d\\ude00\"}",
+      "canonical": "{\"control\":\"\\u0001\\u001f\",\"unicode\":\"café     😀\"}"
+    },
+    {
+      "json": "{\"\\uff5e\":1,\"\\ud83d\\ude00\":2,\"a\":3,\"\\u00e9\":4,\"Z\":5}",
+      "canonical": "{\"Z\":5,\"a\":3,\"é\":4,\"😀\":2,\"～\":1}"
+    },
+    {
+      "json": "{\"n\":[0,-0,1.5,-2.25,100,1e21,1e-7,123456789012,0.1,1.0,2.50,1e5,5e-324,1.7976931348623157e308]}",
+      "canonical": "{\"n\":[0,0,1.5,-2.25,100,1e+21,1e-7,123456789012,0.1,1,2.5,100000,5e-324,1.7976931348623157e+308]}"
+    },
+    {
+      "json": "{\"nested\":{\"deep\":{\"b\":[{\"y\":1,\"x\":2}],\"a\":true}},\"empty\":{},\"list\":[]}",
+      "canonical": "{\"empty\":{},\"list\":[],\"nested\":{\"deep\":{\"a\":true,\"b\":[{\"x\":2,\"y\":1}]}}}"
+    },
+    {
+      "json": "[1,\"two\",null,true,false,{\"k\":\"v\"}]",
+      "canonical": "[1,\"two\",null,true,false,{\"k\":\"v\"}]"
+    },
+    {
+      "json": "\"just a string\"",
+      "canonical": "\"just a string\""
+    },
+    {
+      "json": "12",
+      "canonical": "12"
+    },
+    {
+      "json": "null",
+      "canonical": "null"
+    }
+  ]
+}

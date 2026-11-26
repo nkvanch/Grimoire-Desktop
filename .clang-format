@@ -1,0 +1,44 @@
+# The house style. It was run over the whole tree once on 2026-11-21 (that commit is in .git-blame-ignore-revs, so `git blame` skips
+# it), and every C++ file is in this shape: run it on a file you change, or `git clang-format` on a change.
+# Checked with clang-format 19 (the one Visual Studio 2022 ships under VC\Tools\Llvm).
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: c++20
+
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 160                        # the width the code was written to; the formatter breaks a longer line
+AccessModifierOffset: -4                # public: / private: at the class's own column
+NamespaceIndentation: None
+IndentCaseLabels: false
+FixNamespaceComments: true              # } // namespace grimoire
+
+PointerAlignment: Left                  # const OrderedJson& obj, const char* key
+DerivePointerAlignment: false
+SpacesBeforeTrailingComments: 3         # code;   // why
+AlignTrailingComments:                  # a comment block beside declarations is aligned by hand, and stays as it was written
+  Kind: Leave
+ReflowComments: false
+
+BreakBeforeBraces: Attach
+AllowShortIfStatementsOnASingleLine: AllIfsAndElse      # if (!obj.is_object()) return fallback;
+AllowShortLoopsOnASingleLine: true
+AllowShortFunctionsOnASingleLine: All
+AllowShortLambdasOnASingleLine: All
+AllowShortBlocksOnASingleLine: Empty    # a block in braces gets its own lines
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortEnumsOnASingleLine: true
+BreakConstructorInitializers: BeforeColon
+PackConstructorInitializers: BinPack
+BinPackArguments: true
+BinPackParameters: true
+AlignAfterOpenBracket: Align
+AlignOperands: Align
+Cpp11BracedListStyle: true
+SpaceAfterTemplateKeyword: true
+KeepEmptyLinesAtTheStartOfBlocks: false
+MaxEmptyLinesToKeep: 1
+
+SortIncludes: Never                     # includes are grouped by hand: own header, the project's, then the libraries'
+SortUsingDeclarations: Never

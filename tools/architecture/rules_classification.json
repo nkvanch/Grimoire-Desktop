@@ -1,0 +1,417 @@
+{
+ "comment": "MIG-014. Where each public function of a core/ruleset/dnd5e/rules header BELONGS under the constitution, not where its code sits today. L1 = a universal mechanism (identity, references, ids). L2 = a reusable mechanic that would work for any compatible system given its policy as an argument. L3 = D&D 5e policy or content. The prototype headers (layer PROTO) are not listed. check.py fails on a public function that is not listed here and on a listed one that no longer exists. Every L1 and L2 entry is still implemented with D&D data shapes; giving each its own authoritative interface is MIG-015.",
+ "filesGlob": "core/ruleset/dnd5e/rules/*",
+ "files": {
+  "core/ruleset/dnd5e/rules/AbilityGeneration.h": {
+   "rollAbilityScore": "L3",
+   "rollAbilityScoreSet": "L3",
+   "rolledScoresMatch": "L3"
+  },
+  "core/ruleset/dnd5e/rules/Favorites.h": {
+   "favoriteIdentity": "L3",
+   "isFavoriteCard": "L3",
+   "toggleFavoriteCard": "L3"
+  },
+  "core/ruleset/dnd5e/rules/FeatureModes.h": {
+   "modeKey": "L2",
+   "effectsInForce": "L2",
+   "activeModeId": "L2",
+   "setFeatureMode": "L2"
+  },
+  "core/ruleset/dnd5e/rules/HitPointPlaceholder.h": {
+   "hitPointPlaceholderExcess": "L3",
+   "checkHitPoints": "L3",
+   "recalculateHitPoints": "L3",
+   "removeHitPointPlaceholder": "L3",
+   "keepHitPoints": "L3"
+  },
+  "core/ruleset/dnd5e/rules/SpellBrowse.h": {
+   "castingTimeKind": "L3",
+   "spellDetail": "L3",
+   "spellFacets": "L3",
+   "filterSpells": "L3"
+  },
+  "core/ruleset/dnd5e/rules/MulticlassRules.h": {
+   "multiclassLacks": "L3"
+  },
+  "core/ruleset/dnd5e/rules/PreparedSpells.h": {
+   "preparedAllowances": "L3",
+   "preparedStatus": "L3"
+  },
+  "core/ruleset/dnd5e/rules/Background.h": {
+   "applyBackgroundGrants": "L3",
+   "backgroundSkillRetrainSuggestions": "L3",
+   "swapBackground": "L3"
+  },
+  "core/ruleset/dnd5e/rules/Cards.h": {
+   "doubleDice": "L2",
+   "applyConditionTo": "L2",
+   "removeConditionFrom": "L2",
+   "resolveSpellCastingContexts": "L3",
+   "collapseDistinctCastingContexts": "L3",
+   "selectSpellCastingContext": "L3",
+   "isSpellPreparationLegal": "L3",
+   "generateActionCards": "L3",
+   "attackDiceFor": "L3",
+   "damageDieRuleNote": "L3",
+   "isLargeCreature": "L3",
+   "useActionCard": "L3",
+   "resetTurnEconomy": "L3",
+   "endConcentration": "L3"
+  },
+  "core/ruleset/dnd5e/rules/Choices.h": {
+   "resolveChoice": "L2",
+   "applyPoolChoice": "L2",
+   "applyAllocation": "L2",
+   "dependentsOf": "L2",
+   "replacePoolOption": "L2",
+   "poolOptionCandidates": "L2",
+   "describePendingChoices": "L2",
+   "resolveEquipmentChoice": "L3",
+   "skipEquipmentChoice": "L3",
+   "reopenEquipmentChoice": "L3",
+   "skipRemainingEquipment": "L3",
+   "applyAsi": "L3",
+   "abilityCapNeeded": "L3",
+   "applyFeat": "L3",
+   "spellChoiceOptions": "L3",
+   "applySubclass": "L3",
+   "applySpellChoice": "L3",
+   "mergedSpellChoices": "L3",
+   "choiceGroupId": "L1",
+   "choiceGroupMembers": "L1",
+   "choiceGroupMembersIn": "L1",
+   "applySpellChoices": "L3",
+   "replaceSpellChoiceSelection": "L3",
+   "classPreparePicker": "L3",
+   "preparedClassRows": "L3",
+   "classPreparableSpells": "L3",
+   "setPreparedFromClassList": "L3",
+   "applyExpertise": "L3",
+   "applyProficiencyChoice": "L3",
+   "describeFeats": "L3"
+  },
+  "core/ruleset/dnd5e/rules/FormulaScope.h": {
+   "formulaScope": "L3",
+   "formulaVariableNames": "L3",
+   "formulaInputsFrom": "L3",
+   "checkFormulaText": "L3",
+   "computedDiceText": "L3",
+   "evaluateFormula": "L3"
+  },
+  "core/ruleset/dnd5e/rules/ChoiceChains.h": {
+   "syncChoiceChains": "L3"
+  },
+  "core/ruleset/dnd5e/rules/Marks.h": {
+   "marksOf": "L3",
+   "endMark": "L3",
+   "setMarkTarget": "L3",
+   "addMarkDamage": "L3",
+   "endMarksAtRest": "L3"
+  },
+  "core/ruleset/dnd5e/rules/ResourceGift.h": {
+   "giveResource": "L3",
+   "receivedGiftsOf": "L3",
+   "useGift": "L3",
+   "returnGift": "L3",
+   "endGiftsAtRest": "L3"
+  },
+  "core/ruleset/dnd5e/rules/RecordOverlay.h": {
+   "recordChangeProblems": "L3",
+   "recordChangeVocabulary": "L3",
+   "recordMatches": "L3",
+   "applyOverlays": "L3"
+  },
+  "core/ruleset/dnd5e/rules/Summons.h": {
+   "summonablesOf": "L3",
+   "summonsOf": "L3",
+   "summonCreature": "L3",
+   "dismissSummon": "L3",
+   "damageSummon": "L3",
+   "healSummon": "L3",
+   "syncSummons": "L3"
+  },
+  "core/ruleset/dnd5e/rules/Transformation.h": {
+   "beastFormFromMonster": "L3",
+   "transformationsOf": "L3",
+   "eligibleForms": "L3",
+   "startTransformation": "L3",
+   "activeFormOf": "L3",
+   "syncTransformation": "L3"
+  },
+  "core/ruleset/dnd5e/rules/HeroicInspiration.h": {
+   "hasHeroicInspiration": "L3",
+   "gainHeroicInspiration": "L3",
+   "spendHeroicInspiration": "L3",
+   "showsHeroicInspiration": "L3",
+   "grantsHeroicInspirationOnLongRest": "L3"
+  },
+  "core/ruleset/dnd5e/rules/CharacterDiagnostics.h": {
+   "requiredPacksFor": "L3",
+   "mergeRequiredPacks": "L3",
+   "storedRequiredPacks": "L3",
+   "recordRequiredPacks": "L3",
+   "packShortfalls": "L3",
+   "validateCharacter": "L3"
+  },
+  "core/ruleset/dnd5e/rules/CharacterText.h": {
+   "characterMarkdown": "L3",
+   "stripMarkdown": "L1",
+   "characterText": "L3",
+   "characterSheetModel": "L3",
+   "resourceDescription": "L3"
+  },
+  "core/ruleset/dnd5e/rules/RulesetChange.h": {
+   "sameGameRulesets": "L3",
+   "simulateRulesetChange": "L3",
+   "canApplyRulesetChange": "L3",
+   "applyRulesetChange": "L3"
+  },
+  "core/ruleset/dnd5e/rules/Companion.h": {
+   "companionTemplates": "L3",
+   "eligibleCompanionTemplate": "L3",
+   "summonCompanion": "L3",
+   "dismissCompanion": "L3",
+   "syncCompanionFromOwner": "L3",
+   "applyCompanionDamage": "L3",
+   "healCompanion": "L3"
+  },
+  "core/ruleset/dnd5e/rules/ContentRefs.h": {
+   "contentReferencesOf": "L1",
+   "unresolvedReferences": "L1"
+  },
+  "core/ruleset/dnd5e/rules/Creation.h": {
+   "subclassUnlockLevel": "L3",
+   "describeCreationLevels": "L3",
+   "describeCreationLevelsUnderProfile": "L3",
+   "createCharacter": "L3",
+   "createCharacterUnderProfile": "L3",
+   "setDraftScores": "L3",
+   "setDraftScoresUnderProfile": "L3"
+  },
+  "core/ruleset/dnd5e/rules/DefinitionRevisions.h": {
+   "currentDefinition": "L3",
+   "definitionsOf": "L3",
+   "definitionRevisions": "L3",
+   "resolvePinnedContent": "L3",
+   "applyPinnedContent": "L3",
+   "extendLockDefinitions": "L3",
+   "contentProbeFor": "L3",
+   "checkOperationsFor": "L3"
+  },
+  "core/ruleset/dnd5e/rules/DependencyLockRules.h": {
+   "currentLockFor": "L3",
+   "pinnedLockOf": "L3",
+   "levelRulesFor": "L3",
+   "damageReductionFirst": "L3",
+   "operationRevisionAtLeast": "L3",
+   "moveToCurrentOperations": "L3",
+   "attachLock": "L3",
+   "lockReport": "L3"
+  },
+  "core/ruleset/dnd5e/rules/EffectPipeline.h": {
+   "activeEffectsOf": "L2",
+   "characterLevel": "L3",
+   "abilityName": "L3",
+   "activeEffectsOfEntity": "L2",
+   "resolveTargetBreakdown": "L2",
+   "explainStat": "L2",
+   "recomputeDerived": "L3",
+   "damageModifiersFor": "L3",
+   "proficiencyBonusForLevel": "L3",
+   "abilityModifierFromEffects": "L3",
+   "hitDieTierOf": "L3",
+   "abilityModifier": "L3"
+  },
+  "core/ruleset/dnd5e/rules/Hitpoints.h": {
+   "applyDamage": "L3",
+   "applyWildShapeDamage": "L3",
+   "applyHealing": "L3",
+   "applyTempHp": "L3"
+  },
+  "core/ruleset/dnd5e/rules/Leveling.h": {
+   "itemInstanceId": "L1",
+   "applyGrant": "L2",
+   "applyStartingItem": "L2",
+   "applyLevelGrant": "L2",
+   "removeFeature": "L2",
+   "removeFeaturesFromSource": "L2",
+   "queueChoice": "L2",
+   "grantEntitlement": "L2",
+   "forgetSpell": "L3",
+   "hitPointGain": "L3",
+   "rollHitDie": "L3",
+   "estimateHitPoints": "L3",
+   "improvementChoicesAhead": "L3",
+   "slotsTableForStyle": "L3",
+   "classSpellSlotsAtLevel": "L3",
+   "levelUpClass": "L3",
+   "isPactClass": "L3"
+  },
+  "core/ruleset/dnd5e/rules/Monster.h": {
+   "spawnMonster": "L3"
+  },
+  "core/ruleset/dnd5e/rules/Overrides.h": {
+   "applyCharacterOverride": "L3",
+   "applyDmOverride": "L3",
+   "cancelCharacterOverride": "L3",
+   "cancelDmOverride": "L3",
+   "activeCharacterOverrides": "L3",
+   "activeDmOverrides": "L3",
+   "freeEditAllowed": "L3",
+   "applyFreeEdit": "L3",
+   "cancelFreeEdit": "L3"
+  },
+  "core/ruleset/dnd5e/rules/PointBuy.h": {
+   "normalizePointBuy": "L3",
+   "pointBuyFromJson": "L3",
+   "pointBuyCost": "L3",
+   "validatePointBuy": "L3",
+   "adjustPointBuy": "L3",
+   "minimumPointBuyScores": "L3",
+   "standardPointBuy": "L3",
+   "pointBuyFromHouseRules": "L3"
+  },
+  "core/ruleset/dnd5e/rules/RequestChanges.h": {
+   "applyRequestedChanges": "L3"
+  },
+  "core/ruleset/dnd5e/rules/Rest.h": {
+   "recomputeResourceMaximums": "L2",
+   "dropConcentration": "L3",
+   "takeDawn": "L2",
+   "tickTurnRecharge": "L2",
+   "reconcileEntity": "L3",
+   "followConModifier": "L3",
+   "ownConModifier": "L3",
+   "initializeEntitlementInputs": "L3",
+   "hitDiceRecoveryBudget": "L3",
+   "hitDiceRecoveryNeedsAllocation": "L3",
+   "spendableHitDieSizes": "L3",
+   "hitDieFaces": "L3",
+   "takeRest": "L3",
+   "spendHitDie": "L3",
+   "discardHitDie": "L3"
+  },
+  "core/ruleset/dnd5e/rules/RuleProfiles.h": {
+   "isPresetProfileId": "L2",
+   "isRuleProfileCompatible": "L2",
+   "setCharacterRuleProfile": "L2",
+   "planCapRaise": "L3",
+   "clearCharacterRuleProfile": "L2",
+   "recordProfileEdit": "L3",
+   "editedProfileRules": "L3",
+   "ruleProfileStatus": "L3",
+   "builtinRuleProfiles": "L3",
+   "gameFamilyOf": "L3",
+   "resolveEffectiveRules": "L3",
+   "toLevelRules": "L3",
+   "effectiveRulesFor": "L3",
+   "restLengthText": "L3",
+   "flankingNote": "L3",
+   "houseRuleCatalog": "L3"
+  },
+  "core/ruleset/dnd5e/rules/CharacterInfo.h": {
+  "characterInfo": "L3"
+ },
+ "core/ruleset/dnd5e/rules/ItemCustomize.h": {
+  "editableEffects": "L3",
+  "modesJson": "L3",
+  "itemEditsOf": "L3",
+  "usesEditable": "L2",
+  "hasEdits": "L3",
+  "customizedCopy": "L3"
+ },
+ "core/ruleset/dnd5e/rules/Sheet.h": {
+   "equipItem": "L2",
+   "setItemChoices": "L3",
+   "unequipItem": "L2",
+   "addItem": "L2",
+   "removeItem": "L2",
+   "swapItem": "L2",
+   "renameCharacter": "L2",
+   "addAdditionalItem": "L3",
+   "additionalItems": "L3",
+   "removeAdditionalItem": "L3",
+   "adjustQuantity": "L2",
+   "setQuantity": "L2",
+   "applyCondition": "L2",
+   "removeCondition": "L2",
+   "tickDurations": "L2",
+   "setFlag": "L2",
+   "readNotes": "L2",
+   "setNote": "L2",
+   "captureLoadout": "L2",
+   "applyLoadout": "L2",
+   "deleteLoadout": "L2",
+   "toggleAttunement": "L3",
+   "attunementCap": "L3",
+   "countAttuned": "L3",
+   "setCurrency": "L3",
+   "reduceExhaustion": "L3",
+   "recordDeathSave": "L3",
+   "setDeathSaves": "L3",
+   "isPreparedCaster": "L3",
+   "togglePrepared": "L3"
+  },
+  "core/ruleset/dnd5e/rules/Exploration.h": {
+   "manualSensesOf": "L3",
+   "manualMovementOf": "L3",
+   "setManualSenses": "L3",
+   "setManualMovement": "L3",
+   "toggleExplorationTag": "L3",
+   "explorationNotesOf": "L3",
+   "setExplorationNotes": "L3"
+  },
+  "core/ruleset/dnd5e/rules/Portrait.h": {
+   "setPortrait": "L3"
+  },
+  "core/ruleset/dnd5e/rules/SampleCharacter.h": {
+   "buildSampleCharacter": "L3"
+  },
+  "core/ruleset/dnd5e/rules/Projection.h": {
+   "projectLevels": "L3"
+  },
+  "core/ruleset/dnd5e/rules/CustomFeatures.h": {
+   "addCustomFeature": "L3",
+   "addRuling": "L3",
+   "removeCustomFeature": "L3",
+   "customFeaturesOf": "L3",
+   "addExtraLanguage": "L3",
+   "languagesToAdd": "L3"
+  },
+  "core/ruleset/dnd5e/rules/Simulate.h": {
+   "simulate": "L2",
+   "buildRestPreviewRows": "L3",
+   "buildEquipmentPreviewRows": "L3",
+   "buildBackgroundSwapPreviewRows": "L3",
+   "buildLevelUpPreviewRows": "L3"
+  },
+  "core/ruleset/dnd5e/rules/SpellSlots.h": {
+   "spendSpellSlot": "L3",
+   "restoreSpellSlot": "L3"
+  },
+  "core/ruleset/dnd5e/rules/StateRules.h": {
+   "addDnd5eStateRules": "L3",
+   "installStateValidation": "L3"
+  },
+  "core/ruleset/dnd5e/rules/WeaponMastery.h": {
+   "weaponMasteryTable": "L3",
+   "weaponMasteryEntryFor": "L3",
+   "masteryRuleText": "L3",
+   "weaponMasteryCapacity": "L3",
+   "weaponMasteryRules": "L3",
+   "eligibleMasteryWeapons": "L3",
+   "masteredWeaponIds": "L3",
+   "masteryPropertyFor": "L3",
+   "setWeaponMasteryPicks": "L3"
+  },
+  "core/ruleset/dnd5e/rules/WildShape.h": {
+   "wildShapeLimits": "L3",
+   "eligibleWildShapeForms": "L3",
+   "wildShapeFormsPastLimits": "L3",
+   "wildShapeOptions": "L3",
+   "startWildShape": "L3",
+   "endWildShape": "L3"
+  }
+ }
+}
