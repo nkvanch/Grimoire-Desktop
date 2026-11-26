@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Grimoire works</title>
+<meta name="description" content="Take a Grimoire character apart: the sheet, the character file, the rules packs and the engine code that adds them up, with working pieces you can change.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Fraunces:opsz,wght@9..144,500;9..144,650&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="how.css">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+</head>
+<body class="how">
+<p style="margin:0;padding:8px 16px;background:#ead94c;color:#221e3a;font:600 0.95rem/1.4 'Atkinson Hyperlegible',sans-serif;text-align:center">Test version of the Grimoire Desktop website. Pick a palette in the panel at the bottom right, look around both pages, then press "Copy my pick" and send it to the developer.</p>
+<a class="skip" href="#main">Skip to the content</a>
+<canvas id="ink" aria-hidden="true"></canvas>
+
+<nav class="top how-top" aria-label="Site">
+  <a class="mark" href="./">Grimoire</a>
+  <ul>
+    <li><a href="./">Home</a></li>
+    <li><a href="#create">Creating</a></li>
+    <li><a href="#numbers">The sheet</a></li>
+    <li><a href="#homebrew">Homebrew</a></li>
+    <li><a href="#hood">Under the hood</a></li>
+    <li><button type="button" class="sound" aria-pressed="false">Sound off</button></li>
+  </ul>
+</nav>
+
+<main id="main">
+
+<!-- The dissection: pinned while the reader scrolls; the timeline in how.js follows the scroll -->
+<section class="dissect" id="dissect" aria-label="Taking Bram Holt's sheet apart">
+  <div class="pin">
+    <div class="captions">
+      <div class="cap" data-at="0">
+        <h1>Take a character apart.</h1>
+        <p>This is Bram Holt, a level 5 fighter, as Grimoire shows him. Scroll, and his sheet comes apart into the pieces that make it.</p>
+      </div>
+      <div class="cap" data-at="0.2">
+        <h2>The sheet says <span class="term t-ac">Armour Class 18</span>.</h2>
+        <p>That number decides how hard Bram is to hit. It isn't typed in anywhere. Underneath the sheet is a file.</p>
+      </div>
+      <div class="cap" data-at="0.4">
+        <h2>The file names what he wears.</h2>
+        <p>Bram's character file lists <span class="term t-file">chain mail</span> and a <span class="term t-file">shield</span>. It never says 18.</p>
+      </div>
+      <div class="cap" data-at="0.6">
+        <h2>The rules packs say what those do.</h2>
+        <p>In the free rules pack, <span class="term t-pack">chain mail</span> sets a base of 16 and a <span class="term t-pack">shield</span> adds 2. A pack is a file too: homebrew uses exactly the same shape.</p>
+      </div>
+      <div class="cap" data-at="0.78">
+        <h2>The engine adds them up.</h2>
+        <p><span class="term t-code">deriveArmorClass</span> picks the best armour formula and adds every bonus: 16 + 2 = 18. Change the armour, and only the file changes.</p>
+      </div>
+      <div class="cap" data-at="0.92">
+        <h2>Every number works like this.</h2>
+        <p>Parts you can read, put together by code you can read. The chapters below take each part apart, with pieces you can change.</p>
+      </div>
+    </div>
+
+    <div class="scene" aria-hidden="true">
+      <div class="stack">
+        <article class="layer l-sheet">
+          <header class="sheet-head">
+            <div><strong>Bram Holt</strong><span>Human, Fighter 5, Soldier</span></div>
+            <div class="die" title="d20">20</div>
+          </header>
+          <div class="sheet-vitals">
+            <div class="hp"><span>Hit points</span><b><i data-hp>44</i> / 44</b><div class="bar"><div></div></div></div>
+            <div class="box" data-anchor="ac"><span>AC</span><b>18</b></div>
+            <div class="box"><span>Init</span><b>+1</b></div>
+            <div class="box"><span>Speed</span><b>30</b></div>
+            <div class="box"><span>Prof</span><b>+3</b></div>
+          </div>
+          <div class="sheet-abilities">
+            <div><span>STR</span><b>+3</b><em>16</em></div><div><span>DEX</span><b>+1</b><em>12</em></div><div><span>CON</span><b>+2</b><em>14</em></div>
+            <div><span>INT</span><b>+0</b><em>10</em></div><div><span>WIS</span><b>+1</b><em>12</em></div><div><span>CHA</span><b>&minus;1</b><em>8</em></div>
+          </div>
+          <div class="sheet-row"><span>Longsword</span><b>+6</b><span>1d8 + 3 slashing</span><span class="mastery">Mastery: Sap</span></div>
+          <div class="sheet-row"><span>Second Wind</span><span class="pips">&#9679;&#9679;&#9679;</span><span>Action Surge</span><span class="pips">&#9679;</span></div>
+        </article>
+        <article class="layer l-file">
+          <header><span class="kind">character file</span><span class="path">bram-holt.json (part)</span></header>
+          <pre class="code no-n" data-render="file"></pre>
+        </article>
+        <article class="layer l-pack">
+          <header><span class="kind">rules pack</span><span class="path">grimoire.srd.5.1.json</span></header>
+          <pre class="code no-n" data-render="pack"></pre>
+        </article>
+        <article class="layer l-code">
+          <header><span class="kind">engine</span><span class="path">core/ruleset/dnd5e/rules/EffectPipeline.cpp</span></header>
+          <pre class="code" data-render="engine"></pre>
+        </article>
+      </div>
+    </div>
+    <svg class="leaders" aria-hidden="true"></svg>
+  </div>
+</section>
+
+<section class="chapter" id="create">
+  <div class="prose">
+    <p class="chapter-no">Chapter 1</p>
+    <h2>Creating a character</h2>
+    <p>A new character starts as three picks: a species, a class and a background. Each pick is a record in a rules pack, and the
+      Builder reads the records to know what comes next: how many hit points, which saving throws, which skills to choose from.</p>
+    <p>Try it: pick below, and watch the summary and the pack record change. The hit points at first level are the class's
+      <span class="term t-pack">hit die</span>, plus the Constitution modifier (Bram's is +2).</p>
+    <p class="links">The records come from <a data-link="fighter"></a>. The Builder in the app has nine steps; this keeps the first three.</p>
+  </div>
+  <div class="device" id="builder-demo">
+    <div class="picker" role="group" aria-label="Species">
+      <p>Species</p>
+      <div class="seg" data-group="species"></div>
+    </div>
+    <div class="picker" role="group" aria-label="Class">
+      <p>Class</p>
+      <div class="seg" data-group="class"></div>
+    </div>
+    <div class="picker" role="group" aria-label="Background">
+      <p>Background</p>
+      <div class="seg" data-group="background"></div>
+    </div>
+    <div class="summary" aria-live="polite"></div>
+    <div class="code-panel"><header><span class="path" data-panel-path></span><a data-panel-link>Open on GitHub</a></header><pre class="code" data-panel></pre></div>
+  </div>
+</section>
+
+<section class="chapter" id="numbers">
+  <div class="prose">
+    <p class="chapter-no">Chapter 2</p>
+    <h2>The sheet's numbers</h2>
+    <p>A character sheet is a web of numbers that depend on each other. <span class="term t-str">Strength</span> feeds the
+      <span class="term t-mod">modifier</span>, the modifier feeds <span class="term t-skill">Athletics</span>, the
+      <span class="term t-save">Strength save</span> and the <span class="term t-attack">longsword attack</span>. What you wear
+      feeds <span class="term t-ac">Armour Class</span>.</p>
+    <p>Move the slider, change the armour, take a hit. Every number that depends on the change lights up, and the code that works it
+      out appears below, with the line that did it marked.</p>
+    <p>On paper, one change means finding and rewriting each of those numbers by hand. Here the sheet does it, and shows its working:
+      each number says where it came from.</p>
+    <p class="links">The code: <a data-link="modifiers"></a>, <a data-link="skillBonus"></a>, <a data-link="armorClass"></a>.</p>
+  </div>
+  <div class="device" id="sheet-demo">
+    <div class="controls">
+      <label class="slider"><span>Strength <b data-out="str">16</b></span><input type="range" min="3" max="20" value="16" data-in="str"></label>
+      <div class="seg" role="group" aria-label="Armour" data-group="armour"></div>
+      <label class="check"><input type="checkbox" data-in="shield" checked> Shield</label>
+    </div>
+    <div class="mini">
+      <div class="cell" data-cell="mod"><span>STR modifier</span><b></b><small></small></div>
+      <div class="cell" data-cell="skill"><span>Athletics</span><b></b><small></small></div>
+      <div class="cell" data-cell="save"><span>STR save</span><b></b><small></small></div>
+      <div class="cell" data-cell="attack"><span>Longsword</span><b></b><small></small></div>
+      <div class="cell" data-cell="ac"><span>Armour Class</span><b></b><small></small></div>
+      <div class="cell wide" data-cell="hp"><span>Hit points</span><b></b><div class="bar"><div></div></div><small></small></div>
+    </div>
+    <div class="actions-row">
+      <button type="button" data-act="hit">Take 7 damage</button>
+      <button type="button" data-act="wind">Second Wind (<span data-out="wind">3</span>)</button>
+      <button type="button" data-act="rest">Short rest</button>
+    </div>
+    <p class="log" aria-live="polite"></p>
+    <div class="code-panel"><header><span class="path" data-panel-path></span><a data-panel-link>Open on GitHub</a></header><pre class="code" data-panel></pre></div>
+  </div>
+</section>
+
+<section class="chapter" id="homebrew">
+  <div class="prose">
+    <p class="chapter-no">Chapter 3</p>
+    <h2>A homebrew build</h2>
+    <p>Homebrew is built from the same parts as the official rules. Give an ability a name, a number of uses, when they come back,
+      and what it does, and the builder writes a record in the same shape the packs use. The sheet then treats it like anything else.</p>
+    <p>Build one here. The record under the card is what the homebrew builder's <span class="term t-code">buildResourceAbility</span>
+      writes for it, and the card joins Bram's sheet in chapter 2: use it there, and it heals him.</p>
+    <p>Homebrew can go past the usual limits, too. A table's house rules can lift the ability cap from 20 to 30, and the sheet keeps
+      calculating: switch it on, then take chapter 2's Strength slider up to 30.</p>
+    <p class="links">The code: <a data-link="resourceAbility"></a>.</p>
+  </div>
+  <div class="device" id="brew-demo">
+    <div class="form">
+      <label><span>Name</span><input type="text" value="Iron Resolve" maxlength="32" data-in="name"></label>
+      <div class="picker"><p>Uses</p><div class="seg" data-group="uses"></div></div>
+      <div class="picker"><p>They come back on a</p><div class="seg" data-group="recharge"></div></div>
+      <div class="picker"><p>Takes</p><div class="seg" data-group="action"></div></div>
+      <div class="picker"><p>Heals</p><div class="seg" data-group="heal"></div></div>
+      <label class="check"><input type="checkbox" data-in="cap30"> House rule: abilities can reach 30</label>
+    </div>
+    <div class="card-out" aria-live="polite"></div>
+    <div class="code-panel"><header><span class="path">the feature and its pool, as buildResourceAbility sets them (the id starts with the homebrew record's own)</span></header><pre class="code no-n" data-panel-record></pre></div>
+    <div class="code-panel"><header><span class="path" data-panel-path></span><a data-panel-link>Open on GitHub</a></header><pre class="code" data-panel></pre></div>
+  </div>
+</section>
+
+<section class="chapter hood" id="hood">
+  <div class="prose">
+    <p class="chapter-no">Chapter 4</p>
+    <h2>Under the hood</h2>
+    <p>Grimoire Desktop is written in C++ with Qt. The engine, in <code>core/</code>, knows nothing about windows: it takes a
+      character file and the packs, and works out every number. The window, in <code>ui/</code>, only shows what the engine says.
+      More than 1,200 test cases check the engine, and the same character files open in the phone app, which gets the same numbers.</p>
+    <p>Everything on this page was read from the released code, version 0.1.1. Here is each part, where it lives:</p>
+  </div>
+  <ol class="parts"></ol>
+</section>
+
+<section class="download-strip">
+  <h2>Try it on your own characters</h2>
+  <p>Free for Windows, works offline. <a class="button" href="./#download">Download Grimoire</a></p>
+</section>
+
+</main>
+
+<div class="ticks" aria-hidden="true"></div>
+
+<footer>
+  <p>Grimoire is not affiliated with, endorsed by, or sponsored by Wizards of the Coast. It includes the System Reference Documents 5.1 and
+    5.2.1 by Wizards of the Coast LLC, under the Creative Commons Attribution 4.0 licence.</p>
+  <p>Code under the GNU General Public License v3.0 or later. Animation by <a href="https://animejs.com/">anime.js</a> (MIT).
+    <a href="https://github.com/nkvanch/Grimoire-Desktop">Source on GitHub</a>.</p>
+</footer>
+
+<script src="vendor/anime.umd.min.js"></script>
+<script src="excerpts.js"></script>
+<script>window.GRIMOIRE_TRIAL = true;</script>
+<script src="palettes.js"></script>
+<script src="site.js"></script>
+<script src="how.js"></script>
+</body>
+</html>
