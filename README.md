@@ -34,8 +34,8 @@ There is no download for other systems yet; you can build it from the source (be
   the same parts the shipped rules are made from, with a test bench to try them on a character before a game.
 - **Campaigns:** the house rules a table plays by, and what the campaign allows.
 - **Live play:** a room on your own network (no internet needed, a phone's hotspot works): players join from the desktop or the phone app
-  by a short code, the DM runs fights and effects, players see what the DM lets them see. Connections are encrypted. If the host's
-  computer goes, another device in the room takes it over.
+  by a short code, the DM runs fights and effects, players see what the DM lets them see. Connections between desktop copies are
+  encrypted; the phone app's are not yet. If the host's computer goes, another device in the room takes it over.
 
 ## What content is in it
 
