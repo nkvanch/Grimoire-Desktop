@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grimoire Desktop</title>
+<meta name="description" content="A free desktop app for fifth edition tabletop games: guided character creation, a sheet that does the maths and shows its work, homebrew as real rules, and live play at one table.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Fraunces:opsz,wght@9..144,500;9..144,650&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="hero">
+  <canvas id="ink" aria-hidden="true"></canvas>
+  <nav class="top" aria-label="Site">
+    <a class="mark" href="./">Grimoire</a>
+    <ul>
+      <li><a href="#tour">What it does</a></li>
+      <li><a href="#use">How to use it</a></li>
+      <li><a href="#download">Download</a></li>
+      <li><a href="https://github.com/nkvanch/Grimoire-Desktop">Source</a></li>
+    </ul>
+  </nav>
+  <div class="hero-body">
+    <h1>A character sheet that does the maths, and lets you write your own rules.</h1>
+    <p class="lede">Grimoire is a free desktop app for fifth edition tabletop games. It builds a character with you one question at a time,
+      keeps every number right during play, and holds homebrew that no book contains.</p>
+    <p class="actions">
+      <a class="button" id="dl-hero" href="https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.1-alpha/Grimoire-Desktop-0.1.1-alpha-windows-x64.zip">Download for Windows</a>
+      <a class="quiet" href="#download">Install steps</a>
+    </p>
+    <p class="fine"><span data-version>Version 0.1.1 alpha</span>, Windows 10 or 11 (64-bit), <span data-size>about 62 MB</span>. Free and open source.</p>
+  </div>
+  <figure class="hero-shot">
+    <img src="img/sheet.png" width="1400" height="900" alt="The character sheet of a level 5 wizard: hit points, armour class, ability scores, skills, and spell cards.">
+  </figure>
+</header>
+
+<main id="main">
+
+<section class="intro">
+  <h2>New to tabletop games?</h2>
+  <div class="cols">
+    <p>Picture a board game with no board. A few friends sit around a table, and each plays one character in a shared story: a knight,
+      a thief, a wizard. One friend, the game master, describes the world and plays everyone else.</p>
+    <p>When a character tries something risky, the player rolls dice, and the numbers on the character sheet decide how it goes. The
+      story is the fun part. The sheet is several pages of numbers that all depend on each other, and keeping it right is the chore.</p>
+  </div>
+</section>
+
+<section class="why band">
+  <h2>Why it exists</h2>
+  <p class="section-lede">Grimoire started from three things that went wrong at a real table.</p>
+  <div class="reasons">
+    <div>
+      <h3>The app confused new players</h3>
+      <p>Friends who wanted to try the game were pointed to an existing app. It was made for people who already knew the rules, and it lost them.</p>
+    </div>
+    <div>
+      <h3>No app could hold the character</h3>
+      <p>A character stronger than the rules usually allow, with a strength above 20 and abilities no book describes, had nowhere to live.</p>
+    </div>
+    <div>
+      <h3>Paper is slow</h3>
+      <p>Gain a level, find a magic sword, get poisoned, and a dozen numbers change. On paper you erase and rewrite, and mistakes hide for weeks.</p>
+    </div>
+  </div>
+</section>
+
+<section class="tour" id="tour">
+  <h2>What it does</h2>
+  <div class="tour-grid">
+    <div class="tour-list" role="tablist" aria-label="Parts of the app">
+      <button role="tab" id="t-build" aria-controls="p-tour" aria-selected="true" data-shot="img/builder.png"
+        data-alt="The Builder's first step: the name, the starting level and which rules to use, with the character's summary beside it.">
+        <strong>A first character in minutes</strong>
+        <span>The Builder asks one thing at a time in plain words and shows what each answer means, so nothing is missed and no term goes unexplained. Make one by hand instead if you know the rules.</span>
+      </button>
+      <button role="tab" id="t-sheet" aria-controls="p-tour" aria-selected="false" data-shot="img/sheet.png"
+        data-alt="The character sheet of a level 5 wizard, with hit points, ability scores, skills and spell cards.">
+        <strong>A sheet that shows its work</strong>
+        <span>Take damage, cast a spell, rest for the night, and every number that depends on it updates. Ask any number where it comes from. Level up with a preview of every change first, and undo any step.</span>
+      </button>
+      <button role="tab" id="t-brew" aria-controls="p-tour" aria-selected="false" data-shot="img/homebrew.png"
+        data-alt="The Homebrew page: builders for species, classes, backgrounds, feats, spells, items, conditions, monsters and house rules.">
+        <strong>Homebrew, as real rules</strong>
+        <span>Classes, subclasses, species, backgrounds, feats, spells, items, monsters and conditions, built from the same parts as the official ones. Try them on a character before the game, then pack them into a file for a friend.</span>
+      </button>
+      <button role="tab" id="t-live" aria-controls="p-tour" aria-selected="false" data-shot="img/liveplay.png"
+        data-alt="The Live play page: the fight tracker, and the room that players join with a short code.">
+        <strong>The whole table, connected</strong>
+        <span>The game master opens a room on the local network, and players join from the desktop or the phone app with a short code, no account and no internet. If the host's computer drops out, another device takes over.</span>
+      </button>
+    </div>
+    <figure class="tour-shot" id="p-tour" role="tabpanel" aria-labelledby="t-build">
+      <img id="tour-img" src="img/builder.png" width="1400" height="900" loading="lazy"
+        alt="The Builder's first step: the name, the starting level and which rules to use, with the character's summary beside it.">
+    </figure>
+  </div>
+</section>
+
+<section class="use band" id="use">
+  <h2>How to use it</h2>
+  <ol class="steps">
+    <li><h3>Install it</h3><p>Download the zip, unzip it, and run <code>Grimoire.exe</code>. The steps are <a href="#download">below</a>.</p></li>
+    <li><h3>Make a character</h3><p>Open <em>Builder</em>, pick the 2014 or the 2024 rules, and answer the questions. The SRD content (the rules
+      Wizards of the Coast publishes free) is already in the app.</p></li>
+    <li><h3>Play from the sheet</h3><p>Use the cards to attack and cast, the hit point bar for damage and healing, and the rest buttons at the end
+      of the day. Right-click a skill or a number to see how it was worked out.</p></li>
+    <li><h3>Add your own rules</h3><p>Open <em>Homebrew</em> to build anything the books lack, test it on a character, and export it as a pack.
+      A friend imports the pack, on the desktop or the phone app.</p></li>
+    <li><h3>Bring the table together</h3><p>Open <em>Live play</em> and host a room. Everyone on the same Wi-Fi, or a phone's hotspot, joins with
+      the room code. The game master runs fights and decides what players see.</p></li>
+  </ol>
+</section>
+
+<section class="download" id="download">
+  <h2>Download</h2>
+  <div class="dl-grid">
+    <div>
+      <p class="dl-main"><a class="button" id="dl-main" href="https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.1-alpha/Grimoire-Desktop-0.1.1-alpha-windows-x64.zip">Download for Windows</a></p>
+      <p class="fine"><span data-version>Version 0.1.1 alpha</span>, <span data-size>about 62 MB</span>. Older versions and release notes are on the
+        <a href="https://github.com/nkvanch/Grimoire-Desktop/releases">releases page</a>.</p>
+      <ol class="install">
+        <li>Unzip it anywhere you like: right-click the zip, then <em>Extract All</em>.</li>
+        <li>Open the folder and run <code>Grimoire.exe</code>. Keep the <code>packs</code> folder next to it, that is where the rules content is read from.</li>
+        <li>Windows may say it protected your PC, because the program is not signed yet. Choose <em>More info</em>, then <em>Run anyway</em>.</li>
+      </ol>
+    </div>
+    <div class="dl-notes">
+      <h3>Updating and removing</h3>
+      <p>Nothing is installed into Windows. Your characters, homebrew and campaigns are kept in <code>%APPDATA%\Grimoire</code>, not in the
+        program's folder. To update, unzip the new version over the old one. To remove the program, delete its folder.</p>
+      <h3>Checking the download</h3>
+      <p id="sum-text">The SHA-256 checksum of the 0.1.1 zip, to compare with <code>Get-FileHash</code> in PowerShell:</p>
+      <p class="sum"><code id="sum">ab31533578b0a5b0009c9006ab399566ddd2e62f4f923fcc27070455554d23fe</code> <button type="button" class="copy" data-copy="sum">Copy</button></p>
+      <h3>Other systems</h3>
+      <p>There is no download for macOS or Linux yet. The engine builds and is tested on Linux, and the
+        <a href="https://github.com/nkvanch/Grimoire-Desktop#build">build steps</a> are in the source. On a phone, use the
+        <a href="https://github.com/nkvanch/Grimoire">Android app</a>, which reads the same characters and packs.</p>
+    </div>
+  </div>
+</section>
+
+<section class="promises">
+  <h2>What it will not do</h2>
+  <dl>
+    <div><dt>Ask for an account</dt><dd>It works offline. Characters, homebrew and campaigns are files on your computer.</dd></div>
+    <div><dt>Charge you</dt><dd>It is free and open source under the GPL. Anyone can read the code, change it, and share it.</dd></div>
+    <div><dt>Play over the internet</dt><dd>It is made for people at one table. Live play stays on the local network. Connections between desktop copies are encrypted; the phone app's are not yet.</dd></div>
+    <div><dt>Guess at a ruling</dt><dd>When a rule needs human judgment, the sheet says so and leaves the decision to the table.</dd></div>
+  </dl>
+</section>
+
+</main>
+
+<footer>
+  <p>Grimoire is not affiliated with, endorsed by, or sponsored by Wizards of the Coast. It includes the System Reference Documents 5.1 and
+    5.2.1 by Wizards of the Coast LLC, under the Creative Commons Attribution 4.0 licence.</p>
+  <p>Code under the GNU General Public License v3.0 or later. <a href="https://github.com/nkvanch/Grimoire-Desktop">Source on GitHub</a>.</p>
+</footer>
+
+<script src="site.js"></script>
+</body>
+</html>
