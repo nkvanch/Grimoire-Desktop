@@ -6,6 +6,23 @@ the two read the same character files and content packs, and can sit at the same
 
 It is an early alpha. Expect rough edges, and please say what you find.
 
+## Download
+
+**Windows (64-bit) alpha:** [Download Grimoire-Desktop-0.1.0-alpha-windows-x64.zip](https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.0-alpha/Grimoire-Desktop-0.1.0-alpha-windows-x64.zip)
+(about 62 MB), or open the [latest release](https://github.com/nkvanch/Grimoire-Desktop/releases/latest) for the checksum and what
+changed.
+
+To install it:
+
+1. Download the zip and unzip it anywhere you like (right-click it, then "Extract All...").
+2. Open the folder and run `Grimoire.exe`. Keep the `packs` folder next to it: that is where the SRD content is read from.
+3. Windows may say it protected your PC, because the program is not signed yet. Choose "More info", then "Run anyway".
+
+Nothing is installed into Windows. Your characters, homebrew and campaigns are kept in your user folder (`%APPDATA%\Grimoire`), not in
+the program's folder, so to update you unzip the new version in place of the old one, and to remove the program you delete its folder.
+
+There is no download for other systems yet; you can build it from the source (below).
+
 ## What it does
 
 - **Characters:** make one step by step, or by hand, under the 2014 or the 2024 rules; level up with a preview of every change before it
