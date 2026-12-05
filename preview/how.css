@@ -1,11 +1,11 @@
 /* "How it works": the dissection stage (anime.js-style), the chapters with working pieces, the progress ticks.
    Colours come from the same roles as the home page; the stage uses the palette's dark set (--stage*), whatever the mode. */
 :root {
-  --stage: #1c1a24;
-  --stage-surface: #262331;
-  --stage-line: #3d394d;
-  --stage-text: #dcdae6;
-  --stage-muted: #b5b1c8;
+  --stage: #241817;
+  --stage-surface: #31211e;
+  --stage-line: #4d3632;
+  --stage-text: #e7d8d6;
+  --stage-muted: #c9ada9;
   --mono: "IBM Plex Mono", Consolas, monospace;
 }
 
@@ -102,7 +102,7 @@
 .term.lit, .cell.lit { background: color-mix(in srgb, var(--term, var(--accent)) 28%, transparent); }
 
 .device { background: var(--stage); color: var(--stage-text); border-radius: 12px; padding: clamp(16px, 2.5vw, 24px); display: grid; gap: 16px;
-  box-shadow: 0 24px 60px rgba(20, 16, 40, 0.3); }
+  box-shadow: 0 24px 60px rgba(36, 24, 23, 0.3); }
 .device p { margin: 0; }
 .picker > p, .form label > span { font: 500 0.75rem/1 var(--mono); color: var(--stage-muted); margin-bottom: 6px; display: block; }
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }

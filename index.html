@@ -14,12 +14,13 @@
 <body>
 <a class="skip" href="#main">Skip to the content</a>
 
+<canvas id="ink" aria-hidden="true"></canvas>
 <header class="hero">
-  <canvas id="ink" aria-hidden="true"></canvas>
   <nav class="top" aria-label="Site">
     <a class="mark" href="./">Grimoire</a>
     <ul>
       <li><a href="#tour">What it does</a></li>
+      <li><a href="how-it-works.html">How it works</a></li>
       <li><a href="#use">How to use it</a></li>
       <li><a href="#download">Download</a></li>
       <li><a href="https://github.com/nkvanch/Grimoire-Desktop">Source</a></li>
@@ -34,6 +35,7 @@
       <a class="quiet" href="#download">Install steps</a>
     </p>
     <p class="fine"><span data-version>Version 0.1.1 alpha</span>, Windows 10 or 11 (64-bit), <span data-size>about 62 MB</span>. Free and open source.</p>
+    <p class="fine">Curious how it adds things up? <a href="how-it-works.html">Take a character apart</a>.</p>
   </div>
   <figure class="hero-shot">
     <img src="img/sheet.png" width="1400" height="900" alt="The character sheet of a level 5 wizard: hit points, armour class, ability scores, skills, and spell cards.">
@@ -151,7 +153,7 @@
   <dl>
     <div><dt>Ask for an account</dt><dd>It works offline. Characters, homebrew and campaigns are files on your computer.</dd></div>
     <div><dt>Charge you</dt><dd>It is free and open source under the GPL. Anyone can read the code, change it, and share it.</dd></div>
-    <div><dt>Play over the internet</dt><dd>It is made for people at one table. Live play stays on the local network. Connections between desktop copies are encrypted; the phone app's are not yet.</dd></div>
+    <div><dt>Play over the internet</dt><dd>It is made for people at one table. Live play stays on the local network. Connections are encrypted, to the desktop and to the phone app alike.</dd></div>
     <div><dt>Guess at a ruling</dt><dd>When a rule needs human judgment, the sheet says so and leaves the decision to the table.</dd></div>
   </dl>
 </section>
@@ -164,6 +166,7 @@
   <p>Code under the GNU General Public License v3.0 or later. <a href="https://github.com/nkvanch/Grimoire-Desktop">Source on GitHub</a>.</p>
 </footer>
 
+<script src="palettes.js"></script>
 <script src="site.js"></script>
 </body>
 </html>

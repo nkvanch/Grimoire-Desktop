@@ -9,21 +9,20 @@
     const vert = "attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }";
     const frag = `
       precision mediump float;
-      uniform vec2 res; uniform float t; uniform vec3 base; uniform vec3 ink;
+      uniform vec2 res; uniform float t; uniform float scroll; uniform vec3 base; uniform vec3 ink; uniform vec3 accent; uniform vec3 primary;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f);
         return mix(mix(hash(i), hash(i+vec2(1,0)), u.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), u.x), u.y); }
       float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int k = 0; k < 5; k++){ v += a*noise(p); p = p*2.03 + 17.1; a *= 0.5; } return v; }
       void main(){
-        vec2 uv = gl_FragCoord.xy / res.y;
+        vec2 uv = gl_FragCoord.xy / res.y + vec2(0.0, scroll);   // the smoke drifts a little as the page scrolls
         vec2 q = vec2(fbm(uv*1.6 + t*0.02), fbm(uv*1.6 - t*0.017 + 4.3));
         float f = fbm(uv*1.9 + 2.2*q + vec2(t*0.012, -t*0.008));
-        vec3 teal = vec3(0.318, 0.639, 0.639), coral = vec3(0.867, 0.451, 0.451);
-        float fade = smoothstep(0.15, 0.85, gl_FragCoord.x / res.x);   // almost nothing under the headline on the left
+        float fade = 0.45 + 0.55 * smoothstep(0.1, 0.8, gl_FragCoord.x / res.x);   // lighter on the left, where the text column is
         vec3 c = base;
         c = mix(c, ink, smoothstep(0.48, 0.80, f) * 0.16 * fade);      // faint ink veins on the page
-        c = mix(c, teal, smoothstep(0.70, 0.90, f) * 0.14 * fade);
-        c = mix(c, coral, smoothstep(0.86, 0.98, f) * 0.12 * fade);
+        c = mix(c, accent, smoothstep(0.70, 0.90, f) * 0.14 * fade);
+        c = mix(c, primary, smoothstep(0.86, 0.98, f) * 0.12 * fade);
         gl_FragColor = vec4(c, 1.0);
       }`;
     const compile = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
@@ -40,6 +39,7 @@
       gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
       const uRes = gl.getUniformLocation(prog, "res"), uT = gl.getUniformLocation(prog, "t");
       const uBase = gl.getUniformLocation(prog, "base"), uInk = gl.getUniformLocation(prog, "ink");
+      const uAccent = gl.getUniformLocation(prog, "accent"), uPrimary = gl.getUniformLocation(prog, "primary"), uScroll = gl.getUniformLocation(prog, "scroll");
       const rgb = (name) => { const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim().slice(1);
         return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255); };
       const still = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -54,6 +54,9 @@
         gl.uniform2f(uRes, canvas.width, canvas.height);
         gl.uniform3fv(uBase, rgb("--base"));
         gl.uniform3fv(uInk, rgb("--ink"));
+        gl.uniform3fv(uAccent, rgb("--accent"));
+        gl.uniform3fv(uPrimary, rgb("--primary"));
+        gl.uniform1f(uScroll, window.scrollY / Math.max(1, window.innerHeight) * 0.12);
         gl.uniform1f(uT, still.matches ? 40.0 : 40.0 + (now - start) / 1000);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       };
@@ -61,6 +64,8 @@
       const kick = () => { if (!frame) frame = requestAnimationFrame(loop); };
       new IntersectionObserver((entries) => { visible = entries[0].isIntersecting; if (visible) kick(); }).observe(canvas);
       window.addEventListener("resize", () => draw(performance.now()));
+      window.addEventListener("scroll", () => { if (still.matches) draw(performance.now()); }, { passive: true });
+      window.addEventListener("palettechange", () => draw(performance.now()));
       still.addEventListener("change", kick);
       kick();
     }
