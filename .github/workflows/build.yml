@@ -54,7 +54,7 @@ jobs:
       - name: Configure
         run: cmake -S . -B build-ui -G Ninja -DCMAKE_BUILD_TYPE=Release -DGRIMOIRE_BUILD_UI=ON
       - name: Build
-        run: cmake --build build-ui
+        run: cmake --build build-ui -- -k 0   # keep going, so one run names every file that does not compile
       - name: Test
         run: ctest --test-dir build-ui --output-on-failure
       - name: Package

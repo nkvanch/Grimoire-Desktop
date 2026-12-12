@@ -5,6 +5,7 @@
 
 #include <QByteArray>
 #include <QObject>
+#include <QTimer>
 #include <QUrl>
 #include <QString>
 #include <QVariantList>
