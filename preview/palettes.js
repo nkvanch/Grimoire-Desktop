@@ -17,7 +17,7 @@
     try { kept = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { kept = {}; }
 
     const ids = Object.keys(P);
-    let pick = P[params.get("palette")] ? params.get("palette") : P[kept.pick] ? kept.pick : "v2";
+    let pick = P[params.get("palette")] ? params.get("palette") : P[kept.pick] ? kept.pick : "p2";
     let theme = ["light", "dark"].includes(params.get("theme")) ? params.get("theme") : ["light", "dark"].includes(kept.theme) ? kept.theme : "auto";
     // the wheel: angle is the main colour's hue, distance from the middle its strength (OKLCH chroma, 0 to CMAX)
     const CMAX = 0.3;

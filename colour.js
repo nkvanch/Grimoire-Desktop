@@ -9,7 +9,7 @@
     v1: { name: "Indigo, coral (first site)", swatch: ["3b3561", "dd7373", "51a3a3", "d1d1d1", "ead94c"],
       light: { base: "f3f3f4", surface: "ffffff", line: "d1d1d1", primary: "dd7373", "primary-hover": "e88d8d", "primary-text": "a8474a", "on-primary": "221e3a", accent: "51a3a3", focus: "3d8a8a", ink: "3b3561", text: "2b2645", muted: "5a5576", select: "ead94c" },
       dark: { base: "1c1a24", surface: "262331", line: "3d394d", primary: "e58a8a", "primary-hover": "eda3a3", "primary-text": "eb9c9c", "on-primary": "1c1a24", accent: "6bb8b8", focus: "6bb8b8", ink: "ecebf3", text: "dcdae6", muted: "b5b1c8", select: "ead94c" } },
-    p2: { name: "Porcelain, cinnabar", swatch: ["fffffa", "515052", "000103", "333138", "ff312e"],
+    p2: { name: "Porcelain, cinnabar (live)", swatch: ["fffffa", "515052", "000103", "333138", "ff312e"],
       light: { base: "f3f3ee", surface: "fffffa", line: "d6d5d2", primary: "ff312e", "primary-hover": "ff5a57", "primary-text": "c8201d", "on-primary": "000103", accent: "515052", focus: "333138", ink: "000103", text: "1c1b1f", muted: "515052", select: "ffd0cf" },
       dark: { base: "0b0b0d", surface: "1a191d", line: "333138", primary: "ff4a47", "primary-hover": "ff6e6b", "primary-text": "ff6e6b", "on-primary": "000103", accent: "8a898c", focus: "fffffa", ink: "fffffa", text: "e8e8e3", muted: "a7a6a9", select: "5a1a19" } },
     p3: { name: "Prussian, watermelon, gold", swatch: ["011936", "465362", "ed254e", "f9dc5c", "f4fffd"],
@@ -27,7 +27,7 @@
     p7: { name: "Charcoal, sage, chartreuse", swatch: ["545454", "69747c", "6baa75", "84dd63", "cbff4d"],
       light: { base: "f0f2ee", surface: "fafbf8", line: "d2d6cf", primary: "6baa75", "primary-hover": "7fbb88", "primary-text": "3d7347", "on-primary": "1b1f1c", accent: "cbff4d", focus: "3d7347", ink: "2b2d2e", text: "2b2d2e", muted: "545454", select: "cbff4d" },
       dark: { base: "1d1f20", surface: "2a2d2f", line: "3d4245", primary: "84dd63", "primary-hover": "9be57f", "primary-text": "a6e88d", "on-primary": "1d1f20", accent: "cbff4d", focus: "cbff4d", ink: "eef1ec", text: "dadfd8", muted: "a2aab0", select: "545454" } },
-    v2: { name: "Red (live)", swatch: ["5e2b26", "fa584d", "51a3a3", "d1d1d1", "ead94c"],
+    v2: { name: "Red (second site)", swatch: ["5e2b26", "fa584d", "51a3a3", "d1d1d1", "ead94c"],
       light: { base: "f4f3f3", surface: "ffffff", line: "d1d1d1", primary: "fa584d", "primary-hover": "ff7e73", "primary-text": "c12323", "on-primary": "381814", accent: "51a3a3", focus: "3d8a8a", ink: "5e2b26", text: "431f1b", muted: "754f4a", select: "ead94c" },
       dark: { base: "241817", surface: "31211e", line: "4d3632", primary: "ff786d", "primary-hover": "ff9990", "primary-text": "ff9187", "on-primary": "241817", accent: "6bb8b8", focus: "6bb8b8", ink: "f3eae8", text: "e7d8d6", muted: "c9ada9", select: "ead94c" } },
   };
