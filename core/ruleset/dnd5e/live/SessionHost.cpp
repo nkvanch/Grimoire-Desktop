@@ -1,8 +1,10 @@
 #include "core/ruleset/dnd5e/live/SessionHost.h"
+#include "core/ruleset/dnd5e/live/DmChallenge.h"
 #include "core/ruleset/dnd5e/live/ProtocolWords.h"
 #include "core/ruleset/dnd5e/live/RoomReducer.h"
 #include "core/io/JsonMembers.h"
 #include "core/io/Sha256.h"
+#include "core/io/JsonParse.h"
 
 #include <algorithm>
 #include <chrono>
@@ -43,11 +45,6 @@ bool isNumber(const OrderedJson& j) { return j.is_number(); }
 
 bool has(const OrderedJson& o, const char* key) { return o.is_object() && o.contains(key); }
 
-const OrderedJson& at(const OrderedJson& o, const char* key) {
-    static const OrderedJson null;
-    return has(o, key) ? o[key] : null;
-}
-
 std::string text(const OrderedJson& j) { return j.is_string() ? j.get<std::string>() : std::string(); }
 
 OrderedJson standardVisibility() { return OrderedJson{{"name", true}, {"hpState", true}, {"exactHp", false}, {"ac", true}, {"conditions", true}}; }
@@ -80,37 +77,41 @@ bool validStrings(const OrderedJson& v, size_t maxCount) {
 // the same structural checks as host.ts's validVitals
 bool validVitals(const OrderedJson& x) {
     if (!isObj(x)) return false;
-    if (!isNumber(at(x, "tempHp")) || !isNumber(at(x, "speed"))) return false;
-    const OrderedJson& ex = at(x, "exhaustion");
+    if (!isNumber(memberOrNull(x, "tempHp")) || !isNumber(memberOrNull(x, "speed"))) return false;
+    const OrderedJson& ex = memberOrNull(x, "exhaustion");
     if (!isInt(ex) || ex.get<double>() < 0 || ex.get<double>() > 6) return false;
-    const OrderedJson& cond = at(x, "conditions");
+    const OrderedJson& cond = memberOrNull(x, "conditions");
     if (!cond.is_array()) return false;
     for (const auto& c : cond)
         if (!c.is_string()) return false;
-    const OrderedJson& conc = at(x, "concentration");
+    const OrderedJson& conc = memberOrNull(x, "concentration");
     if (!conc.is_null() && !conc.is_string()) return false;
-    const OrderedJson& ds = at(x, "deathSaves");
-    if (!isObj(ds) || !isInt(at(ds, "successes")) || !isInt(at(ds, "failures")) || !at(ds, "stable").is_boolean()) return false;
-    const OrderedJson& res = at(x, "resources");
+    const OrderedJson& ds = memberOrNull(x, "deathSaves");
+    if (!isObj(ds) || !isInt(memberOrNull(ds, "successes")) || !isInt(memberOrNull(ds, "failures")) || !memberOrNull(ds, "stable").is_boolean()) return false;
+    const OrderedJson& res = memberOrNull(x, "resources");
     if (!res.is_array()) return false;
     for (const auto& r : res) {
-        if (!isObj(r) || !str(at(r, "id")) || !str(at(r, "name")) || !isNumber(at(r, "current")) || !isNumber(at(r, "maximum"))) return false;
+        if (!isObj(r) || !str(memberOrNull(r, "id")) || !str(memberOrNull(r, "name")) || !isNumber(memberOrNull(r, "current")) ||
+            !isNumber(memberOrNull(r, "maximum")))
+            return false;
     }
-    const OrderedJson& slots = at(x, "spellSlots");
+    const OrderedJson& slots = memberOrNull(x, "spellSlots");
     if (!slots.is_null()) {
         if (!isObj(slots)) return false;
         for (auto it = slots.begin(); it != slots.end(); ++it) {
-            if (!isObj(*it) || !isNumber(at(*it, "total")) || !isNumber(at(*it, "used"))) return false;
+            if (!isObj(*it) || !isNumber(memberOrNull(*it, "total")) || !isNumber(memberOrNull(*it, "used"))) return false;
         }
     }
     if (has(x, "passives")) {
         const OrderedJson& p = x["passives"];
-        if (!isObj(p) || !isNumber(at(p, "perception")) || !isNumber(at(p, "investigation")) || !isNumber(at(p, "insight"))) return false;
+        if (!isObj(p) || !isNumber(memberOrNull(p, "perception")) || !isNumber(memberOrNull(p, "investigation")) || !isNumber(memberOrNull(p, "insight")))
+            return false;
     }
     if (has(x, "defenses")) {
         const OrderedJson& d = x["defenses"];
-        if (!isObj(d) || !validStrings(at(d, "resistances"), kMaxListEntries) || !validStrings(at(d, "immunities"), kMaxListEntries) ||
-            !validStrings(at(d, "vulnerabilities"), 64) || !validStrings(at(d, "conditionImmunities"), kMaxListEntries) || !at(d, "critsNegated").is_boolean())
+        if (!isObj(d) || !validStrings(memberOrNull(d, "resistances"), kMaxListEntries) || !validStrings(memberOrNull(d, "immunities"), kMaxListEntries) ||
+            !validStrings(memberOrNull(d, "vulnerabilities"), 64) || !validStrings(memberOrNull(d, "conditionImmunities"), kMaxListEntries) ||
+            !memberOrNull(d, "critsNegated").is_boolean())
             return false;
     }
     if (has(x, "effects") && !validStrings(x["effects"], kMaxListEntries)) return false;
@@ -167,24 +168,24 @@ ViewLevel viewLevelOf(const std::vector<std::string>& caps) {
 
 bool auditVisible(const OrderedJson& a, const std::string& viewerId, ViewLevel level) {
     if (level == ViewLevel::Dm) return true;
-    const std::string scope = text(at(a, "scope"));
+    const std::string scope = text(memberOrNull(a, "scope"));
     if (level == ViewLevel::Host) {
-        const std::string kind = text(at(a, "kind"));
+        const std::string kind = text(memberOrNull(a, "kind"));
         return scope == "all" && (kind == "participant" || kind == "roles" || kind == "session" || kind == "campaign");
     }
     if (scope == "all") return true;
     if (scope == "participants") {
-        for (const auto& p : at(a, "participantIds"))
+        for (const auto& p : memberOrNull(a, "participantIds"))
             if (p == viewerId) return true;
     }
     return false;
 }
 
 OrderedJson combatantForPlayer(const OrderedJson& c) {
-    const OrderedJson& vis = at(c, "visibility");
+    const OrderedJson& vis = memberOrNull(c, "visibility");
     OrderedJson out = object();
-    out["id"] = at(c, "id");
-    out["name"] = flagMember(vis, "name", false) ? at(c, "name") : OrderedJson("Unknown Creature");
+    out["id"] = memberOrNull(c, "id");
+    out["name"] = flagMember(vis, "name", false) ? memberOrNull(c, "name") : OrderedJson("Unknown Creature");
     out["visibility"] = vis;
     if (flagMember(vis, "hpState", false) && has(c, "hpState")) out["hpState"] = c["hpState"];
     if (flagMember(vis, "ac", false) && has(c, "ac")) out["ac"] = c["ac"];
@@ -196,39 +197,42 @@ OrderedJson combatantForPlayer(const OrderedJson& c) {
 OrderedJson encounterForPlayer(const OrderedJson& e) {
     OrderedJson out = e;
     OrderedJson list = array();
-    for (const auto& c : at(e, "combatants")) list.push_back(combatantForPlayer(c));
+    for (const auto& c : memberOrNull(e, "combatants")) list.push_back(combatantForPlayer(c));
     out["combatants"] = list;
     return out;
 }
 
 OrderedJson publicSummaryOf(const OrderedJson& rc) {
-    const OrderedJson& persona = at(rc, "persona");
-    if (!isObj(persona) || !flagMember(persona, "enabled", false)) return at(rc, "summary");
-    return OrderedJson{{"name", at(persona, "name")}, {"hp", at(persona, "hp")}, {"maxHp", at(persona, "maxHp")}, {"ac", at(persona, "ac")}};
+    const OrderedJson& persona = memberOrNull(rc, "persona");
+    if (!isObj(persona) || !flagMember(persona, "enabled", false)) return memberOrNull(rc, "summary");
+    return OrderedJson{{"name", memberOrNull(persona, "name")},
+                       {"hp", memberOrNull(persona, "hp")},
+                       {"maxHp", memberOrNull(persona, "maxHp")},
+                       {"ac", memberOrNull(persona, "ac")}};
 }
 
 OrderedJson publicStatusOf(const OrderedJson& rc) {
-    const OrderedJson& persona = at(rc, "persona");
+    const OrderedJson& persona = memberOrNull(rc, "persona");
     if ((isObj(persona) && flagMember(persona, "enabled", false)) || !has(rc, "vitals")) return nullptr;
     const OrderedJson& v = rc["vitals"];
-    const bool down = at(at(rc, "summary"), "hp").get<double>() <= 0;
+    const bool down = memberOrNull(memberOrNull(rc, "summary"), "hp").get<double>() <= 0;
     OrderedJson dying = nullptr;
     if (down) {
-        const OrderedJson& ds = at(v, "deathSaves");
+        const OrderedJson& ds = memberOrNull(v, "deathSaves");
         dying = intMember(ds, "failures", 0) >= 3 ? "dead" : (flagMember(ds, "stable", false) ? "stable" : "dying");
     }
-    OrderedJson conditions = at(v, "conditions");
-    if (at(v, "exhaustion").is_number() && at(v, "exhaustion").get<double>() > 0) {
-        conditions.push_back("exhaustion " + std::to_string(static_cast<long long>(at(v, "exhaustion").get<double>())));
+    OrderedJson conditions = memberOrNull(v, "conditions");
+    if (memberOrNull(v, "exhaustion").is_number() && memberOrNull(v, "exhaustion").get<double>() > 0) {
+        conditions.push_back("exhaustion " + std::to_string(static_cast<long long>(memberOrNull(v, "exhaustion").get<double>())));
     }
-    return OrderedJson{{"conditions", conditions}, {"concentrating", !at(v, "concentration").is_null()}, {"dying", dying}};
+    return OrderedJson{{"conditions", conditions}, {"concentrating", !memberOrNull(v, "concentration").is_null()}, {"dying", dying}};
 }
 
 OrderedJson publicCharacterOf(const OrderedJson& rc) {
     OrderedJson out = object();
-    out["participantId"] = at(rc, "participantId");
-    out["characterId"] = at(rc, "characterId");
-    out["revision"] = at(rc, "revision");
+    out["participantId"] = memberOrNull(rc, "participantId");
+    out["characterId"] = memberOrNull(rc, "characterId");
+    out["revision"] = memberOrNull(rc, "revision");
     out["summary"] = publicSummaryOf(rc);
     const OrderedJson status = publicStatusOf(rc);
     if (!status.is_null()) out["status"] = status;
@@ -239,7 +243,7 @@ OrderedJson publicCharacterOf(const OrderedJson& rc) {
 bool validNotAllowed(const OrderedJson& list) {
     if (!list.is_array() || list.size() > 64) return false;
     for (const auto& row : list)
-        if (!isObj(row) || !str(at(row, "type")) || !str(at(row, "id")) || !str(at(row, "name"))) return false;
+        if (!isObj(row) || !str(memberOrNull(row, "type")) || !str(memberOrNull(row, "id")) || !str(memberOrNull(row, "name"))) return false;
     return true;
 }
 
@@ -267,21 +271,21 @@ std::string formatContentId(const std::string& id) {
 }
 
 std::string describeChange(const OrderedJson& c) {
-    const std::string kind = text(at(c, "kind"));
-    if (kind == "exhaustion") return "Exhaustion " + signedText(at(c, "delta").get<double>());
-    if (kind == "max_hp") return "Max HP " + signedText(at(c, "delta").get<double>());
+    const std::string kind = text(memberOrNull(c, "kind"));
+    if (kind == "exhaustion") return "Exhaustion " + signedText(memberOrNull(c, "delta").get<double>());
+    if (kind == "max_hp") return "Max HP " + signedText(memberOrNull(c, "delta").get<double>());
     if (kind == "ability") {
-        std::string a = text(at(c, "ability"));
+        std::string a = text(memberOrNull(c, "ability"));
         std::transform(a.begin(), a.end(), a.begin(), [](unsigned char ch) { return static_cast<char>(std::toupper(ch)); });
-        return a + " " + signedText(at(c, "delta").get<double>());
+        return a + " " + signedText(memberOrNull(c, "delta").get<double>());
     }
     if (kind == "hp") {
-        const long long d = static_cast<long long>(at(c, "delta").get<double>());
+        const long long d = static_cast<long long>(memberOrNull(c, "delta").get<double>());
         return d < 0 ? std::to_string(-d) + " damage" : "Heal " + std::to_string(d);
     }
-    if (kind == "temp_hp") return std::to_string(static_cast<long long>(at(c, "amount").get<double>())) + " temp HP";
-    if (kind == "condition_add") return "Add condition: " + formatContentId(text(at(c, "conditionId")));
-    if (kind == "condition_remove") return "Remove condition: " + formatContentId(text(at(c, "conditionId")));
+    if (kind == "temp_hp") return std::to_string(static_cast<long long>(memberOrNull(c, "amount").get<double>())) + " temp HP";
+    if (kind == "condition_add") return "Add condition: " + formatContentId(text(memberOrNull(c, "conditionId")));
+    if (kind == "condition_remove") return "Remove condition: " + formatContentId(text(memberOrNull(c, "conditionId")));
     if (kind == "concentration_break") return "Break concentration";
     if (kind == "stabilize") return "Stabilize";
     if (kind == "heroic_inspiration") return "Heroic Inspiration";
@@ -300,22 +304,22 @@ bool validChanges(const OrderedJson& changes) {
     static const std::set<std::string> abilities = {"str", "dex", "con", "int", "wis", "cha"};
     for (const auto& c : changes) {
         if (!isObj(c)) return false;
-        const std::string kind = text(at(c, "kind"));
+        const std::string kind = text(memberOrNull(c, "kind"));
         if (kind == "temp_hp") {
-            const OrderedJson& a = at(c, "amount");
+            const OrderedJson& a = memberOrNull(c, "amount");
             if (!isInt(a) || a.get<double>() < 0) return false;
             continue;
         }
         if (kind == "condition_add" || kind == "condition_remove") {
-            const OrderedJson& id = at(c, "conditionId");
+            const OrderedJson& id = memberOrNull(c, "conditionId");
             if (!id.is_string() || id.get<std::string>().empty() || id.get<std::string>().size() > kMaxIdText) return false;
             continue;
         }
         if (kind == "concentration_break" || kind == "stabilize" || kind == "heroic_inspiration") continue;
-        if (!isInt(at(c, "delta"))) return false;
+        if (!isInt(memberOrNull(c, "delta"))) return false;
         if (kind == "exhaustion" || kind == "max_hp" || kind == "hp") continue;
         if (kind == "ability") {
-            if (!at(c, "ability").is_string() || !abilities.count(at(c, "ability").get<std::string>())) return false;
+            if (!memberOrNull(c, "ability").is_string() || !abilities.count(memberOrNull(c, "ability").get<std::string>())) return false;
             continue;
         }
         return false;
@@ -324,8 +328,8 @@ bool validChanges(const OrderedJson& changes) {
 }
 
 bool appVisibleToPlayer(const OrderedJson& effect, const OrderedJson& app, const std::string& viewerId) {
-    if (text(at(at(effect, "definition"), "visibility")) == "public") return true;
-    return text(at(app, "targetId")) == viewerId;
+    if (text(memberOrNull(memberOrNull(effect, "definition"), "visibility")) == "public") return true;
+    return text(memberOrNull(app, "targetId")) == viewerId;
 }
 
 OrderedJson effectForPlayer(const OrderedJson& effect, const std::string& viewerId) {
@@ -335,7 +339,7 @@ OrderedJson effectForPlayer(const OrderedJson& effect, const std::string& viewer
     }
     if (applications.empty()) return nullptr;
     OrderedJson def = effect["definition"];
-    if (text(at(def, "visibility")) == "secret") {
+    if (text(memberOrNull(def, "visibility")) == "secret") {
         def["name"] = nullptr;
         def["description"] = nullptr;
         def["source"] = nullptr;
@@ -499,7 +503,7 @@ std::string SessionHost::newToken() {
     return s;
 }
 
-std::string SessionHost::registerLocalHost(const std::string& id, const std::string& nickname, const std::vector<std::string>& extra) {
+std::string SessionHost::registerLocalHost(const std::string& id, const std::string& nickname, const std::vector<std::string>& extra, bool present) {
     OrderedJson caps = array();
     caps.push_back(protocol::role::kHost);
     for (const auto& c : extra) {
@@ -515,7 +519,7 @@ std::string SessionHost::registerLocalHost(const std::string& id, const std::str
     participant["id"] = id;
     participant["nickname"] = nickname;
     participant["capabilities"] = caps;
-    participant["connected"] = existing ? existing->value("connected", false) : false;
+    participant["connected"] = present || (existing ? flagMember(*existing, "connected", false) : false);
     participant["characterId"] = existing && has(*existing, "characterId") ? (*existing)["characterId"] : OrderedJson(nullptr);
     const OrderedJson audit = OrderedJson{{"kind", "participant"}, {"text", nickname + " is hosting"}, {"scope", "all"}};
     commit(OrderedJson{{"t", protocol::event::kParticipantUpsert}, {"participant", participant}}, id, &audit);
@@ -593,13 +597,13 @@ OrderedJson SessionHost::projectState(const std::string& viewerId) const {
             if (!e.is_null()) out["effects"][it.key()] = e;
         }
         for (auto it = state_["requests"].begin(); it != state_["requests"].end(); ++it) {
-            if (text(at(*it, "targetId")) == viewerId) out["requests"][it.key()] = *it;
+            if (text(memberOrNull(*it, "targetId")) == viewerId) out["requests"][it.key()] = *it;
         }
         for (auto it = state_["ruleSuggestions"].begin(); it != state_["ruleSuggestions"].end(); ++it) {
-            if (text(at(*it, "playerId")) == viewerId) out["ruleSuggestions"][it.key()] = *it;
+            if (text(memberOrNull(*it, "playerId")) == viewerId) out["ruleSuggestions"][it.key()] = *it;
         }
         for (auto it = state_["rewards"].begin(); it != state_["rewards"].end(); ++it) {
-            if (text(at(*it, "targetId")) == viewerId) out["rewards"][it.key()] = *it;
+            if (text(memberOrNull(*it, "targetId")) == viewerId) out["rewards"][it.key()] = *it;
         }
         for (auto it = state_["characters"].begin(); it != state_["characters"].end(); ++it) {
             out["characters"][it.key()] = it.key() == viewerId ? *it : publicCharacterOf(*it);
@@ -611,7 +615,7 @@ OrderedJson SessionHost::projectState(const std::string& viewerId) const {
 OrderedJson SessionHost::projectEvent(const OrderedJson& ev, const std::string& viewerId) const {
     const ViewLevel level = viewLevelOf(capabilitiesOf(viewerId));
     const OrderedJson& b = ev["body"];
-    const std::string t = text(at(b, "t"));
+    const std::string t = text(memberOrNull(b, "t"));
     auto keep = [&](const OrderedJson& body) {
         OrderedJson out = object();
         out["revision"] = ev["revision"];
@@ -622,10 +626,10 @@ OrderedJson SessionHost::projectEvent(const OrderedJson& ev, const std::string& 
         return out;
     };
     const OrderedJson none = nullptr;
-    const std::string encId = text(at(b, "encounterId"));
+    const std::string encId = text(memberOrNull(b, "encounterId"));
     auto liveCombatant = [&]() -> const OrderedJson* {
         if (!state_["encounters"].contains(encId)) return nullptr;
-        return combatantIn(state_["encounters"][encId], text(at(b, "combatantId")));
+        return combatantIn(state_["encounters"][encId], text(memberOrNull(b, "combatantId")));
     };
 
     if (t == protocol::event::kParticipantUpsert || t == protocol::event::kCampaignLinked || t == protocol::event::kCampaignUnlinked ||
@@ -651,19 +655,20 @@ OrderedJson SessionHost::projectEvent(const OrderedJson& ev, const std::string& 
         if (level == ViewLevel::Dm) return keep(b);
         const OrderedJson* c = liveCombatant();
         const char* flag = t == protocol::event::kCombatantHpStateSet ? "hpState" : (t == protocol::event::kCombatantExactHpSet ? "exactHp" : "conditions");
-        return c && at(at(*c, "visibility"), flag).is_boolean() && at(at(*c, "visibility"), flag).get<bool>() ? keep(b) : none;
+        return c && memberOrNull(memberOrNull(*c, "visibility"), flag).is_boolean() && memberOrNull(memberOrNull(*c, "visibility"), flag).get<bool>() ? keep(b)
+                                                                                                                                                      : none;
     }
     if (t == protocol::event::kCombatantResourcesSet) return level == ViewLevel::Dm ? keep(b) : none;
     if (t == protocol::event::kCharacterReported) {
         if (level == ViewLevel::Host) return none;
-        const std::string owner = text(at(at(b, "character"), "participantId"));
+        const std::string owner = text(memberOrNull(memberOrNull(b, "character"), "participantId"));
         if (level == ViewLevel::Dm || owner == viewerId) return keep(b);
         if (!state_["characters"].contains(owner)) return none;
         return keep(OrderedJson{{"t", protocol::event::kCharacterReported}, {"character", publicCharacterOf(state_["characters"][owner])}});
     }
     if (t == protocol::event::kPersonaSet) {
         if (level == ViewLevel::Host) return none;
-        const std::string owner = text(at(b, "participantId"));
+        const std::string owner = text(memberOrNull(b, "participantId"));
         if (level == ViewLevel::Dm || owner == viewerId) return keep(b);
         if (!state_["characters"].contains(owner)) return none;
         return keep(OrderedJson{{"t", protocol::event::kCharacterReported}, {"character", publicCharacterOf(state_["characters"][owner])}});
@@ -674,11 +679,11 @@ OrderedJson SessionHost::projectEvent(const OrderedJson& ev, const std::string& 
         const OrderedJson& def = b["definition"];
         OrderedJson apps = OrderedJson::array();
         for (const auto& a : b["applications"]) {
-            if (text(at(def, "visibility")) == "public" || text(at(a, "targetId")) == viewerId) apps.push_back(a);
+            if (text(memberOrNull(def, "visibility")) == "public" || text(memberOrNull(a, "targetId")) == viewerId) apps.push_back(a);
         }
         if (apps.empty()) return none;
         OrderedJson shown = def;
-        if (text(at(def, "visibility")) == "secret") {
+        if (text(memberOrNull(def, "visibility")) == "secret") {
             shown["name"] = nullptr;
             shown["description"] = nullptr;
             shown["source"] = nullptr;
@@ -688,9 +693,10 @@ OrderedJson SessionHost::projectEvent(const OrderedJson& ev, const std::string& 
     if (t == protocol::event::kEffectTargetAdded) {
         if (level == ViewLevel::Host) return none;
         if (level == ViewLevel::Dm) return keep(b);
-        const std::string id = text(at(b, "effectId"));
+        const std::string id = text(memberOrNull(b, "effectId"));
         if (!state_["effects"].contains(id)) return none;
-        const bool visible = text(at(at(state_["effects"][id], "definition"), "visibility")) == "public" || text(at(b["application"], "targetId")) == viewerId;
+        const bool visible = text(memberOrNull(memberOrNull(state_["effects"][id], "definition"), "visibility")) == "public" ||
+                             text(memberOrNull(b["application"], "targetId")) == viewerId;
         return visible ? keep(b) : none;
     }
     if (t == protocol::event::kApplicationsDue || t == protocol::event::kApplicationsEnded) {
@@ -709,7 +715,7 @@ OrderedJson SessionHost::projectEvent(const OrderedJson& ev, const std::string& 
             OrderedJson ticked = OrderedJson::array();
             if (b.contains("ticked")) {
                 for (const auto& tick : b["ticked"])
-                    if (visible.count(text(at(tick, "applicationId")))) ticked.push_back(tick);
+                    if (visible.count(text(memberOrNull(tick, "applicationId")))) ticked.push_back(tick);
             }
             if (ids.empty() && ticked.empty()) return none;
             return keep(OrderedJson{{"t", protocol::event::kApplicationsDue}, {"applicationIds", ids}, {"ticked", ticked}});
@@ -719,33 +725,33 @@ OrderedJson SessionHost::projectEvent(const OrderedJson& ev, const std::string& 
     }
     if (t == protocol::event::kRequestCreated) {
         if (level == ViewLevel::Host) return none;
-        return level == ViewLevel::Dm || text(at(b["request"], "targetId")) == viewerId ? keep(b) : none;
+        return level == ViewLevel::Dm || text(memberOrNull(b["request"], "targetId")) == viewerId ? keep(b) : none;
     }
     if (t == protocol::event::kRequestResolved || t == protocol::event::kRequestStaleFlag) {
         if (level == ViewLevel::Host) return none;
         if (level == ViewLevel::Dm) return keep(b);
-        const std::string id = text(at(b, "requestId"));
-        return state_["requests"].contains(id) && text(at(state_["requests"][id], "targetId")) == viewerId ? keep(b) : none;
+        const std::string id = text(memberOrNull(b, "requestId"));
+        return state_["requests"].contains(id) && text(memberOrNull(state_["requests"][id], "targetId")) == viewerId ? keep(b) : none;
     }
     if (t == protocol::event::kRuleSuggestionCreated) {
         if (level == ViewLevel::Host) return none;
-        return level == ViewLevel::Dm || text(at(b["suggestion"], "playerId")) == viewerId ? keep(b) : none;
+        return level == ViewLevel::Dm || text(memberOrNull(b["suggestion"], "playerId")) == viewerId ? keep(b) : none;
     }
     if (t == protocol::event::kRuleSuggestionResolved) {
         if (level == ViewLevel::Host) return none;
         if (level == ViewLevel::Dm) return keep(b);
-        const std::string id = text(at(b, "suggestionId"));
-        return state_["ruleSuggestions"].contains(id) && text(at(state_["ruleSuggestions"][id], "playerId")) == viewerId ? keep(b) : none;
+        const std::string id = text(memberOrNull(b, "suggestionId"));
+        return state_["ruleSuggestions"].contains(id) && text(memberOrNull(state_["ruleSuggestions"][id], "playerId")) == viewerId ? keep(b) : none;
     }
     if (t == protocol::event::kRewardGranted) {
         if (level == ViewLevel::Host) return none;
-        return level == ViewLevel::Dm || text(at(b["reward"], "targetId")) == viewerId ? keep(b) : none;
+        return level == ViewLevel::Dm || text(memberOrNull(b["reward"], "targetId")) == viewerId ? keep(b) : none;
     }
     if (t == protocol::event::kRewardResolved || t == protocol::event::kRewardSuperseded) {
         if (level == ViewLevel::Host) return none;
         if (level == ViewLevel::Dm) return keep(b);
-        const std::string id = text(at(b, "rewardId"));
-        return state_["rewards"].contains(id) && text(at(state_["rewards"][id], "targetId")) == viewerId ? keep(b) : none;
+        const std::string id = text(memberOrNull(b, "rewardId"));
+        return state_["rewards"].contains(id) && text(memberOrNull(state_["rewards"][id], "targetId")) == viewerId ? keep(b) : none;
     }
     if (t == protocol::event::kSessionLogAdded) return level == ViewLevel::Host ? none : keep(b);
     if (t == protocol::event::kEffectVisibilityConverted) return level == ViewLevel::Dm ? keep(b) : none;
@@ -798,7 +804,7 @@ std::vector<Outbound> SessionHost::receive(const std::string& conn, const std::s
     if (dead_.count(conn)) return {};
     OrderedJson msg;
     try {
-        msg = OrderedJson::parse(frame);
+        msg = parseJson(frame);
     } catch (const std::exception&) {
         msg = nullptr;
     }
@@ -816,7 +822,7 @@ std::vector<Outbound> SessionHost::receive(const std::string& conn, const std::s
             return std::move(out_);
         }
         try {
-            msg = OrderedJson::parse(*inner);
+            msg = parseJson(*inner);
         } catch (const std::exception&) {
             msg = nullptr;
         }
@@ -833,6 +839,8 @@ std::vector<Outbound> SessionHost::receive(const std::string& conn, const std::s
         onPeek(conn, msg);
     } else if (type == "hello") {
         onHello(conn, msg);
+    } else if (type == "dm_answer") {
+        onDmAnswer(conn, msg);
     } else {
         auto bound = bound_.find(conn);
         const std::string pid = bound == bound_.end() ? std::string() : bound->second;
@@ -842,7 +850,7 @@ std::vector<Outbound> SessionHost::receive(const std::string& conn, const std::s
         } else if (type == "resync") {
             sendSnapshot(pid);
         } else if (type == "op") {
-            onOp(pid, conn, at(msg, "op"));
+            onOp(pid, conn, memberOrNull(msg, "op"));
         } else {
             send(conn, OrderedJson{{"type", "error"}, {"message", "unknown message type"}});
         }
@@ -860,6 +868,7 @@ std::vector<Outbound> SessionHost::closed(const std::string& conn) {
 
 void SessionHost::onClose(const std::string& conn) {
     sealedConns_.erase(conn);
+    dmChallenges_.erase(conn);
     auto bound = bound_.find(conn);
     if (bound == bound_.end()) return;
     const std::string pid = bound->second;
@@ -873,7 +882,7 @@ void SessionHost::onClose(const std::string& conn) {
     if (flagMember(p, "connected", false)) {
         OrderedJson next = p;
         next["connected"] = false;
-        const OrderedJson audit = OrderedJson{{"kind", "participant"}, {"text", text(at(p, "nickname")) + " disconnected"}, {"scope", "all"}};
+        const OrderedJson audit = OrderedJson{{"kind", "participant"}, {"text", text(memberOrNull(p, "nickname")) + " disconnected"}, {"scope", "all"}};
         commit(OrderedJson{{"t", protocol::event::kParticipantUpsert}, {"participant", next}}, pid, &audit);
     }
     repickCohost();
@@ -993,7 +1002,7 @@ OrderedJson SessionHost::cohostAnnouncement() const {
 }
 
 std::optional<OrderedJson> SessionHost::lastAnnouncement() const {
-    const OrderedJson a = OrderedJson::parse(announced_);
+    const OrderedJson a = parseJson(announced_);
     if (a["participantId"].is_null()) return std::nullopt;
     return a;
 }
@@ -1002,11 +1011,17 @@ void SessionHost::announceCohost() {
     const std::string now = cohostAnnouncement().dump();
     if (now == announced_) return;
     announced_ = now;
-    const OrderedJson message = OrderedJson::parse(now);
+    const OrderedJson message = parseJson(now);
     for (const auto& pid : entryOrder_) {
         const Entry& entry = entries_[pid];
         if (entry.conn && sealedConns_.count(*entry.conn) && entry.readsCohost) send(*entry.conn, message);
     }
+}
+
+std::optional<std::string> SessionHost::deviceKeyOf(const std::string& participantId) const {
+    const auto it = entries_.find(participantId);
+    if (it == entries_.end() || it->second.devicePublicKey.empty()) return std::nullopt;
+    return it->second.devicePublicKey;
 }
 
 std::optional<std::string> SessionHost::deviceIdOf(const std::string& participantId) const {
@@ -1039,7 +1054,7 @@ std::string SessionHost::roomPublicKey() const {
 // A peer opens a sealed connection (LIVE-SEC-003): its public key in, the room's public key, the room's own key and a signature over both out, all in the clear;
 // from the next packet on both ends speak only sealed packets. Nothing is typed by anyone.
 void SessionHost::onSecureHello(const std::string& conn, const OrderedJson& msg) {
-    const auto clientPublic = at(msg, "publicKey").is_string() ? sealed::key32FromBase64(msg["publicKey"].get<std::string>()) : std::nullopt;
+    const auto clientPublic = memberOrNull(msg, "publicKey").is_string() ? sealed::key32FromBase64(msg["publicKey"].get<std::string>()) : std::nullopt;
     if (!clientPublic || bound_.count(conn)) {
         send(conn, OrderedJson{{"type", "error"}, {"message", "malformed secure_hello"}});
         closeConnection(conn);
@@ -1100,8 +1115,176 @@ void SessionHost::onPeek(const std::string& conn, const OrderedJson& request) {
     send(conn, msg);
 }
 
+// a connected participant other than `pid` holds that character, by its hello or its report
+bool SessionHost::characterHeldByAnother(const std::string& pid, const std::string& characterId) const {
+    const OrderedJson& participants = objectOrEmpty(state_, "participants");
+    const OrderedJson& reported = objectOrEmpty(state_, "characters");
+    for (auto it = participants.begin(); it != participants.end(); ++it) {
+        if (it.key() == pid || !flagMember(*it, "connected", false)) continue;
+        if (textMember(*it, "characterId") == characterId || textMember(memberOrNull(reported, it.key().c_str()), "characterId") == characterId) return true;
+    }
+    return false;
+}
+
+// The phone's idleParticipant: gone, no role but player, never asked for dm, not the host's co-host, no action answered, and named nowhere in
+// the room (a character, a request, a line of the log written for it alone). Forgetting it loses nothing, so hellos alone cannot fill a room.
+std::optional<std::string> SessionHost::idleParticipant() const {
+    OrderedJson rest = state_;
+    for (const char* kept : {"participants", "audit", "devices"}) rest.erase(kept);
+    const std::string restText = rest.dump();
+    const OrderedJson& audit = arrayOrEmpty(state_, "audit");
+    const OrderedJson& participants = objectOrEmpty(state_, "participants");
+    for (auto it = participants.begin(); it != participants.end(); ++it) {
+        const std::string& pid = it.key();
+        const std::vector<std::string> caps = stringsOf(memberOrNull(*it, "capabilities"));
+        const bool noRole = !flagMember(*it, "requestedDm", false) &&
+                            std::all_of(caps.begin(), caps.end(), [](const std::string& c) { return c == protocol::role::kPlayer; }) && cohostByHand_ != pid;
+        const auto answered = ledger_.find(pid);
+        const bool named = restText.find(OrderedJson(pid).dump()) != std::string::npos || std::any_of(audit.begin(), audit.end(), [&](const OrderedJson& a) {
+                               return contains(stringsOf(memberOrNull(a, "participantIds")), pid);
+                           });
+        if (!flagMember(*it, "connected", false) && noRole && (answered == ledger_.end() || answered->second.empty()) && !named) return pid;
+    }
+    return std::nullopt;
+}
+
+// there is no event for "forgotten": the room moves one revision on and each device is sent its view again, as after a restore
+bool SessionHost::forgetIdle() {
+    const std::optional<std::string> idle = idleParticipant();
+    if (!idle) return false;
+    const std::string pid = *idle;
+    state_["participants"].erase(pid);
+    state_["revision"] = state_["revision"].get<int>() + 1;
+    tokens_.erase(pid);
+    resumeKeys_.erase(pid);
+    ledger_.erase(pid);
+    nextSeq_.erase(pid);
+    held_.erase(pid);
+    tokenProofs_.erase(pid);
+    restorers_.erase(pid);
+    mayJump_.erase(pid);
+    entries_.erase(pid);
+    entryOrder_.erase(std::remove(entryOrder_.begin(), entryOrder_.end(), pid), entryOrder_.end());
+    replicaDirty_ = true;
+    for (const auto& [other, entry] : entries_)
+        if (entry.conn) sendSnapshot(other);
+    return true;
+}
+
+// someone in the room holds dm
+bool SessionHost::holdsDm() {
+    for (const auto& p : state_["participants"])
+        if (contains(stringsOf(p["capabilities"]), protocol::role::kDm)) return true;
+    return false;
+}
+
+// a hello that claims the linked campaign's DM device, while no one holds dm and the policy allows a DM at all (decision 2). A device id is
+// claimed, not proven (it travels in every session prep), so it only asks for dm; the host allows it (a seat on proof of the key: backlog)
+bool SessionHost::claimsCampaignDm(const OrderedJson& msg) {
+    return !campaignDmDevice_.empty() && textMember(msg, "deviceId") == campaignDmDevice_ && options_.dmPolicy != DmPolicy::Never && !holdsDm();
+}
+
+// a hello from a participant the room knows: it shows who it is, takes its seat on this connection and asks again for what it may be; false when
+// it cannot show it (told, and the connection closed)
+bool SessionHost::resumeParticipant(const std::string& conn, const OrderedJson& msg, const std::string& pid, const std::string& nickname,
+                                    const std::string& resumeKey, std::string& token) {
+    // who it says it is: the token the room gave it, or the resume key it chose itself in its first hello. The second is for the join whose welcome was lost: the room had
+    // registered the participant and given it a token that never arrived (a connection cut between the two), and without it the app would be refused for good. The key was
+    // sent in the hello (sealed, on a sealed connection) and is as secret as the token; it opens the same identity and nothing else.
+    const OrderedJson& tokenField = memberOrNull(msg, "token");
+    const bool tokenOk = tokenField.is_string() && !tokenField.get<std::string>().empty() && sealed::sameSecret(tokenField.get<std::string>(), tokens_[pid]);
+    const auto kept = resumeKeys_.find(pid);
+    const bool resumeOk = !resumeKey.empty() && kept != resumeKeys_.end() && sealed::sameSecret(kept->second, resumeKey);
+    // a room taken over knows each token by its proof: the right one is kept from now on, as if this room had given it
+    bool proofOk = false;
+    if (const auto proof = tokenProofs_.find(pid);
+        !tokenOk && proof != tokenProofs_.end() && tokenField.is_string() && sealed::sameSecret(sha256Hex(tokenField.get<std::string>()), proof->second)) {
+        tokens_[pid] = tokenField.get<std::string>();
+        tokenProofs_.erase(proof);
+        proofOk = true;
+    }
+    if (!tokenOk && !resumeOk && !proofOk) {
+        send(conn, OrderedJson{{"type", "error"}, {"message", "authentication failed"}});
+        closeConnection(conn);
+        return false;
+    }
+    // once the app has used its token the key has done its work (it is for the app that never received the token): the room forgets it, so it cannot be used afterwards
+    if (tokenOk) resumeKeys_.erase(pid);
+    token = tokens_[pid];
+    auto& entry = entries_[pid];
+    if (entry.conn && *entry.conn != conn) {
+        const std::string old = *entry.conn;
+        bound_.erase(old);
+        closeConnection(old);
+    }
+    if (!entries_.count(pid) || std::find(entryOrder_.begin(), entryOrder_.end(), pid) == entryOrder_.end()) entryOrder_.push_back(pid);
+    entries_[pid].conn = conn;
+    bound_[conn] = pid;
+
+    const OrderedJson knownParticipant = state_["participants"][pid];
+    const std::vector<std::string> requested = sanitizeRequested(memberOrNull(msg, "requestedCapabilities"));
+    std::vector<std::string> caps = stringsOf(knownParticipant["capabilities"]);
+    if (contains(requested, protocol::role::kPlayer) && !contains(caps, protocol::role::kPlayer)) caps.push_back(protocol::role::kPlayer);
+    bool requestedDm = false;
+    if (claimsCampaignDm(msg) && !contains(caps, protocol::role::kDm)) requestedDm = true;   // asks, for the host to allow: a claim seats no one
+    else if (contains(requested, protocol::role::kDm) && !contains(caps, protocol::role::kDm)) {
+        if (options_.dmPolicy == DmPolicy::AutoFirst && !holdsDm()) caps.push_back(protocol::role::kDm);
+        else if (options_.dmPolicy != DmPolicy::Never) requestedDm = true;
+    }
+    OrderedJson upserted = knownParticipant;
+    upserted["nickname"] = nickname;
+    upserted["connected"] = true;
+    upserted["capabilities"] = toJson(caps);
+    if (memberOrNull(msg, "characterId").is_string()) upserted["characterId"] = msg["characterId"];
+    upserted.erase("requestedDm");
+    if (requestedDm) upserted["requestedDm"] = true;
+    const OrderedJson audit = OrderedJson{{"kind", "participant"}, {"text", nickname + " reconnected"}, {"scope", "all"}};
+    commit(OrderedJson{{"t", protocol::event::kParticipantUpsert}, {"participant", upserted}}, pid, &audit, conn);
+    return true;
+}
+
+// a hello from someone new: a seat, a token and what it asked to be; false when the room is full (told, and the connection closed)
+bool SessionHost::admitParticipant(const std::string& conn, const OrderedJson& msg, const std::string& pid, const std::string& nickname,
+                                   const std::string& resumeKey, std::string& token) {
+    if (!state_["maxParticipants"].is_null() && connectedCount() >= state_["maxParticipants"].get<int>()) {
+        send(conn, OrderedJson{{"type", "error"}, {"message", "This room is full."}});
+        closeConnection(conn);
+        return false;
+    }
+    if (static_cast<int>(objectOrEmpty(state_, "participants").size()) >= kMaxKnownParticipants && !forgetIdle()) {
+        send(conn, OrderedJson{{"type", "error"}, {"message", "This room has let in as many devices as it can hold. Ask the host to open a new room."}});
+        closeConnection(conn);
+        return false;
+    }
+    token = newToken();
+    tokens_[pid] = token;
+    if (!resumeKey.empty()) resumeKeys_[pid] = resumeKey;
+    const std::vector<std::string> requested = sanitizeRequested(memberOrNull(msg, "requestedCapabilities"));
+    std::vector<std::string> caps;
+    bool requestedDm = false;
+    if (contains(requested, protocol::role::kPlayer)) caps.push_back(protocol::role::kPlayer);
+    if (claimsCampaignDm(msg)) requestedDm = true;   // asks, for the host to allow: a claim seats no one
+    else if (contains(requested, protocol::role::kDm)) {
+        if (options_.dmPolicy == DmPolicy::AutoFirst && !holdsDm()) caps.push_back(protocol::role::kDm);
+        else if (options_.dmPolicy != DmPolicy::Never) requestedDm = true;
+    }
+    OrderedJson participant = object();
+    participant["id"] = pid;
+    participant["nickname"] = nickname;
+    participant["capabilities"] = toJson(caps);
+    participant["connected"] = true;
+    participant["characterId"] = memberOrNull(msg, "characterId").is_string() ? msg["characterId"] : OrderedJson(nullptr);
+    if (requestedDm) participant["requestedDm"] = true;
+    entries_[pid] = Entry{conn};
+    if (std::find(entryOrder_.begin(), entryOrder_.end(), pid) == entryOrder_.end()) entryOrder_.push_back(pid);
+    bound_[conn] = pid;
+    const OrderedJson audit = OrderedJson{{"kind", "participant"}, {"text", nickname + " joined"}, {"scope", "all"}};
+    commit(OrderedJson{{"t", protocol::event::kParticipantUpsert}, {"participant", participant}}, pid, &audit, conn);
+    return true;
+}
+
 void SessionHost::onHello(const std::string& conn, const OrderedJson& msg) {
-    if (!str(at(msg, "participantId")) || !str(at(msg, "nickname"))) {
+    if (!str(memberOrNull(msg, "participantId")) || !str(memberOrNull(msg, "nickname"))) {
         send(conn, OrderedJson{{"type", "error"}, {"message", "malformed hello"}});
         return;
     }
@@ -1162,8 +1345,8 @@ void SessionHost::onHello(const std::string& conn, const OrderedJson& msg) {
     }
     const std::string pid = msg["participantId"].get<std::string>();
     const std::string nickname = msg["nickname"].get<std::string>();
-    if (pid.size() > kMaxIdentityChars ||
-        nickname.size() > kMaxIdentityChars) {   // nobody has a 100-character name; an id or nickname is held and sent to everyone
+    // nobody has a 100-character name; an id, a nickname and a character's id are held and sent to everyone
+    if (pid.size() > kMaxIdentityChars || nickname.size() > kMaxIdentityChars || textMember(msg, "characterId").size() > kMaxIdentityChars) {
         send(conn, OrderedJson{{"type", "error"}, {"message", "malformed hello"}});
         return;
     }
@@ -1173,103 +1356,19 @@ void SessionHost::onHello(const std::string& conn, const OrderedJson& msg) {
         closeConnection(conn);
         return;
     }
+    // the DM's tracker and its sealed sends follow a character by its id: two players here may not hold the same one
+    if (const std::string characterId = textMember(msg, "characterId"); !characterId.empty() && characterHeldByAnother(pid, characterId)) {
+        send(conn, OrderedJson{{"type", "error"}, {"message", "That character is already in this room on another device."}});
+        closeConnection(conn);
+        return;
+    }
     const bool known = state_["participants"].contains(pid);
     std::string token;
-    const auto holdsDm = [&]() {
-        for (const auto& p : state_["participants"])
-            if (contains(stringsOf(p["capabilities"]), protocol::role::kDm)) return true;
-        return false;
-    };
-    // a hello that claims the linked campaign's DM device, while no one holds dm and the policy allows a DM at all (decision 2). A device id is
-    // claimed, not proven (it travels in every session prep), so it only asks for dm; the host allows it (a seat on proof of the key: backlog)
-    const auto claimsCampaignDm = [&]() {
-        return !campaignDmDevice_.empty() && textMember(msg, "deviceId") == campaignDmDevice_ && options_.dmPolicy != DmPolicy::Never && !holdsDm();
-    };
 
     if (known) {
-        // who it says it is: the token the room gave it, or the resume key it chose itself in its first hello. The second is for the join whose welcome was lost: the room had
-        // registered the participant and given it a token that never arrived (a connection cut between the two), and without it the app would be refused for good. The key was
-        // sent in the hello (sealed, on a sealed connection) and is as secret as the token; it opens the same identity and nothing else.
-        const OrderedJson& tokenField = at(msg, "token");
-        const bool tokenOk =
-            tokenField.is_string() && !tokenField.get<std::string>().empty() && sealed::sameSecret(tokenField.get<std::string>(), tokens_[pid]);
-        const auto kept = resumeKeys_.find(pid);
-        const bool resumeOk = !resumeKey.empty() && kept != resumeKeys_.end() && sealed::sameSecret(kept->second, resumeKey);
-        // a room taken over knows each token by its proof: the right one is kept from now on, as if this room had given it
-        bool proofOk = false;
-        if (const auto proof = tokenProofs_.find(pid);
-            !tokenOk && proof != tokenProofs_.end() && tokenField.is_string() && sealed::sameSecret(sha256Hex(tokenField.get<std::string>()), proof->second)) {
-            tokens_[pid] = tokenField.get<std::string>();
-            tokenProofs_.erase(proof);
-            proofOk = true;
-        }
-        if (!tokenOk && !resumeOk && !proofOk) {
-            send(conn, OrderedJson{{"type", "error"}, {"message", "authentication failed"}});
-            closeConnection(conn);
-            return;
-        }
-        // once the app has used its token the key has done its work (it is for the app that never received the token): the room forgets it, so it cannot be used afterwards
-        if (tokenOk) resumeKeys_.erase(pid);
-        token = tokens_[pid];
-        auto& entry = entries_[pid];
-        if (entry.conn && *entry.conn != conn) {
-            const std::string old = *entry.conn;
-            bound_.erase(old);
-            closeConnection(old);
-        }
-        if (!entries_.count(pid) || std::find(entryOrder_.begin(), entryOrder_.end(), pid) == entryOrder_.end()) entryOrder_.push_back(pid);
-        entries_[pid].conn = conn;
-        bound_[conn] = pid;
-
-        const OrderedJson knownParticipant = state_["participants"][pid];
-        const std::vector<std::string> requested = sanitizeRequested(at(msg, "requestedCapabilities"));
-        std::vector<std::string> caps = stringsOf(knownParticipant["capabilities"]);
-        if (contains(requested, protocol::role::kPlayer) && !contains(caps, protocol::role::kPlayer)) caps.push_back(protocol::role::kPlayer);
-        bool requestedDm = false;
-        if (claimsCampaignDm() && !contains(caps, protocol::role::kDm)) requestedDm = true;   // asks, for the host to allow: a claim seats no one
-        else if (contains(requested, protocol::role::kDm) && !contains(caps, protocol::role::kDm)) {
-            if (options_.dmPolicy == DmPolicy::AutoFirst && !holdsDm()) caps.push_back(protocol::role::kDm);
-            else if (options_.dmPolicy != DmPolicy::Never) requestedDm = true;
-        }
-        OrderedJson upserted = knownParticipant;
-        upserted["nickname"] = nickname;
-        upserted["connected"] = true;
-        upserted["capabilities"] = toJson(caps);
-        if (at(msg, "characterId").is_string()) upserted["characterId"] = msg["characterId"];
-        upserted.erase("requestedDm");
-        if (requestedDm) upserted["requestedDm"] = true;
-        const OrderedJson audit = OrderedJson{{"kind", "participant"}, {"text", nickname + " reconnected"}, {"scope", "all"}};
-        commit(OrderedJson{{"t", protocol::event::kParticipantUpsert}, {"participant", upserted}}, pid, &audit, conn);
+        if (!resumeParticipant(conn, msg, pid, nickname, resumeKey, token)) return;
     } else {
-        if (!state_["maxParticipants"].is_null() && connectedCount() >= state_["maxParticipants"].get<int>()) {
-            send(conn, OrderedJson{{"type", "error"}, {"message", "This room is full."}});
-            closeConnection(conn);
-            return;
-        }
-        token = newToken();
-        tokens_[pid] = token;
-        if (!resumeKey.empty()) resumeKeys_[pid] = resumeKey;
-        const std::vector<std::string> requested = sanitizeRequested(at(msg, "requestedCapabilities"));
-        std::vector<std::string> caps;
-        bool requestedDm = false;
-        if (contains(requested, protocol::role::kPlayer)) caps.push_back(protocol::role::kPlayer);
-        if (claimsCampaignDm()) requestedDm = true;   // asks, for the host to allow: a claim seats no one
-        else if (contains(requested, protocol::role::kDm)) {
-            if (options_.dmPolicy == DmPolicy::AutoFirst && !holdsDm()) caps.push_back(protocol::role::kDm);
-            else if (options_.dmPolicy != DmPolicy::Never) requestedDm = true;
-        }
-        OrderedJson participant = object();
-        participant["id"] = pid;
-        participant["nickname"] = nickname;
-        participant["capabilities"] = toJson(caps);
-        participant["connected"] = true;
-        participant["characterId"] = at(msg, "characterId").is_string() ? msg["characterId"] : OrderedJson(nullptr);
-        if (requestedDm) participant["requestedDm"] = true;
-        entries_[pid] = Entry{conn};
-        if (std::find(entryOrder_.begin(), entryOrder_.end(), pid) == entryOrder_.end()) entryOrder_.push_back(pid);
-        bound_[conn] = pid;
-        const OrderedJson audit = OrderedJson{{"kind", "participant"}, {"text", nickname + " joined"}, {"scope", "all"}};
-        commit(OrderedJson{{"t", protocol::event::kParticipantUpsert}, {"participant", participant}}, pid, &audit, conn);
+        if (!admitParticipant(conn, msg, pid, nickname, resumeKey, token)) return;
     }
 
     // the device, kept with the room's own record of the participant; each DM is sent a fresh view, so it can seal a prep to a key just given
@@ -1301,21 +1400,55 @@ void SessionHost::onHello(const std::string& conn, const OrderedJson& msg) {
     }
     send(conn, welcome);
     if (sealedConns_.count(conn) && device.readsCohost && cohostId())   // where to go if the host goes, as everyone else was told
-        send(conn, OrderedJson::parse(announced_));
+        send(conn, parseJson(announced_));
+    // the campaign's DM device on a sealed connection: a challenge only that device opens, naming this room (CONTRACTS.md "The campaign's DM device")
+    const auto dmKey = campaignDmKey_.empty() ? std::nullopt : sealed::key32FromBase64(campaignDmKey_);
+    if (dmKey && claimsCampaignDm(msg) && sealedConns_.count(conn) && peerReads->highestOf("dm_challenge") >= 1) {
+        const sealed::Key32 drawn = sealed::freshSeed();
+        const std::string nonce = sealed::base64Encode(drawn.data(), drawn.size());
+        const sealed::RoomKey room = sealed::roomKeyFromSeed(roomSeed_);
+        dmChallenges_[conn] = nonce;
+        send(conn, OrderedJson{{"type", "dm_challenge"},
+                               {"format", 1},
+                               {"box", sealDmChallenge(nonce, sealed::base64Encode(room.publicKey.data(), room.publicKey.size()), *dmKey)}});
+    }
     repickCohost();   // a dm that came back, or one that was co-host on a connection now replaced
+}
+
+// the answer to a DM challenge: once per challenge, on the connection that was asked, compared in constant time; right, it seats the device as the DM
+void SessionHost::onDmAnswer(const std::string& conn, const OrderedJson& msg) {
+    const auto asked = dmChallenges_.find(conn);
+    if (asked == dmChallenges_.end()) return;   // nothing was asked here: said nothing back
+    const std::string nonce = asked->second;
+    dmChallenges_.erase(asked);   // one answer, right or wrong
+    const auto bound = bound_.find(conn);
+    if (bound == bound_.end() || !sealedConns_.count(conn) || !sealed::sameSecret(textMember(msg, "nonce"), nonce)) return;
+    if (options_.dmPolicy == DmPolicy::Never) return;
+    for (const auto& p : state_["participants"])
+        if (contains(stringsOf(p["capabilities"]), protocol::role::kDm)) return;   // the seat was taken meanwhile
+    const std::string pid = bound->second;
+    OrderedJson next = state_["participants"][pid];
+    std::vector<std::string> caps = stringsOf(next["capabilities"]);
+    if (!contains(caps, protocol::role::kDm)) caps.push_back(protocol::role::kDm);
+    next["capabilities"] = toJson(caps);
+    next.erase("requestedDm");
+    const OrderedJson audit = OrderedJson{{"kind", "roles"}, {"text", text(next["nickname"]) + " joined as the campaign's DM"}, {"scope", "all"}};
+    commit(OrderedJson{{"t", protocol::event::kParticipantUpsert}, {"participant", next}}, pid, &audit);
+    sendSnapshot(pid);
+    repickCohost();
 }
 
 // ── ops ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 void SessionHost::onOp(const std::string& pid, const std::string& conn, const OrderedJson& op) {
     const auto reject = [&](const std::string& reason) {
-        const std::string opId = isObj(op) && at(op, "opId").is_string() ? op["opId"].get<std::string>() : std::string();
+        const std::string opId = isObj(op) && memberOrNull(op, "opId").is_string() ? op["opId"].get<std::string>() : std::string();
         send(conn, OrderedJson{
                        {"type", "result"},
                        {"result", OrderedJson{{"opId", opId}, {"status", protocol::answer::kRejected}, {"reason", reason}, {"revision", state_["revision"]}}}});
     };
-    if (!isObj(op) || !str(at(op, "opId")) || !isInt(at(op, "seq")) || op["seq"].get<double>() < 1 || op["seq"].get<double>() > 2e9 || !isObj(at(op, "body")) ||
-        !at(at(op, "body"), "kind").is_string()) {
+    if (!isObj(op) || !str(memberOrNull(op, "opId")) || !isInt(memberOrNull(op, "seq")) || op["seq"].get<double>() < 1 || op["seq"].get<double>() > 2e9 ||
+        !isObj(memberOrNull(op, "body")) || !memberOrNull(memberOrNull(op, "body"), "kind").is_string()) {
         reject("malformed-op");
         return;
     }
@@ -1393,8 +1526,8 @@ OrderedJson encounterAudit(const std::string& message, const char* scope, const 
 
 // a line the table reads names a monster the way the table sees it: its real name only once the DM has shown it (SESSION-002, LIVE-067)
 std::string nameForTable(const OrderedJson& combatant) {
-    const OrderedJson& shown = at(at(combatant, "visibility"), "name");
-    return shown.is_boolean() && shown.get<bool>() ? text(at(combatant, "name")) : std::string("Unknown Creature");
+    const OrderedJson& shown = memberOrNull(memberOrNull(combatant, "visibility"), "name");
+    return shown.is_boolean() && shown.get<bool>() ? text(memberOrNull(combatant, "name")) : std::string("Unknown Creature");
 }
 
 }   // namespace
@@ -1412,7 +1545,7 @@ OrderedJson SessionHost::Reply::operator()(const std::string& status, const std:
 
 // the encounter an operation names, if it is the active one
 OrderedJson* SessionHost::activeEncounter(const OrderedJson& body) {
-    const std::string id = text(at(body, "encounterId"));
+    const std::string id = text(memberOrNull(body, "encounterId"));
     if (id.empty() || !state_["encounters"].contains(id)) return nullptr;
     OrderedJson& e = state_["encounters"][id];
     return flagMember(e, "active", false) ? &e : nullptr;
@@ -1484,7 +1617,7 @@ OrderedJson SessionHost::execute(const std::string& pid, const OrderedJson& op) 
         if (kind == protocol::op::kCohostReady) {
             const bool any = has(body, "address") || has(body, "port") || has(body, "roomPublicKey");
             const std::string address = textMember(body, "address");
-            const OrderedJson& port = at(body, "port");
+            const OrderedJson& port = memberOrNull(body, "port");
             const std::string key = textMember(body, "roomPublicKey");
             const bool ok = !any || (!address.empty() && address.size() <= 64 && address.find('\n') == std::string::npos && port.is_number_integer() &&
                                      port.get<int64_t>() >= 1 && port.get<int64_t>() <= 65535 && sealed::key32FromBase64(key).has_value());
@@ -1503,23 +1636,23 @@ OrderedJson SessionHost::execute(const std::string& pid, const OrderedJson& op) 
         // only the fights and the effects (the DM's own, and what a player's device that took over never had whole), only from a DM of the room
         // the replica came from, once; each record checked, and refused whole if any view cannot be made from it (phone's review, 2026-11-26)
         if (!restorers_.count(pid)) return done(protocol::answer::kRejected, protocol::reason::kNotRestorable);
-        const OrderedJson& kept = at(body, "state");
-        if (!isObj(kept) || at(kept, "sessionId") != state_["sessionId"]) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
+        const OrderedJson& kept = memberOrNull(body, "state");
+        if (!isObj(kept) || memberOrNull(kept, "sessionId") != state_["sessionId"]) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         const auto isText = [](const OrderedJson& j) { return j.is_string() && !j.get<std::string>().empty(); };
         const auto encounterOk = [&](const std::string& key, const OrderedJson& e) {
-            if (!isObj(e) || at(e, "id") != key || !isText(at(e, "name")) || !at(e, "active").is_boolean() || !at(e, "combatants").is_array() ||
-                !at(e, "turnOrder").is_array() || !at(e, "round").is_number_integer() ||
-                !(at(e, "currentTurnIndex").is_null() || at(e, "currentTurnIndex").is_number_integer()))
+            if (!isObj(e) || memberOrNull(e, "id") != key || !isText(memberOrNull(e, "name")) || !memberOrNull(e, "active").is_boolean() ||
+                !memberOrNull(e, "combatants").is_array() || !memberOrNull(e, "turnOrder").is_array() || !memberOrNull(e, "round").is_number_integer() ||
+                !has(e, "currentTurnIndex") || !(e["currentTurnIndex"].is_null() || e["currentTurnIndex"].is_number_integer()))
                 return false;
             for (const auto& c : e["combatants"])
-                if (!isObj(c) || !isText(at(c, "id")) || !isText(at(c, "name"))) return false;
+                if (!isObj(c) || !isText(memberOrNull(c, "id")) || !isText(memberOrNull(c, "name"))) return false;
             return true;
         };
         const auto effectOk = [&](const std::string& key, const OrderedJson& f) {
-            if (!isObj(f) || at(at(f, "definition"), "id") != key || !isObj(at(f, "applications"))) return false;
+            if (!isObj(f) || memberOrNull(memberOrNull(f, "definition"), "id") != key || !isObj(memberOrNull(f, "applications"))) return false;
             for (const auto& a : f["applications"]) {
-                const std::string st = text(at(a, "state"));
-                if (!isObj(a) || !isText(at(a, "id")) || !isText(at(a, "effectId")) || !isText(at(a, "targetId")) ||
+                const std::string st = text(memberOrNull(a, "state"));
+                if (!isObj(a) || !isText(memberOrNull(a, "id")) || !isText(memberOrNull(a, "effectId")) || !isText(memberOrNull(a, "targetId")) ||
                     (st != "ACTIVE" && st != "DUE_TO_END" && st != "ENDED"))
                     return false;
             }
@@ -1551,7 +1684,7 @@ OrderedJson SessionHost::execute(const std::string& pid, const OrderedJson& op) 
     // each job answers for its own kinds and leaves the rest to the next
     for (const auto handler :
          {&SessionHost::executeEncounterTurns, &SessionHost::executeCombatants, &SessionHost::executeSession, &SessionHost::executeEffectsAdded,
-          &SessionHost::executeEffectsChanged, &SessionHost::executeRequests, &SessionHost::executeRewards}) {
+          &SessionHost::executeEffectsChanged, &SessionHost::executeRequests, &SessionHost::executePersonaAndSuggestions, &SessionHost::executeRewards}) {
         if (Handled answer = (this->*handler)(pid, kind, body, done)) return *answer;
     }
     return done(protocol::answer::kRejected, protocol::reason::kUnknownOp);
@@ -1560,8 +1693,8 @@ OrderedJson SessionHost::execute(const std::string& pid, const OrderedJson& op) 
 // starting and ending a fight, the order of turns and moving through it
 SessionHost::Handled SessionHost::executeEncounterTurns(const std::string& pid, const std::string& kind, const OrderedJson& body, const Reply& done) {
     if (kind == protocol::op::kDmActivateEncounter) {
-        const OrderedJson& e = at(body, "encounter");
-        if (!isObj(e) || !str(at(e, "id")) || !str(at(e, "name")) || !at(e, "combatants").is_array())
+        const OrderedJson& e = memberOrNull(body, "encounter");
+        if (!isObj(e) || !str(memberOrNull(e, "id")) || !str(memberOrNull(e, "name")) || !memberOrNull(e, "combatants").is_array())
             return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         const std::string id = e["id"].get<std::string>();
         if (state_["encounters"].contains(id)) return done(protocol::answer::kRejected, protocol::reason::kEncounterExists);
@@ -1570,10 +1703,10 @@ SessionHost::Handled SessionHost::executeEncounterTurns(const std::string& pid, 
             OrderedJson x = object();
             x["id"] = c.contains("id") ? OrderedJson(c["id"].is_string() ? c["id"].get<std::string>() : c["id"].dump()) : OrderedJson("undefined");
             x["name"] = c.contains("name") ? OrderedJson(c["name"].is_string() ? c["name"].get<std::string>() : c["name"].dump()) : OrderedJson("undefined");
-            const OrderedJson& hp = at(c, "hpState");
+            const OrderedJson& hp = memberOrNull(c, "hpState");
             x["hpState"] = hp == "down" || hp == "bloodied" ? hp : OrderedJson("healthy");
-            x["visibility"] = validVisibility(at(c, "visibility")) ? c["visibility"] : standardVisibility();
-            if (at(c, "ac").is_number()) x["ac"] = c["ac"];
+            x["visibility"] = validVisibility(memberOrNull(c, "visibility")) ? c["visibility"] : standardVisibility();
+            if (memberOrNull(c, "ac").is_number()) x["ac"] = c["ac"];
             combatants.push_back(x);
         }
         OrderedJson enc = object();
@@ -1599,7 +1732,7 @@ SessionHost::Handled SessionHost::executeEncounterTurns(const std::string& pid, 
     if (kind == protocol::op::kDmSetTurnOrder) {
         OrderedJson* enc = activeEncounter(body);
         if (!enc) return done(protocol::answer::kRejected, protocol::reason::kNoActiveEncounter);
-        const OrderedJson& order = at(body, "order");
+        const OrderedJson& order = memberOrNull(body, "order");
         if (!order.is_array() || order.empty()) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         for (const auto& o : order)
             if (!o.is_string()) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
@@ -1657,27 +1790,27 @@ SessionHost::Handled SessionHost::executeCombatants(const std::string& pid, cons
     if (kind == protocol::op::kDmAddCombatant) {
         OrderedJson* enc = activeEncounter(body);
         if (!enc) return done(protocol::answer::kRejected, protocol::reason::kNoActiveEncounter);
-        const OrderedJson& c = at(body, "combatant");
-        if (!isObj(c) || !str(at(c, "id")) || !str(at(c, "name"))) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
+        const OrderedJson& c = memberOrNull(body, "combatant");
+        if (!isObj(c) || !str(memberOrNull(c, "id")) || !str(memberOrNull(c, "name"))) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         if (combatantIn(*enc, c["id"].get<std::string>())) return done(protocol::answer::kRejected, protocol::reason::kCombatantExists);
-        const std::string preset = state_["campaign"].is_object() && at(state_["campaign"], "monsterHpVisibilityDefault").is_string()
+        const std::string preset = state_["campaign"].is_object() && memberOrNull(state_["campaign"], "monsterHpVisibilityDefault").is_string()
                                        ? state_["campaign"]["monsterHpVisibilityDefault"].get<std::string>()
                                        : std::string("standard");
         OrderedJson combatant = object();
         combatant["id"] = c["id"];
         combatant["name"] = c["name"];
-        const OrderedJson& hp = at(c, "hpState");
+        const OrderedJson& hp = memberOrNull(c, "hpState");
         combatant["hpState"] = hp == "down" || hp == "bloodied" ? hp : OrderedJson("healthy");
         // it may arrive with the visibility the DM chose for it, so that the first thing the room records and tells the players is already filtered;
         // without one it starts with the campaign's default, as before
-        if (validVisibility(at(c, "visibility"))) {
+        if (validVisibility(memberOrNull(c, "visibility"))) {
             OrderedJson chosen = object();
             for (const char* k : {"name", "hpState", "exactHp", "ac", "conditions"}) chosen[k] = c["visibility"][k];
             combatant["visibility"] = chosen;
         } else {
             combatant["visibility"] = presetVisibility(preset);
         }
-        if (at(c, "ac").is_number()) combatant["ac"] = c["ac"];
+        if (memberOrNull(c, "ac").is_number()) combatant["ac"] = c["ac"];
         const std::string id = text((*enc)["id"]);
         const OrderedJson audit = encounterAudit(nameForTable(combatant) + " joined \"" + text((*enc)["name"]) + "\"", "all", id);
         commit(OrderedJson{{"t", protocol::event::kCombatantAdded}, {"encounterId", id}, {"combatant", combatant}}, pid, &audit);
@@ -1687,7 +1820,7 @@ SessionHost::Handled SessionHost::executeCombatants(const std::string& pid, cons
         kind == protocol::op::kDmSetCombatantConditions || kind == protocol::op::kDmSetCombatantResources || kind == protocol::op::kDmSetCombatantVisibility) {
         OrderedJson* enc = activeEncounter(body);
         if (!enc) return done(protocol::answer::kRejected, protocol::reason::kNoActiveEncounter);
-        const OrderedJson* target = combatantIn(*enc, text(at(body, "combatantId")));
+        const OrderedJson* target = combatantIn(*enc, text(memberOrNull(body, "combatantId")));
         if (!target) return done(protocol::answer::kRejected, protocol::reason::kUnknownCombatant);
         const std::string encId = text((*enc)["id"]);
         const std::string encName = text((*enc)["name"]);
@@ -1700,9 +1833,9 @@ SessionHost::Handled SessionHost::executeCombatants(const std::string& pid, cons
             return done(protocol::answer::kApplied);
         }
         if (kind == protocol::op::kDmSetCombatantHp) {
-            if (!validHpState(at(body, "hpState"))) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
+            if (!validHpState(memberOrNull(body, "hpState"))) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
             // the log line is for the table only while the table may be told how hurt it is; otherwise it is the DM's
-            const OrderedJson& shown = at(at(*target, "visibility"), "hpState");
+            const OrderedJson& shown = memberOrNull(memberOrNull(*target, "visibility"), "hpState");
             const OrderedJson audit =
                 encounterAudit(tableName + " is now " + text(body["hpState"]), shown.is_boolean() && shown.get<bool>() ? "all" : protocol::role::kDm, encId);
             commit(OrderedJson{{"t", protocol::event::kCombatantHpStateSet}, {"encounterId", encId}, {"combatantId", targetId}, {"hpState", body["hpState"]}},
@@ -1710,8 +1843,8 @@ SessionHost::Handled SessionHost::executeCombatants(const std::string& pid, cons
             return done(protocol::answer::kApplied);
         }
         if (kind == protocol::op::kDmSetCombatantExactHp) {
-            const OrderedJson& current = at(body, "current");
-            const OrderedJson& max = at(body, "max");
+            const OrderedJson& current = memberOrNull(body, "current");
+            const OrderedJson& max = memberOrNull(body, "max");
             if (!isInt(current) || !isInt(max) || current.get<double>() < 0 || max.get<double>() < 1 || current.get<double>() > max.get<double>()) {
                 return done(protocol::answer::kRejected, protocol::reason::kMalformed);
             }
@@ -1724,7 +1857,7 @@ SessionHost::Handled SessionHost::executeCombatants(const std::string& pid, cons
             return done(protocol::answer::kApplied);
         }
         if (kind == protocol::op::kDmSetCombatantConditions) {
-            const OrderedJson& conditions = at(body, "conditions");
+            const OrderedJson& conditions = memberOrNull(body, "conditions");
             if (!conditions.is_array() || conditions.size() > kMaxCombatantList) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
             for (const auto& c : conditions)
                 if (!str(c)) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
@@ -1734,11 +1867,12 @@ SessionHost::Handled SessionHost::executeCombatants(const std::string& pid, cons
             return done(protocol::answer::kApplied);
         }
         if (kind == protocol::op::kDmSetCombatantResources) {
-            const OrderedJson& resources = at(body, "resources");
+            const OrderedJson& resources = memberOrNull(body, "resources");
             if (!resources.is_array() || resources.size() > kMaxCombatantList) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
             for (const auto& r : resources) {
-                if (!isObj(r) || !str(at(r, "id")) || !str(at(r, "name")) || !isInt(at(r, "current")) || !isInt(at(r, "maximum")) ||
-                    r["current"].get<double>() < 0 || r["maximum"].get<double>() < 1 || r["current"].get<double>() > r["maximum"].get<double>()) {
+                if (!isObj(r) || !str(memberOrNull(r, "id")) || !str(memberOrNull(r, "name")) || !isInt(memberOrNull(r, "current")) ||
+                    !isInt(memberOrNull(r, "maximum")) || r["current"].get<double>() < 0 || r["maximum"].get<double>() < 1 ||
+                    r["current"].get<double>() > r["maximum"].get<double>()) {
                     return done(protocol::answer::kRejected, protocol::reason::kMalformed);
                 }
             }
@@ -1748,7 +1882,7 @@ SessionHost::Handled SessionHost::executeCombatants(const std::string& pid, cons
             return done(protocol::answer::kApplied);
         }
         // visibility
-        if (!validVisibility(at(body, "visibility"))) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
+        if (!validVisibility(memberOrNull(body, "visibility"))) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         OrderedJson visibility = object();
         for (const char* k : {"name", "hpState", "exactHp", "ac", "conditions"}) visibility[k] = body["visibility"][k];
         const OrderedJson audit = encounterAudit(name + "'s visibility changed", protocol::role::kDm, encId);
@@ -1767,11 +1901,13 @@ SessionHost::Handled SessionHost::executeCombatants(const std::string& pid, cons
 // the room itself: a player's character, roles, the end of the session, the campaign
 SessionHost::Handled SessionHost::executeSession(const std::string& pid, const std::string& kind, const OrderedJson& body, const Reply& done) {
     if (kind == protocol::op::kPlayerReportCharacter) {
-        const OrderedJson& summary = at(body, "summary");
-        if (!str(at(body, "characterId")) || !isInt(at(body, "revision")) || body["revision"].get<double>() < 0 || !isObj(summary))
+        const OrderedJson& summary = memberOrNull(body, "summary");
+        if (!str(memberOrNull(body, "characterId")) || !isInt(memberOrNull(body, "revision")) || body["revision"].get<double>() < 0 || !isObj(summary))
             return done(protocol::answer::kRejected, protocol::reason::kMalformed);
-        if (!str(at(summary, "name")) || !isNumber(at(summary, "hp")) || !isNumber(at(summary, "maxHp")) || !isNumber(at(summary, "ac")))
+        if (!str(memberOrNull(summary, "name")) || !isInt(memberOrNull(summary, "hp")) || !isInt(memberOrNull(summary, "maxHp")) ||
+            !isInt(memberOrNull(summary, "ac")))
             return done(protocol::answer::kRejected, protocol::reason::kMalformed);
+        if (characterHeldByAnother(pid, body["characterId"].get<std::string>())) return done(protocol::answer::kRejected, protocol::reason::kCharacterTaken);
         if (has(body, "vitals") && !validVitals(body["vitals"])) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         // the character's rules version, optional (CONTRACTS.md): the DM's only, like the vitals, so the DM is told of one the campaign does not play
         const bool hasRuleset = has(body, "rulesetId");
@@ -1803,10 +1939,10 @@ SessionHost::Handled SessionHost::executeSession(const std::string& pid, const s
         return done(protocol::answer::kApplied);
     }
     if (kind == protocol::op::kHostAssignCapabilities) {
-        const std::string target = text(at(body, "participantId"));
+        const std::string target = text(memberOrNull(body, "participantId"));
         if (!state_["participants"].contains(target)) return done(protocol::answer::kRejected, protocol::reason::kUnknownParticipant);
-        const std::vector<std::string> wanted = sanitizeRequested(at(body, "capabilities"));
-        const bool wantsCohost = contains(stringsOf(at(body, "capabilities")), protocol::role::kCohost);
+        const std::vector<std::string> wanted = sanitizeRequested(memberOrNull(body, "capabilities"));
+        const bool wantsCohost = contains(stringsOf(memberOrNull(body, "capabilities")), protocol::role::kCohost);
         if (wantsCohost) cohostByHand_ = target;   // without it the host's choice stands: the host changes it by choosing another
         const OrderedJson targetParticipant = state_["participants"][target];
         std::vector<std::string> granted;
@@ -1833,9 +1969,9 @@ SessionHost::Handled SessionHost::executeSession(const std::string& pid, const s
     }
     // ── campaign ──
     if (kind == protocol::op::kDmSelectCampaign) {
-        const OrderedJson& pol = at(body, "policy");
-        if (!isObj(pol) || !str(at(pol, "campaignId")) || !str(at(pol, "name")) || !at(pol, "bannedPackIds").is_array() ||
-            !at(pol, "bannedSubclassIds").is_array() || !at(pol, "requiredPacks").is_array())
+        const OrderedJson& pol = memberOrNull(body, "policy");
+        if (!isObj(pol) || !str(memberOrNull(pol, "campaignId")) || !str(memberOrNull(pol, "name")) || !memberOrNull(pol, "bannedPackIds").is_array() ||
+            !memberOrNull(pol, "bannedSubclassIds").is_array() || !memberOrNull(pol, "requiredPacks").is_array())
             return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         const OrderedJson audit = OrderedJson{{"kind", "campaign"}, {"text", "Campaign \"" + text(pol["name"]) + "\" linked"}, {"scope", "all"}};
         commit(OrderedJson{{"t", protocol::event::kCampaignLinked}, {"policy", pol}}, pid, &audit);
@@ -1843,8 +1979,8 @@ SessionHost::Handled SessionHost::executeSession(const std::string& pid, const s
     }
     // a session prep sealed to one device (decision 3): relayed to that device's connection and kept nowhere, not in the state, an event or the log
     if (kind == protocol::op::kDmSendPrep) {
-        const OrderedJson& box = at(body, "sealed");
-        if (!str(at(body, "to")) || !box.is_string() || box.get<std::string>().empty() ||
+        const OrderedJson& box = memberOrNull(body, "sealed");
+        if (!str(memberOrNull(body, "to")) || !box.is_string() || box.get<std::string>().empty() ||
             box.get<std::string>().size() > 3000000)   // sealed in transit it grows by a third and must stay under the 4 MB frame
             return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         const std::string to = body["to"].get<std::string>();
@@ -1857,8 +1993,8 @@ SessionHost::Handled SessionHost::executeSession(const std::string& pid, const s
     }
     if (kind == protocol::op::kDmUnlinkCampaign) {
         if (state_["campaign"].is_null()) return done(protocol::answer::kRejected, protocol::reason::kNoCampaignLinked);
-        const OrderedJson audit =
-            OrderedJson{{"kind", "campaign"}, {"text", "Campaign \"" + text(at(state_["campaign"], "name")) + "\" unlinked from this room"}, {"scope", "all"}};
+        const OrderedJson audit = OrderedJson{
+            {"kind", "campaign"}, {"text", "Campaign \"" + text(memberOrNull(state_["campaign"], "name")) + "\" unlinked from this room"}, {"scope", "all"}};
         commit(OrderedJson{{"t", protocol::event::kCampaignUnlinked}}, pid, &audit);
         return done(protocol::answer::kApplied);
     }
@@ -1868,30 +2004,30 @@ SessionHost::Handled SessionHost::executeSession(const std::string& pid, const s
 // effects put on, marked due and counted down
 SessionHost::Handled SessionHost::executeEffectsAdded(const std::string& pid, const std::string& kind, const OrderedJson& body, const Reply& done) {
     if (kind == protocol::op::kDmApplyEffect) {
-        const OrderedJson& e = at(body, "effect");
-        const OrderedJson& targetsField = at(body, "targets");
-        if (!isObj(e) || !str(at(e, "id")) || !targetsField.is_array() || targetsField.empty())
+        const OrderedJson& e = memberOrNull(body, "effect");
+        const OrderedJson& targetsField = memberOrNull(body, "targets");
+        if (!isObj(e) || !str(memberOrNull(e, "id")) || !targetsField.is_array() || targetsField.empty())
             return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         const std::string id = e["id"].get<std::string>();
         if (state_["effects"].contains(id)) return done(protocol::answer::kRejected, protocol::reason::kEffectExists);
-        const std::string vis = text(at(e, "visibility"));
+        const std::string vis = text(memberOrNull(e, "visibility"));
         if (vis != "public" && vis != "target" && vis != "secret") return done(protocol::answer::kRejected, protocol::reason::kBadVisibility);
-        if (!optStr(at(e, "name")) || !optStr(at(e, "description")) || !optStr(at(e, "source")))
+        if (!optStr(memberOrNull(e, "name")) || !optStr(memberOrNull(e, "description")) || !optStr(memberOrNull(e, "source")))
             return done(protocol::answer::kRejected, protocol::reason::kMalformed);
-        if (vis == "secret" && (!at(e, "name").is_null() || !at(e, "description").is_null() || !at(e, "source").is_null())) {
+        if (vis == "secret" && (!memberOrNull(e, "name").is_null() || !memberOrNull(e, "description").is_null() || !memberOrNull(e, "source").is_null())) {
             return done(protocol::answer::kRejected, protocol::reason::kSecretMetadataNotAllowed);
         }
         static const std::set<std::string> stats = {"ac", "speed", "initiative", "save", "spell_attack", "spell_dc"};
-        if (!at(e, "components").is_array()) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
+        if (!memberOrNull(e, "components").is_array()) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         for (const auto& c : e["components"]) {
-            if (!isObj(c) || !stats.count(text(at(c, "stat"))) || text(at(c, "operation")) != "add" || !isNumber(at(c, "value")))
+            if (!isObj(c) || !stats.count(text(memberOrNull(c, "stat"))) || text(memberOrNull(c, "operation")) != "add" || !isNumber(memberOrNull(c, "value")))
                 return done(protocol::answer::kRejected, protocol::reason::kBadComponent);
         }
-        const OrderedJson& d = at(e, "duration");
-        const std::string unit = text(at(d, "unit"));
+        const OrderedJson& d = memberOrNull(e, "duration");
+        const std::string unit = text(memberOrNull(d, "unit"));
         if (!isObj(d) || (unit != "manual" && unit != "rounds")) return done(protocol::answer::kRejected, protocol::reason::kBadDuration);
         if (unit == "rounds") {
-            if (!isInt(at(d, "total")) || !isInt(at(d, "remaining")) || d["total"].get<double>() < 1 || d["remaining"].get<double>() < 0 ||
+            if (!isInt(memberOrNull(d, "total")) || !isInt(memberOrNull(d, "remaining")) || d["total"].get<double>() < 1 || d["remaining"].get<double>() < 0 ||
                 d["remaining"].get<double>() > d["total"].get<double>())
                 return done(protocol::answer::kRejected, protocol::reason::kBadDuration);
         }
@@ -1905,9 +2041,9 @@ SessionHost::Handled SessionHost::executeEffectsAdded(const std::string& pid, co
         const int revision = state_["revision"].get<int>() + 1;
         OrderedJson definition = object();
         definition["id"] = id;
-        definition["name"] = at(e, "name");
-        definition["description"] = at(e, "description");
-        definition["source"] = at(e, "source");
+        definition["name"] = memberOrNull(e, "name");
+        definition["description"] = memberOrNull(e, "description");
+        definition["source"] = memberOrNull(e, "source");
         definition["visibility"] = vis;
         OrderedJson components = array();
         for (const auto& c : e["components"]) components.push_back(OrderedJson{{"stat", c["stat"]}, {"operation", c["operation"]}, {"value", c["value"]}});
@@ -1929,7 +2065,7 @@ SessionHost::Handled SessionHost::executeEffectsAdded(const std::string& pid, co
         return done(protocol::answer::kApplied);
     }
     if (kind == protocol::op::kDmMarkDue) {
-        OrderedJson* app = findApplication(state_, text(at(body, "applicationId")));
+        OrderedJson* app = findApplication(state_, text(memberOrNull(body, "applicationId")));
         if (!app || text((*app)["state"]) != "ACTIVE") return done(protocol::answer::kRejected, protocol::reason::kNotActive);
         const OrderedJson def = state_["effects"][text((*app)["effectId"])]["definition"];
         const OrderedJson audit = effectAudit(def, {text((*app)["targetId"])}, "is due to end", "effect_due");
@@ -1937,7 +2073,7 @@ SessionHost::Handled SessionHost::executeEffectsAdded(const std::string& pid, co
         return done(protocol::answer::kApplied);
     }
     if (kind == protocol::op::kDmTickRounds) {
-        const OrderedJson& rounds = at(body, "rounds");
+        const OrderedJson& rounds = memberOrNull(body, "rounds");
         if (!isInt(rounds) || rounds.get<double>() < 1 || rounds.get<double>() > kMaxTickRounds)
             return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         const int n = rounds.get<int>();
@@ -1964,7 +2100,7 @@ SessionHost::Handled SessionHost::executeEffectsAdded(const std::string& pid, co
 // effects ended, shown differently or given another target
 SessionHost::Handled SessionHost::executeEffectsChanged(const std::string& pid, const std::string& kind, const OrderedJson& body, const Reply& done) {
     if (kind == protocol::op::kDmEndEffect) {
-        const std::string effectId = text(at(body, "effectId"));
+        const std::string effectId = text(memberOrNull(body, "effectId"));
         if (!state_["effects"].contains(effectId)) return done(protocol::answer::kRejected, protocol::reason::kUnknownEffect);
         const OrderedJson eff = state_["effects"][effectId];
         std::vector<std::string> ids;
@@ -1987,12 +2123,12 @@ SessionHost::Handled SessionHost::executeEffectsChanged(const std::string& pid, 
         return done(protocol::answer::kApplied);
     }
     if (kind == protocol::op::kDmConvertEffectVisibility) {
-        const std::string effectId = text(at(body, "effectId"));
+        const std::string effectId = text(memberOrNull(body, "effectId"));
         if (!state_["effects"].contains(effectId)) return done(protocol::answer::kRejected, protocol::reason::kUnknownEffect);
-        const std::string vis = text(at(body, "visibility"));
+        const std::string vis = text(memberOrNull(body, "visibility"));
         if (vis != "public" && vis != "target" && vis != "secret") return done(protocol::answer::kRejected, protocol::reason::kBadVisibility);
-        const OrderedJson& ident = at(body, "identity");
-        if (!isObj(ident) || !optStr(at(ident, "name")) || !optStr(at(ident, "description")) || !optStr(at(ident, "source")))
+        const OrderedJson& ident = memberOrNull(body, "identity");
+        if (!isObj(ident) || !optStr(memberOrNull(ident, "name")) || !optStr(memberOrNull(ident, "description")) || !optStr(memberOrNull(ident, "source")))
             return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         if (vis == "secret" && (!ident["name"].is_null() || !ident["description"].is_null() || !ident["source"].is_null()))
             return done(protocol::answer::kRejected, protocol::reason::kSecretMetadataNotAllowed);
@@ -2011,9 +2147,9 @@ SessionHost::Handled SessionHost::executeEffectsChanged(const std::string& pid, 
         return done(protocol::answer::kApplied);
     }
     if (kind == protocol::op::kDmAddEffectTarget) {
-        const std::string effectId = text(at(body, "effectId"));
+        const std::string effectId = text(memberOrNull(body, "effectId"));
         if (!state_["effects"].contains(effectId)) return done(protocol::answer::kRejected, protocol::reason::kUnknownEffect);
-        const std::string target = text(at(body, "targetId"));
+        const std::string target = text(memberOrNull(body, "targetId"));
         if (!isPlayer(target)) return done(protocol::answer::kRejected, protocol::reason::kUnknownTarget);
         const OrderedJson eff = state_["effects"][effectId];
         for (const auto& app : eff["applications"]) {
@@ -2021,7 +2157,7 @@ SessionHost::Handled SessionHost::executeEffectsChanged(const std::string& pid, 
         }
         const OrderedJson def = eff["definition"];
         const std::string defId = text(def["id"]);
-        const bool rounds = text(at(def["duration"], "unit")) == "rounds";
+        const bool rounds = text(memberOrNull(def["duration"], "unit")) == "rounds";
         OrderedJson application = OrderedJson{{"id", defId + ":" + target},
                                               {"effectId", defId},
                                               {"targetId", target},
@@ -2037,13 +2173,13 @@ SessionHost::Handled SessionHost::executeEffectsChanged(const std::string& pid, 
     return std::nullopt;
 }
 
-// change requests, a player's persona and rule suggestions
+// change requests: the DM makes or cancels one, the player accepts, modifies or rejects it
 SessionHost::Handled SessionHost::executeRequests(const std::string& pid, const std::string& kind, const OrderedJson& body, const Reply& done) {
     // ── change requests ──
     if (kind == protocol::op::kDmRequestChange) {
-        const OrderedJson& bodyBase = at(body, "baseRevision");
-        if (!str(at(body, "requestId")) || !str(at(body, "targetId")) || !isInt(bodyBase) || bodyBase.get<double>() < 0 || !str(at(body, "label")) ||
-            !validChanges(at(body, "changes")))
+        const OrderedJson& bodyBase = memberOrNull(body, "baseRevision");
+        if (!str(memberOrNull(body, "requestId")) || !str(memberOrNull(body, "targetId")) || !isInt(bodyBase) || bodyBase.get<double>() < 0 ||
+            !str(memberOrNull(body, "label")) || !validChanges(memberOrNull(body, "changes")))
             return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         const std::string requestId = body["requestId"].get<std::string>();
         if (state_["requests"].contains(requestId)) return done(protocol::answer::kRejected, protocol::reason::kRequestExists);
@@ -2074,7 +2210,7 @@ SessionHost::Handled SessionHost::executeRequests(const std::string& pid, const 
         return done(protocol::answer::kApplied);
     }
     if (kind == protocol::op::kDmCancelRequest) {
-        const std::string id = text(at(body, "requestId"));
+        const std::string id = text(memberOrNull(body, "requestId"));
         if (!state_["requests"].contains(id)) return done(protocol::answer::kRejected, protocol::reason::kUnknownRequest);
         const OrderedJson r = state_["requests"][id];
         if (text(r["status"]) != "PENDING") return done(protocol::answer::kRejected, protocol::reason::kAlreadyResolved);
@@ -2093,12 +2229,12 @@ SessionHost::Handled SessionHost::executeRequests(const std::string& pid, const 
         return done(protocol::answer::kApplied);
     }
     if (kind == protocol::op::kPlayerRespond) {
-        const std::string id = text(at(body, "requestId"));
+        const std::string id = text(memberOrNull(body, "requestId"));
         if (!state_["requests"].contains(id)) return done(protocol::answer::kRejected, protocol::reason::kUnknownRequest);
         const OrderedJson req = state_["requests"][id];
         if (text(req["targetId"]) != pid) return done(protocol::answer::kForbidden, protocol::reason::kNotYourRequest);
         if (text(req["status"]) != "PENDING") return done(protocol::answer::kRejected, protocol::reason::kAlreadyResolved);
-        const std::string decision = text(at(body, "decision"));
+        const std::string decision = text(memberOrNull(body, "decision"));
         if (decision != "accept" && decision != "reject" && decision != "modify") return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         const std::string nickname = nicknameOf(pid);
         const auto audience = [&](const std::string& message) {
@@ -2116,7 +2252,7 @@ SessionHost::Handled SessionHost::executeRequests(const std::string& pid, const 
                    pid, &audit);
             return done(protocol::answer::kApplied);
         }
-        const OrderedJson& current = at(body, "currentRevision");
+        const OrderedJson& current = memberOrNull(body, "currentRevision");
         if (!isInt(current)) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         const bool stale = current != req["baseRevision"];
         if (stale && !(has(body, "acknowledgeStale") && body["acknowledgeStale"] == true)) {
@@ -2127,7 +2263,7 @@ SessionHost::Handled SessionHost::executeRequests(const std::string& pid, const 
             return done(protocol::answer::kStale, protocol::reason::kCharacterChanged);
         }
         if (decision == "modify") {
-            if (!validChanges(at(body, "modified"))) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
+            if (!validChanges(memberOrNull(body, "modified"))) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
             const OrderedJson modified = body["modified"];
             const OrderedJson audit = audience("DM requested " + describeChanges(req["original"]) + "; " + nickname + " modified it to " +
                                                describeChanges(modified) + " and accepted" + (stale ? " (acknowledged the character had changed)" : ""));
@@ -2153,12 +2289,17 @@ SessionHost::Handled SessionHost::executeRequests(const std::string& pid, const 
         return done(protocol::answer::kApplied);
     }
 
+    return std::nullopt;
+}
+
+// a player's persona and rule suggestions
+SessionHost::Handled SessionHost::executePersonaAndSuggestions(const std::string& pid, const std::string& kind, const OrderedJson& body, const Reply& done) {
     // ── persona ──
     if (kind == protocol::op::kPlayerSetPersona) {
         if (!state_["characters"].contains(pid)) return done(protocol::answer::kRejected, protocol::reason::kNoCharacterReported);
-        const OrderedJson& pe = at(body, "persona");
-        if (!isObj(pe) || !at(pe, "enabled").is_boolean() || !str(at(pe, "name")) || !isNumber(at(pe, "hp")) || !isNumber(at(pe, "maxHp")) ||
-            !isNumber(at(pe, "ac"))) {
+        const OrderedJson& pe = memberOrNull(body, "persona");
+        if (!isObj(pe) || !memberOrNull(pe, "enabled").is_boolean() || !str(memberOrNull(pe, "name")) || !isInt(memberOrNull(pe, "hp")) ||
+            !isInt(memberOrNull(pe, "maxHp")) || !isInt(memberOrNull(pe, "ac"))) {
             return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         }
         const OrderedJson persona = OrderedJson{{"enabled", pe["enabled"]}, {"name", pe["name"]}, {"hp", pe["hp"]}, {"maxHp", pe["maxHp"]}, {"ac", pe["ac"]}};
@@ -2168,11 +2309,18 @@ SessionHost::Handled SessionHost::executeRequests(const std::string& pid, const 
 
     // ── rule suggestions ──
     if (kind == protocol::op::kPlayerSuggestRule) {
-        if (state_["campaign"].is_object() && at(state_["campaign"], "ruleSuggestionsEnabled") == false)
+        if (state_["campaign"].is_object() && memberOrNull(state_["campaign"], "ruleSuggestionsEnabled") == false)
             return done(protocol::answer::kRejected, protocol::reason::kRuleSuggestionsDisabled);
-        if (!str(at(body, "suggestionId")) || !str(at(body, "rule")) || !str(at(body, "proposedValue")))
+        if (!str(memberOrNull(body, "suggestionId")) || !str(memberOrNull(body, "rule")) || !str(memberOrNull(body, "proposedValue")))
             return done(protocol::answer::kRejected, protocol::reason::kMalformed);
-        if (!at(body, "note").is_string() || body["note"].get<std::string>().size() > kMaxLongText)
+        if (body["suggestionId"].get<std::string>().size() > kMaxIdentityChars || body["rule"].get<std::string>().size() > kMaxLongText ||
+            body["proposedValue"].get<std::string>().size() > kMaxLongText)
+            return done(protocol::answer::kRejected, protocol::reason::kMalformed);
+        const OrderedJson& suggestions = objectOrEmpty(state_, "ruleSuggestions");
+        const auto waiting = std::count_if(suggestions.begin(), suggestions.end(),
+                                           [&](const OrderedJson& sg) { return textMember(sg, "playerId") == pid && textMember(sg, "status") == "PENDING"; });
+        if (waiting >= kMaxWaitingSuggestions) return done(protocol::answer::kRejected, protocol::reason::kTooManySuggestions);
+        if (!memberOrNull(body, "note").is_string() || body["note"].get<std::string>().size() > kMaxLongText)
             return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         const std::string id = body["suggestionId"].get<std::string>();
         if (state_["ruleSuggestions"].contains(id)) return done(protocol::answer::kRejected, protocol::reason::kSuggestionExists);
@@ -2193,13 +2341,13 @@ SessionHost::Handled SessionHost::executeRequests(const std::string& pid, const 
         return done(protocol::answer::kApplied);
     }
     if (kind == protocol::op::kDmResolveRuleSuggestion) {
-        const std::string id = text(at(body, "suggestionId"));
+        const std::string id = text(memberOrNull(body, "suggestionId"));
         if (!state_["ruleSuggestions"].contains(id)) return done(protocol::answer::kRejected, protocol::reason::kUnknownSuggestion);
         const OrderedJson sug = state_["ruleSuggestions"][id];
         if (text(sug["status"]) != "PENDING") return done(protocol::answer::kRejected, protocol::reason::kAlreadyResolved);
-        const std::string decision = text(at(body, "decision"));
+        const std::string decision = text(memberOrNull(body, "decision"));
         if (decision != "accept" && decision != "modify" && decision != "reject") return done(protocol::answer::kRejected, protocol::reason::kMalformed);
-        if (decision == "modify" && !str(at(body, "dmResponse"))) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
+        if (decision == "modify" && !str(memberOrNull(body, "dmResponse"))) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         const std::string status = decision == "accept" ? "ACCEPTED" : (decision == "modify" ? "MODIFIED" : "REJECTED");
         const OrderedJson dmResponse = decision == "modify" ? body["dmResponse"] : OrderedJson(nullptr);
         const std::string verb = decision == "accept" ? "accepted" : (decision == "modify" ? "modified" : "rejected");
@@ -2218,7 +2366,8 @@ SessionHost::Handled SessionHost::executeRewards(const std::string& pid, const s
     // ── rewards ──
     if (kind == protocol::op::kDmGrantReward) {
         static const std::set<std::string> kinds = {"homebrew_feature", "resource", "proficiency", "reward_tier", "permanent_modifier", "campaign_boon"};
-        if (!str(at(body, "rewardId")) || !str(at(body, "targetId")) || !kinds.count(text(at(body, "rewardKind"))) || !str(at(body, "label")))
+        if (!str(memberOrNull(body, "rewardId")) || !str(memberOrNull(body, "targetId")) || !kinds.count(text(memberOrNull(body, "rewardKind"))) ||
+            !str(memberOrNull(body, "label")))
             return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         if (has(body, "description") && !optStr(body["description"])) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         if (has(body, "tierTrack") && !body["tierTrack"].is_null() && !str(body["tierTrack"]))
@@ -2245,7 +2394,7 @@ SessionHost::Handled SessionHost::executeRewards(const std::string& pid, const s
                                                    {"participantIds", OrderedJson::array({target})},
                                                    {"refId", id}};
         commit(OrderedJson{{"t", protocol::event::kRewardGranted}, {"reward", reward}}, pid, &grantAudit);
-        if (state_["campaign"].is_object() && at(state_["campaign"], "permanentRewardsAutomatic") == true) {
+        if (state_["campaign"].is_object() && memberOrNull(state_["campaign"], "permanentRewardsAutomatic") == true) {
             const OrderedJson audience = OrderedJson{{"scope", "participants"}, {"participantIds", OrderedJson::array({target})}, {"refId", id}};
             OrderedJson audit = audience;
             audit["kind"] = "reward";
@@ -2256,7 +2405,7 @@ SessionHost::Handled SessionHost::executeRewards(const std::string& pid, const s
         return done(protocol::answer::kApplied);
     }
     if (kind == protocol::op::kDmCancelReward) {
-        const std::string id = text(at(body, "rewardId"));
+        const std::string id = text(memberOrNull(body, "rewardId"));
         if (!state_["rewards"].contains(id)) return done(protocol::answer::kRejected, protocol::reason::kUnknownReward);
         const OrderedJson r = state_["rewards"][id];
         if (text(r["status"]) != "PENDING") return done(protocol::answer::kRejected, protocol::reason::kAlreadyResolved);
@@ -2269,12 +2418,12 @@ SessionHost::Handled SessionHost::executeRewards(const std::string& pid, const s
         return done(protocol::answer::kApplied);
     }
     if (kind == protocol::op::kPlayerRespondReward) {
-        const std::string id = text(at(body, "rewardId"));
+        const std::string id = text(memberOrNull(body, "rewardId"));
         if (!state_["rewards"].contains(id)) return done(protocol::answer::kRejected, protocol::reason::kUnknownReward);
         const OrderedJson reward = state_["rewards"][id];
         if (text(reward["targetId"]) != pid) return done(protocol::answer::kForbidden, protocol::reason::kNotYourReward);
         if (text(reward["status"]) != "PENDING") return done(protocol::answer::kRejected, protocol::reason::kAlreadyResolved);
-        const std::string decision = text(at(body, "decision"));
+        const std::string decision = text(memberOrNull(body, "decision"));
         if (decision != "accept" && decision != "reject" && decision != "modify") return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         if (has(body, "note") && (!body["note"].is_string() || body["note"].get<std::string>().size() > kMaxLongText))
             return done(protocol::answer::kRejected, protocol::reason::kMalformed);
@@ -2291,7 +2440,7 @@ SessionHost::Handled SessionHost::executeRewards(const std::string& pid, const s
                    pid, &audit);
             return done(protocol::answer::kApplied);
         }
-        if (decision == "modify" && !str(at(body, "note"))) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
+        if (decision == "modify" && !str(memberOrNull(body, "note"))) return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         const std::string status = decision == "modify" ? "MODIFIED" : "ACCEPTED";
         const OrderedJson playerNote = decision == "modify" ? body["note"] : (has(body, "note") ? body["note"] : OrderedJson(nullptr));
         OrderedJson audit = audience;
@@ -2306,9 +2455,9 @@ SessionHost::Handled SessionHost::executeRewards(const std::string& pid, const s
     if (kind == protocol::op::kDmAddSessionLog) {
         static const std::set<std::string> logKinds = {"major_event", "encounter_outcome", "npc_death",   "quest_outcome",
                                                        "reward",      "milestone",         "rule_change", "custom_note"};
-        const OrderedJson& logText = at(body, "text");
-        if (!str(at(body, "entryId")) || !logKinds.count(text(at(body, "logKind"))) || !logText.is_string() || logText.get<std::string>().empty() ||
-            logText.get<std::string>().size() > kMaxLongText)
+        const OrderedJson& logText = memberOrNull(body, "text");
+        if (!str(memberOrNull(body, "entryId")) || !logKinds.count(text(memberOrNull(body, "logKind"))) || !logText.is_string() ||
+            logText.get<std::string>().empty() || logText.get<std::string>().size() > kMaxLongText)
             return done(protocol::answer::kRejected, protocol::reason::kMalformed);
         const std::string id = body["entryId"].get<std::string>();
         for (const auto& e : state_["sessionLog"])

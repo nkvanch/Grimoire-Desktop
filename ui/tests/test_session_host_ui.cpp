@@ -3,6 +3,7 @@
 // people who have joined and not by whoever happens to be connected.
 #include "ui/tests/AppHarness.h"
 #include "ui/tests/EnvFor.h"
+#include "ui/tests/TestRoom.h"
 
 #include "ui/AppContext.h"
 #include "ui/DeviceIdentity.h"
@@ -70,7 +71,7 @@ struct OpenRoom {
         service.start(QStringLiteral("Test room"), 0, true, QString::fromLatin1(hostRole));
         // A new room on this port. The system hands a port out again within one run, and the joining app remembers a room's key by address and port: a key
         // kept from an earlier case's room would make it refuse this one as "a room whose key has changed" (seen once in about ten full runs).
-        QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).remove(QStringLiteral("session/roomKey/127.0.0.1:%1").arg(service.port()));
+        QSettings().remove(QStringLiteral("session/roomKey/127.0.0.1:%1").arg(service.port()));
     }
     ~OpenRoom() {
         service.stop();
@@ -197,16 +198,24 @@ TEST_CASE("idle strangers cannot hold every slot: a newcomer takes the place of 
     CHECK(held.back()->state() == QAbstractSocket::ConnectedState);   // and no one else
 }
 
-TEST_CASE("a table full of people who have joined turns the next connection away and keeps serving them", "[app][session][security]") {
+// A room remembers kMaxKnownParticipants devices (audit finding 18), fewer than the connections it serves, so a table of people who have joined is full at
+// that many: the next device is told so and closed, and the room's connections that are left go on serving the others.
+TEST_CASE("a table full of people who have joined turns the next device away and keeps serving them", "[app][session][security]") {
     OpenRoom room;
     REQUIRE(room.service.running());
     std::vector<std::unique_ptr<QTcpSocket>> held;
-    for (int i = 0; i < kMaxConnections; ++i) {
+    for (int i = 0; i < kMaxKnownParticipants - 1; ++i) {   // the host's own seat is the first
         held.push_back(connectedTo(room.service.port()));
         held.back()->write(helloOf(i));
         REQUIRE(waitFor([&] { return held.back()->bytesAvailable() > 0; }));   // the welcome: it has joined
     }
-    CHECK(turnedAway(room.service.port()));
+    auto late = connectedTo(room.service.port());
+    late->write(helloOf(kMaxKnownParticipants));
+    QByteArray told;
+    CHECK(waitFor([&] {
+        told += late->readAll();
+        return told.contains("as many devices") && late->state() == QAbstractSocket::UnconnectedState;
+    }));
     held.front()->readAll();
     held.front()->write(kPeek);   // one that was already in still gets its answer
     CHECK(waitFor([&] { return held.front()->bytesAvailable() > 0; }));
@@ -537,6 +546,8 @@ TEST_CASE("a room linked to a campaign marks the campaign's DM device as asking 
             if (p.toMap().value("nickname").toString() == QStringLiteral("Morgan")) return p.toMap().value("dm").toBool();
         return false;
     }));
+    // what the host's Allow keeps with the campaign: the device and its key, for the proof next time
+    CHECK(room.service.deviceKeyOf(morgan.value("id").toString()) == deviceidentity::publicKeyText());
     campaigns.deleteCampaign(id);
     client.disconnectFromRoom();
     REQUIRE(waitFor([&] { return !client.connected(); }));
@@ -612,6 +623,170 @@ TEST_CASE("when the host's computer goes, the co-host takes over and the others 
              true);
     REQUIRE(waitFor([&] { return pat.client->pendingOps() == 0; }));
     for (const auto& [opId, outcome] : pat.client->outcomes()) CHECK(outcome.status == "applied");
+}
+
+// The old host and its co-host (decision 2): the old host is a second room service made for the test, as on the old host's computer; the window's joining
+// app is its co-host, and the app's own room service becomes the room taken over through it, as on the co-host's computer.
+struct OldHostAndCohost {
+    EnvFor roomFile{"GRIMOIRE_ROOM_FILE", ":memory:"};
+    SessionService& newRoom = SessionService::instance();
+    SessionClientService& client = SessionClientService::instance();
+    const QString addressesBefore = newRoom.addressesForTests();
+    QObject owner;
+    SessionService* old = SessionService::createForTests(&owner);
+    QElapsedTimer dropped;   // since the old host's computer dropped off the network
+    QTemporaryDir files;   // each room keeps itself in a file of its own, as on two computers
+
+    OldHostAndCohost() {
+        newRoom.setPortForTests(0);
+        newRoom.setPerAddressForTests(1000);
+        if (addressesBefore.isEmpty()) newRoom.setAddressesForTests(QStringLiteral("Test network=192.168.77.1"));
+        old->setPortForTests(0);
+        old->setPerAddressForTests(1000);
+        old->setAddressesForTests(QStringLiteral("Test network=192.168.77.1"));
+        old->setRoomFileForTests(files.filePath(QStringLiteral("old-room.json")));
+        newRoom.setRoomFileForTests(files.filePath(QStringLiteral("new-room.json")));
+        old->start(QStringLiteral("Old table"), 0, true, QStringLiteral("host+dm"));   // this computer hosts and is the DM
+        REQUIRE(old->running());
+        QSettings().remove(QStringLiteral("session/roomKey/127.0.0.1:%1").arg(old->port()));
+        client.connectToRoom(QStringLiteral("127.0.0.1"), old->port(), QStringLiteral("Morgan"));
+        REQUIRE(waitFor([&] { return old->cohostName() == QStringLiteral("Morgan"); }));
+    }
+    ~OldHostAndCohost() {
+        client.disconnectFromRoom();
+        newRoom.stop();
+        newRoom.setAddressesForTests(addressesBefore);
+        newRoom.setPerAddressForTests(-1);
+        newRoom.setPortForTests(-1);
+        newRoom.setRoomFileForTests(QString());
+    }
+    // the old host's computer drops off the network, its room still open on it; the co-host takes the room over after the grace period
+    void dropOldHost() {
+        QElapsedTimer tick;   // the co-host's copy follows the room at most once a second
+        tick.start();
+        waitFor([&] { return tick.elapsed() > 1500; }, 3000);
+        dropped.start();
+        old->dropNetworkForTests();
+        REQUIRE(waitFor([&] { return newRoom.running() && newRoom.tookOver(); }, 15000));
+    }
+};
+
+// The old host comes back after its co-host took the room over (backlog: this had no window test). Its guests gone for 15 seconds and the
+// co-host it announced answering there as this very room (the same session id, not ended), its page says so and offers to join the new room;
+// joining goes in as the participant it was, and as the DM it was it brings back what it hid. Here the co-host is alone there: a co-host that
+// steps down comes back by itself within seconds, so the old host looks once more 25 seconds later before it offers (CONTRACTS.md "The takeover",
+// point 6); this one cannot come back, the old host being off the network, and is offered then.
+TEST_CASE("the old host finds its room taken over, waits for a co-host alone there to come back, then offers and rejoins it as the DM it was",
+          "[app][session][cohost][takeover][decision2]") {
+    OldHostAndCohost table;
+    REQUIRE(table.old
+                ->dmOp(QStringLiteral("dm.add_session_log"), QVariantMap{{"entryId", "l1"}, {"logKind", "custom_note"}, {"text", "The key is under the altar"}})
+                .isEmpty());   // only the DM sees the session log: the co-host's copy of the room does not hold it
+    table.dropOldHost();
+    CHECK(table.old->takenOverBy().isEmpty());
+    // alone for 15 seconds, it asks where its co-host said it would be, and that is its own room with the co-host alone in it: not offered yet
+    CHECK_FALSE(waitFor([&] { return !table.old->takenOverBy().isEmpty(); }, static_cast<int>(25000 - table.dropped.elapsed())));
+    REQUIRE(waitFor([&] { return !table.old->takenOverBy().isEmpty(); }, 30000));
+    CHECK(table.old->takenOverBy() == QStringLiteral("Morgan"));
+
+    CHECK(table.old->hasSavedRoom());
+    table.old->joinTakenOverRoom();
+    CHECK_FALSE(table.old->running());
+    CHECK_FALSE(table.old->hasSavedRoom());   // the room goes on over there: not offered to be opened here again (as on the phone)
+    auto restored = [&] {
+        for (const QVariant& e : table.client.sessionLog())   // what the DM sees there: the co-host that hosts it sees none of it
+            if (e.toMap().value("text").toString() == QStringLiteral("The key is under the altar")) return true;
+        return false;
+    };
+    REQUIRE(waitFor([&] { return table.client.connected() && restored(); }, 10000));
+    bool dmBack = false;
+    for (const QVariant& p : table.client.participants())
+        if (p.toMap().value("self").toBool()) dmBack = p.toMap().value("dm").toBool();
+    CHECK(dmBack);
+}
+
+TEST_CASE("the old host offers at once to join the room taken over when someone went on there with the co-host",
+          "[app][session][cohost][takeover][decision2]") {
+    OldHostAndCohost table;
+    RawPeer pat("pat");
+    pat.connectTo(QStringLiteral("127.0.0.1"), table.old->port());
+    REQUIRE(waitFor([&] { return pat.connected() && pat.client->cohostAnnouncement().has_value(); }));
+    table.dropOldHost();
+    REQUIRE(waitFor([&] { return !pat.connected(); }));
+    const auto where = pat.client->followCohost();
+    REQUIRE(where.has_value());
+    pat.connectTo(QString::fromStdString(where->first), where->second);
+    REQUIRE(waitFor([&] { return pat.connected(); }, 6000));
+    // alone for 15 seconds, it asks there and finds someone gone on with the co-host: offered then, not after a wait for the co-host to come back
+    REQUIRE(waitFor([&] { return !table.old->takenOverBy().isEmpty(); }, 25000));
+    CHECK(table.dropped.elapsed() < 25000);
+    CHECK(table.newRoom.running());   // the co-host has guests: it stays
+}
+
+// The phone's step-down (CONTRACTS.md "The takeover", point 7): a co-host alone in the room it took over looks every 10 seconds whether the old host
+// answers again where it joined, over a sealed connection that must show the room key it kept for that address. Another device answering there with
+// the same session id (which every participant sees) does not move it; the old host itself does: the co-host closes its room and goes back as the
+// participant it was, and the old host, with its guest back, offers nothing.
+TEST_CASE("a co-host left alone in the room it took over steps back down when the old host is back, and not for another room in its place",
+          "[app][session][cohost][takeover][decision2]") {
+    OldHostAndCohost table;
+    const int oldPort = table.old->port();
+    std::string sessionId;
+    {
+        auto look = connectedTo(oldPort);
+        look->write(kPeek);
+        REQUIRE(waitFor([&] { return look->canReadLine(); }));
+        sessionId = OrderedJson::parse(look->readLine().toStdString())["sessionId"].get<std::string>();
+    }
+    table.dropOldHost();
+
+    SessionHost::Options o;   // another room on the old host's address, with the same session id and a key of its own
+    o.sessionId = sessionId;
+    o.sealed = SessionHost::Sealing::Optional;
+    TestRoom impostor(std::move(o));
+    impostor.close();
+    REQUIRE(impostor.listenAgain(oldPort));
+    CHECK_FALSE(waitFor([&] { return !table.newRoom.running(); }, 12000));   // one look at least, and the room taken over stays
+    CHECK_FALSE(table.client.connected());
+    CHECK(table.newRoom.hasSavedRoom());   // the room taken over keeps itself, as any room does
+    impostor.close();
+
+    REQUIRE(table.old->listenAgainForTests());   // the old host's computer is back on the network, its room as it was
+    REQUIRE(waitFor([&] { return !table.newRoom.running() && table.client.connected(); }, 15000));
+    CHECK(table.client.roomName() == QStringLiteral("Old table"));
+    CHECK_FALSE(table.newRoom.hasSavedRoom());   // the room it gave back is not offered to be opened again (as on the phone)
+    REQUIRE(waitFor([&] { return table.old->connected() == 1; }));
+    int morgans = 0;
+    for (const QVariant& p : table.old->participants())
+        if (p.toMap().value("nickname").toString() == QStringLiteral("Morgan")) ++morgans;
+    CHECK(morgans == 1);   // back as the participant it was, not a new one
+    CHECK(table.old->takenOverBy().isEmpty());
+}
+
+// The campaign's DM device seated on proof of its key (CONTRACTS.md "The campaign's DM device", decision of 2026-11-29): a campaign made here keeps
+// this device's key; a room linked to it challenges the joining device, which answers with its secret and is the DM at once, with no click.
+TEST_CASE("a campaign's DM device that proves its key is seated as DM the moment it joins", "[app][session][decision2][dmproof]") {
+    QTemporaryDir dir;
+    const EnvFor campaignsFile("GRIMOIRE_CAMPAIGNS_FILE", (dir.path() + QStringLiteral("/campaigns.json")).toUtf8());
+    OpenRoom room("1000", ":memory:", "host");   // this computer only hosts: the DM is the joining app (the same device, in the test)
+    REQUIRE(room.service.running());
+    CampaignViewModel campaigns;
+    const QString id = campaigns.createCampaign(QStringLiteral("Ash Road"));
+    CHECK(campaigns.dmDeviceKeyOf(id) == deviceidentity::publicKeyText());   // made here: this device's key too
+    room.service.setCampaignDmDevice(campaigns.dmDeviceOf(id), campaigns.dmDeviceKeyOf(id));
+    auto& client = SessionClientService::instance();
+    struct Disconnector {
+        ~Disconnector() { SessionClientService::instance().disconnectFromRoom(); }
+    } disconnector;
+    client.connectToRoom(QStringLiteral("127.0.0.1"), room.service.port(), QStringLiteral("Morgan"));
+    QVariantMap morgan;
+    REQUIRE(waitFor([&] {
+        for (const QVariant& p : room.service.participants())
+            if (p.toMap().value("nickname").toString() == QStringLiteral("Morgan")) morgan = p.toMap();
+        return morgan.value("dm").toBool();
+    }));
+    CHECK_FALSE(morgan.value("requestedDm").toBool());   // nothing left for the host to allow
+    campaigns.deleteCampaign(id);
 }
 
 // ── LIVE-HOTSPOT-001: a room opens on the network the players are on, a router's or a hotspot, with no internet and whoever hosts ──
@@ -751,7 +926,7 @@ TEST_CASE("the host's page says how many connected devices are not protected, an
         app.wait(QStringLiteral("trustNotice"));
         OpenRoom room;
         REQUIRE(room.service.running());
-        auto phone = connectedTo(room.service.port());   // the phone app today: a plain hello
+        auto phone = connectedTo(room.service.port());   // an older app: a plain hello
         phone->write(helloOf(1));
         REQUIRE(waitFor([&] { return phone->bytesAvailable() > 0; }));
         REQUIRE(waitFor([&] { return room.service.unprotected() == 1; }));
@@ -854,7 +1029,7 @@ TEST_CASE("the room panel keeps every line inside itself, whatever the window si
             OpenRoom other;
             REQUIRE(other.service.running());
             const QString keyName = QStringLiteral("session/roomKey/127.0.0.1:%1").arg(other.service.port());
-            QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).setValue(keyName, QStringLiteral("a key this room does not have"));
+            QSettings().setValue(keyName, QStringLiteral("a key this room does not have"));
             auto& joiner = SessionClientService::instance();
             joiner.connectToRoom(QStringLiteral("127.0.0.1"), other.service.port(), QStringLiteral("Quillfeather the Patient"));
             REQUIRE(waitFor([&] { return joiner.roomKeyChanged(); }));
@@ -863,7 +1038,7 @@ TEST_CASE("the room panel keeps every line inside itself, whatever the window si
             for (const auto& s : strayStopped) WARN("a join that stopped: " << s);
             CHECK(strayStopped.empty());
             joiner.disconnectFromRoom();
-            QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).remove(keyName);
+            QSettings().remove(keyName);
         }
         app.clickText(QStringLiteral("Run a fight here"));
         pump(300);
@@ -967,4 +1142,91 @@ TEST_CASE("the DM's page sends the linked campaign's session prep from a guest's
     QMetaObject::invokeMethod(campaigns, "deleteCampaign", Q_ARG(QString, id));
     client.disconnectFromRoom();
     REQUIRE(waitFor([&] { return !client.connected(); }));
+}
+
+// found in the phone session's cross-platform test (Grimoire log, step 190): the phones listed the desktop host as "DM (disconnected)" while it ran the
+// room. A phone's host joins its own room from its own app; this computer takes part without a connection, so it is marked present itself.
+TEST_CASE("a joined app sees this computer's DM as connected, and the room's count and Max players are still about the players", "[app][session][present]") {
+    OpenRoom room;
+    REQUIRE(room.service.running());
+    auto& client = SessionClientService::instance();
+    struct Disconnector {
+        ~Disconnector() { SessionClientService::instance().disconnectFromRoom(); }
+    } disconnector;
+    client.connectToRoom(QStringLiteral("127.0.0.1"), room.service.port(), QStringLiteral("Pat"));
+    REQUIRE(waitFor([&] { return client.connected(); }));
+    QVariantMap dm;
+    for (const QVariant& p : client.participants())
+        if (p.toMap().value("dm").toBool()) dm = p.toMap();
+    REQUIRE_FALSE(dm.isEmpty());
+    CHECK(dm.value("connected").toBool());
+    CHECK(room.service.connected() == 1);   // "1 connected" on the hosting page: Pat, not this computer
+    client.disconnectFromRoom();
+    REQUIRE(waitFor([&] { return !client.connected(); }));
+
+    // Max players 1: one player gets in, the next is turned away; this computer's own place is not one of them
+    room.service.stop();   // start() keeps a running room as it is
+    room.service.start(QStringLiteral("Test room"), 1, true, QStringLiteral("host+dm"));
+    REQUIRE(room.service.running());
+    auto first = connectedTo(room.service.port());
+    first->write(helloOf(1));
+    REQUIRE(waitFor([&] { return first->bytesAvailable() > 0; }));
+    CHECK(QString::fromUtf8(first->readAll()).contains(QStringLiteral("\"welcome\"")));
+    auto second = connectedTo(room.service.port());
+    second->write(helloOf(2));
+    REQUIRE(waitFor([&] { return second->bytesAvailable() > 0; }));
+    CHECK(QString::fromUtf8(second->readAll()).contains(QStringLiteral("This room is full.")));
+}
+
+// Audit of 2026-12-07, finding 5: turned away before any welcome, the app still waited five seconds for the host and then looked for the room's
+// co-host in a room it had never been shown: a read of a member that is not there, which ended the app.
+TEST_CASE("an app the room turns away stays up when the wait for the host runs out", "[app][session][security]") {
+    OpenRoom room;
+    room.service.stop();   // start() keeps a running room as it is
+    room.service.start(QStringLiteral("Test room"), 1, true, QStringLiteral("host+dm"));
+    REQUIRE(room.service.running());
+    QSettings().remove(QStringLiteral("session/roomKey/127.0.0.1:%1").arg(room.service.port()));   // a new room on this port, as OpenRoom says
+    auto first = connectedTo(room.service.port());
+    first->write(helloOf(1));
+    REQUIRE(waitFor([&] { return first->bytesAvailable() > 0; }));   // the one place is taken
+
+    auto& client = SessionClientService::instance();
+    struct Disconnector {
+        ~Disconnector() { SessionClientService::instance().disconnectFromRoom(); }
+    } disconnector;
+    client.connectToRoom(QStringLiteral("127.0.0.1"), room.service.port(), QStringLiteral("Pat"));
+    const bool told = waitFor([&] { return client.error().contains(QStringLiteral("full")); });
+    INFO("the app says: " << client.error().toStdString());
+    REQUIRE(told);
+    pump(6000);   // past the five seconds an app waits for a host that went quiet
+    CHECK_FALSE(client.connected());
+    CHECK(client.nowHosting().isEmpty());
+    CHECK(client.error().contains(QStringLiteral("full")));   // the room's reason stays shown, not the closed socket
+
+    // the room's no is an answer: the app does not ask again every second on its own, even once a place frees up; Join asks again
+    first->abort();
+    pump(4000);
+    CHECK_FALSE(client.connected());
+    CHECK(client.error().contains(QStringLiteral("Join")));
+    client.connectToRoom(QStringLiteral("127.0.0.1"), room.service.port(), QStringLiteral("Pat"));
+    CHECK(waitFor([&] { return client.connected(); }));
+}
+
+// Audit of 2026-12-07, finding 18: nothing checked what waited to be written to a device that does not read, so one that asked for its view in a
+// loop grew the host's memory without end. It is closed once too much waits (16 MB in a room; 256 KB here, so the case is quick).
+TEST_CASE("a device that stops reading is closed once too much waits for it", "[app][session][security]") {
+    OpenRoom room;
+    room.service.setMaxUnsentBytesForTests(256 * 1024);
+    struct Reset {
+        SessionService& s;
+        ~Reset() { s.setMaxUnsentBytesForTests(0); }
+    } reset{room.service};
+    auto greedy = connectedTo(room.service.port());
+    greedy->setReadBufferSize(4096);   // it stops taking what it is sent once a little waits unread
+    greedy->write(helloOf(1));
+    REQUIRE(waitFor([&] { return room.service.connected() == 1; }));
+    QByteArray again;
+    for (int i = 0; i < 20000; ++i) again += "{\"type\":\"resync\"}\n";
+    greedy->write(again);
+    CHECK(waitFor([&] { return room.service.connected() == 0; }, 20000));
 }

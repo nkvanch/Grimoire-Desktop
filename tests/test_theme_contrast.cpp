@@ -19,7 +19,9 @@ std::map<std::string, std::string> themeColours() {
     all << in.rdbuf();
     const std::string text = all.str();
     std::map<std::string, std::string> out;
-    const std::regex token(R"re(readonly property color (\w+): "(#[0-9a-fA-F]{6})")re");
+    // Grimoire's own colour: written out, or the one a palette trial falls back to (`from("base", "#121316")`, `trialOn ? ... : "#0d0e11"`).
+    // A trial's colours are the website's palettes and are not held to these pairs.
+    const std::regex token(R"re(readonly property color (\w+): [^"\n]*(?:"[\w-]+", )?"(#[0-9a-fA-F]{6})")re");
     for (auto it = std::sregex_iterator(text.begin(), text.end(), token); it != std::sregex_iterator(); ++it) out[(*it)[1]] = (*it)[2];
     return out;
 }

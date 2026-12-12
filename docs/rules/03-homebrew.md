@@ -232,8 +232,8 @@ If I had to reduce all 48 rules to five governing principles, they would be:
   record, but cannot create one, and its editor does not say a pool exists, so HB-032 ("cross-platform capability must be visible") is
   not met in that direction. (The second-class proficiency set of a class is authorable in both.)
 - **Import is closer to symmetric.** Both review a package before saving, with Keep / Replace / Copy per conflict and reference rewriting
-  (compliance row IMPORT-001). The phone app additionally recognises an installed pack by its id and offers "Update pack", removing
-  content a newer version dropped. The native app has an installed-pack registry (a re-import under the same package id updates its row), but
-  no update mode: "Replace" for all is the update path, and what a newer version dropped stays as it is (HB-036, HB-037).
+  (compliance row IMPORT-001), and both recognise an installed pack by its id. The phone app offers "Update pack" and removes content a
+  newer version dropped. The native app (2026-11-11) offers "Update it" (the records that pack owns are replaced) or "Keep both" (every
+  conflict as a copy), and lists what a newer version dropped but leaves it where it is (HB-036, HB-037; PACK-MGMT-001).
 - **Pictures:** both store an item picture as a data URI; the native chooser crops to a square and re-encodes small, as the phone does.
 - **Where the Test runs:** against a scratch character in both, with the same result on the Test fixtures (PARITY-009).

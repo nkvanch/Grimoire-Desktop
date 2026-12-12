@@ -3,6 +3,7 @@
 
 #include "core/io/Sha256.h"
 #include "core/io/Versions.h"
+#include "core/io/JsonParse.h"
 
 #include <algorithm>
 #include <cctype>
@@ -174,7 +175,7 @@ ParsedCatalog parseCatalog(const std::string& text, const std::string& catalogUr
     ParsedCatalog out;
     OrderedJson raw;
     try {
-        raw = OrderedJson::parse(text);
+        raw = parseJson(text);
     } catch (const std::exception&) {
         out.error = "That is not a pack catalog (it is not valid JSON).";
         return out;

@@ -6,6 +6,7 @@
 #include "core/ruleset/dnd5e/Restrictions.h"
 #include "core/ruleset/dnd5e/SpellProgression.h"
 #include "core/ruleset/dnd5e/rules/ChoiceChains.h"
+#include "core/ruleset/dnd5e/rules/Choices.h"
 #include "core/ruleset/dnd5e/rules/EffectPipeline.h"
 #include "core/ruleset/dnd5e/rules/MulticlassRules.h"
 #include "core/ruleset/dnd5e/rules/Rest.h"
@@ -537,7 +538,7 @@ void grantResources(const GrantCall& g) {
                 }
             }
         }
-        const double maximum = resource->value("maximum", 0.0);
+        const double maximum = numberMember(*resource, "maximum");
         const double baseMaximum = hasNumber(*resource, "baseMaximum") ? (*resource)["baseMaximum"].get<double>() : std::max(0.0, maximum - otherAmount);
         const double amount = numberMember(value, "newMaximum", 0.0) - (baseMaximum + otherAmount);
         (*resource)["baseMaximum"] = static_cast<int>(baseMaximum);
@@ -838,13 +839,6 @@ std::string allowFor(const std::string& asiMode, bool featsEnabled) {
     return std::string();
 }
 
-bool canAutoResolve(const OrderedJson& choice) {
-    const std::string kind = textMember(choice, "kind");
-    if (kind == "asi" || kind == "feat" || kind == "spell") return false;
-    if (isArray(choice, "pool") && hasNumber(choice, "count")) return static_cast<int>(choice["pool"].size()) == intMember(choice, "count");
-    return false;
-}
-
 // addHitDie: one more die of this size, in its own pool when the character mixes sizes
 void addHitDie(OrderedJson& resources, int die) {
     OrderedJson& hitDice = resources["hitDice"];
@@ -1102,27 +1096,46 @@ std::optional<std::string> settleSpellSlots(OrderedJson& entity, const OrderedJs
         if (!pactTable) pactTable = &kWarlock;
     }
 
-    std::array<int, 9> normalMax{};
-    if (finalClasses.size() > 1) {
-        int casterLevel = 0;
+    auto casterType = [](const Def& d) {
+        if (!d.style.empty()) return d.style;
+        return dnd5e::isDeclaredThirdCaster(d.cl.classId, d.cl.subclassId) ? std::string("third") : casterTypeOfClass(d.cl.classId);
+    };
+    // what one class adds to the combined caster level
+    auto casterLevelOf = [&](const Def& d) {
+        const std::string type = casterType(d);
+        if (type == "full") return d.cl.level;
+        if (type == "half") return d.halfRoundsUp ? (d.cl.level + 1) / 2 : d.cl.level / 2;
+        if (type == "third") return d.cl.level / 3;
+        return 0;
+    };
+    // the combined table is for two or more classes that cast; with one, that class's own table at its own level (SRD 5.1 and 5.2.1, Multiclassing).
+    // A class that adds nothing yet has no Spellcasting feature yet (a 2014 Ranger 1), so it does not count, as in the phone app.
+    const Def* soleCaster = nullptr;
+    if (finalClasses.size() > 1 && rules.soleCasterOwnTable) {
+        int casters = 0;
         for (const auto& d : definitions) {
-            const bool third = dnd5e::isDeclaredThirdCaster(d.cl.classId, d.cl.subclassId);
-            std::string type = d.style;
-            if (type.empty()) type = third ? "third" : casterTypeOfClass(d.cl.classId);
-            if (type == "full") casterLevel += d.cl.level;
-            else if (type == "half") casterLevel += d.halfRoundsUp ? (d.cl.level + 1) / 2 : d.cl.level / 2;
-            else if (type == "third") casterLevel += d.cl.level / 3;
+            if (casterLevelOf(d) == 0) continue;
+            ++casters;
+            soleCaster = &d;
         }
+        if (casters != 1) soleCaster = nullptr;
+    }
+    std::array<int, 9> normalMax{};
+    if (finalClasses.size() > 1 && !soleCaster) {
+        int casterLevel = 0;
+        for (const auto& d : definitions) casterLevel += casterLevelOf(d);
         if (casterLevel > 0) normalMax = kFull[std::min(casterLevel, 20) - 1];   // past twenty there is no row: the last one stands
-    } else if (pactClass) {
+    } else if (pactClass && !soleCaster) {
         // all zero
     } else {
-        const Table* table = slotTableOfClass(classId);
-        const OrderedJson* targetDef = catalog.findClass(classId);
+        const std::string& ownClass = soleCaster ? soleCaster->cl.classId : classId;
+        const int ownLevel = soleCaster ? soleCaster->cl.level : newClassLevel;
+        const Table* table = slotTableOfClass(ownClass);
+        const OrderedJson* targetDef = catalog.findClass(ownClass);
         const bool styled = targetDef && !textMember(*targetDef, "spellcastingStyle").empty();
-        if (table && newClassLevel >= 1 && newClassLevel <= 20 && !styled) {
-            normalMax = (*table)[newClassLevel - 1];
-        } else {
+        if (table && ownLevel >= 1 && ownLevel <= 20 && !styled) {
+            normalMax = (*table)[ownLevel - 1];
+        } else {   // no table of its own here (a 2024 class, a third caster, a styled record): the totals its own level's grants just wrote
             const OrderedJson& slots = entity["spellcasting"]["slots"];
             for (int i = 0; i < 9; ++i) {
                 if (slots.is_object() && slots.contains(kTiers[i]) && slots[kTiers[i]].is_object()) normalMax[i] = intMember(slots[kTiers[i]], "total");

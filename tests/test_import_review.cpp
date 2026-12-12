@@ -492,3 +492,92 @@ TEST_CASE("once the records are saved the import is reported as done, whatever h
         CHECK(review.lastResult().saved == 11);   // what a second confirmation answers with
     }
 }
+
+// Audit of 2026-12-07, finding 19: a pack's record with the id of official content raised no question, and then took that content's place everywhere
+// (homebrew wins by id). It is a conflict the person resolves; the official one stays unless they choose the file's.
+TEST_CASE("a pack record with an official content's id is a conflict, and the official one stays unless chosen otherwise",
+          "[homebrew][import][req-IMPORT-002]") {
+    PackageMeta meta;
+    meta.name = "A pack";
+    meta.author = "Someone";
+    meta.packageId = "pkg_official_ids";
+    meta.packageVersion = "1.0";
+    meta.nowMs = 1700000000000;
+    const std::string text = exportPackage(sampleRecords(), meta, std::set<std::string>());
+    const auto officialSpark = [](const std::string& type, const std::string& id) { return type == "spell" && id == "spark"; };
+
+    HomebrewStore kept(":memory:");
+    HomebrewStoreRegistry keeping(kept, officialSpark);
+    ImportReview review(text, kRulesets, keeping, copyNames());
+    REQUIRE(review.preview().conflicts.size() == 1);
+    const PackageConflictRow& row = review.preview().conflicts.front();
+    CHECK(row.type == "spell");
+    CHECK(row.id == "spark");
+    CHECK(row.official);
+    CHECK(row.localName == "Official content");   // the phone's words
+    REQUIRE(review.confirm().outcome == ImportReview::Outcome::Committed);
+    CHECK_FALSE(kept.load("spell", "spark").has_value());   // nothing took the official one's id
+
+    HomebrewStore replaced(":memory:");
+    HomebrewStoreRegistry replacing(replaced, officialSpark);
+    ImportReview chosen(text, kRulesets, replacing, copyNames());
+    chosen.choose("spell:spark", ImportChoice::Replace);
+    REQUIRE(chosen.confirm().outcome == ImportReview::Outcome::Committed);
+    CHECK(replaced.load("spell", "spark").has_value());   // the person chose the file's
+
+    // a backup being restored is the person's own homebrew, which may stand in for official content: it comes back as it was
+    HomebrewStore restored(":memory:");
+    HomebrewStoreRegistry restoring(restored, officialSpark);
+    ImportReview backup(text, kRulesets, restoring, copyNames(), nullptr, nullptr, true);
+    CHECK(backup.preview().conflicts.empty());
+}
+
+// Audit of 2026-12-07, finding 19: the package row was keyed by the package id alone, so a file by someone else that reused an installed pack's id was
+// merged into it: its name and author replaced, and removing or switching off one took the other's records too.
+TEST_CASE("a file that only claims an installed pack's id is kept as a pack of its own", "[homebrew][import][req-G17]") {
+    auto records = sampleRecords();
+    PackageMeta meta;
+    meta.name = "Alice's pack";
+    meta.author = "Alice";
+    meta.packageId = "pkg_claimed";
+    meta.packageVersion = "1.0";
+    meta.nowMs = 1700000000000;
+    HomebrewStore store(":memory:");
+    HomebrewStoreRegistry registry(store);
+    REQUIRE(ImportReview(exportPackage(records, meta, std::set<std::string>()), kRulesets, registry, copyNames()).confirm().outcome ==
+            ImportReview::Outcome::Committed);
+
+    records[0].json["name"] = records[0].name = "Changed by Mallory";
+    meta.name = "Mallory's pack";
+    meta.author = "Mallory";
+    meta.packageVersion = "9.0";
+    ImportReview claim(exportPackage(records, meta, std::set<std::string>()), kRulesets, registry, copyNames());
+    claim.chooseAll(ImportChoice::Copy);   // "Keep both"
+    REQUIRE(claim.confirm().outcome == ImportReview::Outcome::Committed);
+    auto packages = store.listInstalledPackages();
+    REQUIRE(packages.size() == 2);
+    for (const auto& p : packages) {
+        if (p.id == "pkg_claimed") {
+            CHECK(p.author == "Alice");
+            CHECK(p.name == "Alice's pack");
+            CHECK(p.packageVersion == "1.0");
+            CHECK(p.itemRefs.size() == records.size());   // only its own
+        } else {
+            CHECK(p.author == "Mallory");
+            CHECK(p.itemRefs.size() == 1);   // the copy
+        }
+    }
+
+    // the same author's next version is an update of its own pack: still two rows
+    records[1].json["name"] = records[1].name = "Alice's second thoughts";
+    meta.name = "Alice's pack";
+    meta.author = "Alice";
+    meta.packageVersion = "1.1";
+    ImportReview update(exportPackage(records, meta, std::set<std::string>()), kRulesets, registry, copyNames());
+    update.chooseAll(ImportChoice::Replace);
+    REQUIRE(update.confirm().outcome == ImportReview::Outcome::Committed);
+    packages = store.listInstalledPackages();
+    CHECK(packages.size() == 2);
+    for (const auto& p : packages)
+        if (p.id == "pkg_claimed") CHECK(p.packageVersion == "1.1");
+}

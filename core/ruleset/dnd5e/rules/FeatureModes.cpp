@@ -35,7 +35,7 @@ OrderedJson effectsInForce(const OrderedJson& feature, const OrderedJson& entity
 
 std::string activeModeId(const OrderedJson& feature, const OrderedJson& entity, const std::string& key) {
     const OrderedJson* mode = activeMode(feature, entity, key);
-    return mode ? mode->value("id", std::string()) : std::string();
+    return mode ? textMember(*mode, "id") : std::string();
 }
 
 bool setFeatureMode(OrderedJson& entity, const OrderedJson& feature, const std::string& key, const std::string& modeId) {

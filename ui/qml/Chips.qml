@@ -82,7 +82,7 @@ Flow {
                     readonly property bool on: root.isOn(modelData)
                     width: parent.width / root.options.length
                     height: parent.height
-                    color: on ? Qt.rgba(0.84, 0.65, 0.31, 0.12) : (segArea.containsMouse ? Qt.rgba(1, 1, 1, 0.03) : "transparent")
+                    color: on ? Qt.alpha(Theme.gold, 0.12) : (segArea.containsMouse ? Qt.rgba(1, 1, 1, 0.03) : "transparent")
                     Accessible.role: Accessible.RadioButton
                     Accessible.name: root.labelOf(modelData)
                     Accessible.checkable: true
@@ -96,6 +96,7 @@ Flow {
                     }
                     Rectangle { visible: segment.index < root.options.length - 1; anchors.right: parent.right; width: 1; height: parent.height; color: Theme.border }
                     Text {
+                        textFormat: Text.PlainText
                         anchors.centerIn: parent
                         width: Math.min(implicitWidth, parent.width - 8)
                         elide: Text.ElideRight
@@ -146,6 +147,7 @@ Flow {
                 color: chip.accent
             }
             Text {
+                textFormat: Text.PlainText
                 id: chipText
                 anchors.centerIn: parent
                 anchors.horizontalCenterOffset: chip.tinted ? 7 : 0

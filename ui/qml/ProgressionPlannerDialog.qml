@@ -21,12 +21,12 @@ C.Popup {
     property string mode: "single"   // single: one class up to a level | mix: a class picked for each level
     property var mixSteps: []        // the class id of each planned level, in order (mix mode)
     property var plan: ({ ok: true, note: "", steps: [], rows: [] })
-    readonly property var classes: character ? character.levelTargets : []
+    readonly property var classes: character ? character.progression.levelTargets : []
     readonly property int currentLevel: { let n = 0; for (const c of classes) n += c.level; return n }
     // every class a level could be taken in: the character's own, then the ones it could add
     readonly property var allClasses: {
         const out = classes.map(c => ({ id: c.classId, label: c.name }))
-        for (const c of (character ? character.addableClasses : [])) if (!out.some(o => o.id === c.classId)) out.push({ id: c.classId, label: c.name })
+        for (const c of (character ? character.progression.addableClasses : [])) if (!out.some(o => o.id === c.classId)) out.push({ id: c.classId, label: c.name })
         return out
     }
 
@@ -40,11 +40,11 @@ C.Popup {
     }
     function refresh() {
         if (!character) return
-        if (mode === "mix") { plan = mixSteps.length > 0 ? character.projectLevels(mixSteps) : { ok: true, note: "", steps: [], rows: [] }; return }
+        if (mode === "mix") { plan = mixSteps.length > 0 ? character.progression.projectLevels(mixSteps) : { ok: true, note: "", steps: [], rows: [] }; return }
         if (classId.length === 0) return
         const ids = []
         for (let i = currentLevel; i < targetField.value; ++i) ids.push(classId)
-        plan = character.projectLevels(ids)
+        plan = character.progression.projectLevels(ids)
     }
     function addStep(id) { if (currentLevel + mixSteps.length < maxLevel) { mixSteps = mixSteps.concat([id]); refresh() } }
     function removeStep() { mixSteps = mixSteps.slice(0, -1); refresh() }
@@ -54,7 +54,7 @@ C.Popup {
 
     contentItem: ColumnLayout {
         spacing: Theme.space5
-        Text { text: "Plan levels"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
+        Text { textFormat: Text.PlainText; text: "Plan levels"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
         Chips {
             objectName: "plannerMode"
             options: [{ id: "single", label: "One class" }, { id: "mix", label: "Mix classes" }]
@@ -155,9 +155,9 @@ C.Popup {
                 visible: modelData.label !== "New features"   // listed per level above
                 Layout.fillWidth: true
                 Label { text: modelData.label; textFormat: Text.PlainText; Layout.fillWidth: true; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge }
-                Text { text: modelData.before; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
-                Text { text: "→"; color: Theme.dim; font.pixelSize: Theme.fontBodyLarge }
-                Text { text: modelData.after; color: Theme.gold; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.DemiBold }
+                Text { textFormat: Text.PlainText; text: modelData.before; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
+                Text { textFormat: Text.PlainText; text: "→"; color: Theme.dim; font.pixelSize: Theme.fontBodyLarge }
+                Text { textFormat: Text.PlainText; text: modelData.after; color: Theme.gold; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.DemiBold }
             }
         }
         PushButton { objectName: "plannerClose"; Layout.alignment: Qt.AlignHCenter; text: "Close"; onClicked: planner.close() }

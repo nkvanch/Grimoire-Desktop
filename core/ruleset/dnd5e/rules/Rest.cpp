@@ -292,74 +292,11 @@ void followConModifier(CharacterDocument& character, const ItemCatalog* items) {
     hp["conModApplied"] = mod;
 }
 
-void reconcileEntity(CharacterDocument& character, const ItemCatalog* items) {
-    OrderedJson& entity = character.entity();
-    const int level = character.level();
+namespace {
 
-    // first: this adds members to the entity, which moves every reference into it
-    initializeEntitlementInputs(entity, items);
-    OrderedJson& res = entity["resources"];
-
-    // a snapshot of every custom resource's current/maximum as this reconcile actually found them -- the basis an
-    // "add" resource override (further down) applies onto. Taken before any pass below touches them: recomputeResourceMaximums
-    // and syncFormulaResources can each transiently recompute "current" from a "spent" amount derived from whatever
-    // "maximum" happened to be left over from a PRIOR reconcile (e.g. a "set" override from an earlier call), which
-    // is not the same thing as "the value as the player/DM last actually left it." Anchoring "add" to this snapshot
-    // instead of a live re-read after those passes keeps repeated reconciles from drifting the result.
-    std::map<std::string, std::pair<int, int>> resourceSnapshot;   // id -> {current, maximum}
-    if (res.contains("custom") && res["custom"].is_array()) {
-        for (const auto& r : res["custom"]) {
-            const std::string id = textMember(r, "id");
-            if (!id.empty()) resourceSnapshot[id] = {intMember(r, "current"), intMember(r, "maximum")};
-        }
-    }
-
-    recomputeResourceMaximums(entity);
-
-    // a companion's hit point maximum follows the owner's current level, same "recompute at the chokepoint" approach (G08)
-    syncCompanionFromOwner(entity, level);
-
-    // syncProficiencyResources: a pool that follows the proficiency bonus
-    if (res.contains("custom") && res["custom"].is_array()) {
-        const int pb = proficiencyBonusForLevel(level);
-        for (auto& r : res["custom"]) {
-            if (!truthyMember(r, "perProficiencyBonus") || r.contains("maxFormula")) continue;   // a formula is the maximum's one rule
-            if (intMember(r, "maximum") == pb) continue;
-            const int spent = std::max(0, intMember(r, "maximum") - intMember(r, "current"));
-            r["maximum"] = pb;
-            r["baseMaximum"] = pb;
-            r["current"] = std::max(0, pb - spent);
-        }
-    }
-
-    syncTransformation(entity);   // a homebrew form whose feature went ends, before its numbers are worked out (core/ruleset/dnd5e/rules/Transformation)
-    const NativeDerived nd = recomputeDerived(character, items);
-
-    // the maximum-hit-point bonus: only the difference from what is already accounted for is applied
-    if (res.contains("hp") && res["hp"].is_object()) {
-        OrderedJson& hp = res["hp"];
-        const int applied = intMember(hp, "bonusApplied", 0);
-        if (nd.maxHpBonus != applied) {
-            const int delta = nd.maxHpBonus - applied;
-            const int maximum = std::max(1, intMember(hp, "maximum") + delta);
-            const int current = delta > 0 ? intMember(hp, "current") + delta : std::min(intMember(hp, "current"), maximum);
-            hp["maximum"] = maximum;
-            hp["current"] = current;
-            hp["bonusApplied"] = nd.maxHpBonus;
-        }
-    }
-
-    followConModifier(character, items);
-
-    // syncHpThresholdConditions: a feature can declare `activationHpThreshold` (built from a trait's "Activate a
-    // condition as HP crosses a percentage" field, see Homebrew.cpp's layerAdvanced and TraitAdvanced.qml) to turn a
-    // named condition on or off as current HP crosses an author-chosen percentage of maximum, in either direction.
-    // HP isn't visible to EffectPipeline.cpp at all -- effect resolution has no concept of current/max HP -- so this
-    // can't be an ordinary effect; it has to be resolved here, right after HP is finalized for this reconcile pass
-    // (immediately above), the same "one more small pass over entity, piggybacked on this chokepoint" approach
-    // already used for the proficiency-bonus-pool resync and syncCompanionFromOwner earlier in this function.
-    // applyConditionTo/removeConditionFrom are themselves idempotent (a no-op if the condition is already in the
-    // state being asked for), so calling this on every reconcile, not just when HP actually changes, is safe.
+// turns each condition a feature ties to a share of the hit point maximum on or off, as the current hit points stand
+void syncHpThresholdConditions(OrderedJson& entity) {
+    const OrderedJson& res = entity["resources"];   // read before the loop only: a condition it applies adds members, which moves them all
     if (res.contains("hp") && res["hp"].is_object() && entity.contains("features") && entity["features"].is_array()) {
         const int maximum = intMember(res["hp"], "maximum", 0);
         const int current = intMember(res["hp"], "current", 0);
@@ -395,8 +332,11 @@ void reconcileEntity(CharacterDocument& character, const ItemCatalog* items) {
             }
         }
     }
+}
 
-    // syncFormulaResources: pools that follow an ability modifier or the level
+// syncFormulaResources: pools that follow an ability modifier or the level
+void syncFormulaResources(OrderedJson& entity, const NativeDerived& nd, int level) {
+    OrderedJson& res = entity["resources"];
     if (res.contains("custom") && res["custom"].is_array()) {
         for (auto& r : res["custom"]) {
             const std::string ability = textMember(r, "perAbilityModifier");
@@ -419,12 +359,126 @@ void reconcileEntity(CharacterDocument& character, const ItemCatalog* items) {
             r["current"] = std::max(0, target - spent);
         }
     }
+}
+
+// a Free Edit or DM override of a custom resource's current or maximum, over what the passes before it worked out
+void syncResourceOverrides(OrderedJson& entity, const std::map<std::string, std::pair<int, int>>& resourceSnapshot) {
+    OrderedJson& res = entity["resources"];
+    if (res.contains("custom") && res["custom"].is_array()) {
+        auto resolveOverride = [&](const std::string& stat, int base) -> std::optional<int> {
+            for (const char* key : {"characterOverrides", "dmOverrides"}) {
+                if (!entity.contains(key) || !entity[key].is_array()) continue;
+                for (auto& o : entity[key]) {
+                    if (!truthyMember(o, "active") || textMember(o, "stat") != stat) continue;
+                    if (textMember(o, "operation") == "add") {
+                        const int resolved = base + static_cast<int>(numberMember(o, "value", 0.0));
+                        o["operation"] = "set";
+                        o["value"] = resolved;
+                        return resolved;
+                    }
+                    return static_cast<int>(numberMember(o, "value", 0.0));
+                }
+            }
+            return std::nullopt;
+        };
+        for (auto& r : res["custom"]) {
+            const std::string id = textMember(r, "id");
+            if (id.empty()) continue;
+            const auto snap = resourceSnapshot.find(id);
+            const int baseMax = snap != resourceSnapshot.end() ? snap->second.second : intMember(r, "maximum");
+            const int baseCur = snap != resourceSnapshot.end() ? snap->second.first : intMember(r, "current");
+            if (const auto v = resolveOverride("resource." + id + ".maximum", baseMax)) r["maximum"] = *v;
+            if (const auto v = resolveOverride("resource." + id + ".current", baseCur)) r["current"] = *v;
+        }
+    }
+}
+
+}   // namespace
+
+void reconcileEntity(CharacterDocument& character, const ItemCatalog* items) {
+    OrderedJson& entity = character.entity();
+    const int level = character.level();
+
+    // first: this adds members to the entity, which moves every reference into it
+    initializeEntitlementInputs(entity, items);
+    // `resources` is looked up again at each use below, never held across a pass: the hit point conditions add members to the character and the
+    // summons pass can remove one, and either moves the member a reference points at
+
+    // a snapshot of every custom resource's current/maximum as this reconcile actually found them -- the basis an
+    // "add" resource override (further down) applies onto. Taken before any pass below touches them: recomputeResourceMaximums
+    // and syncFormulaResources can each transiently recompute "current" from a "spent" amount derived from whatever
+    // "maximum" happened to be left over from a PRIOR reconcile (e.g. a "set" override from an earlier call), which
+    // is not the same thing as "the value as the player/DM last actually left it." Anchoring "add" to this snapshot
+    // instead of a live re-read after those passes keeps repeated reconciles from drifting the result.
+    std::map<std::string, std::pair<int, int>> resourceSnapshot;   // id -> {current, maximum}
+    if (const OrderedJson& res = entity["resources"]; res.contains("custom") && res["custom"].is_array()) {
+        for (const auto& r : res["custom"]) {
+            const std::string id = textMember(r, "id");
+            if (!id.empty()) resourceSnapshot[id] = {intMember(r, "current"), intMember(r, "maximum")};
+        }
+    }
+
+    recomputeResourceMaximums(entity);
+
+    // a companion's hit point maximum follows the owner's current level, same "recompute at the chokepoint" approach (G08)
+    syncCompanionFromOwner(entity, level);
+
+    // syncProficiencyResources: a pool that follows the proficiency bonus
+    if (OrderedJson& res = entity["resources"]; res.contains("custom") && res["custom"].is_array()) {
+        const int pb = proficiencyBonusForLevel(level);
+        for (auto& r : res["custom"]) {
+            if (!truthyMember(r, "perProficiencyBonus") || r.contains("maxFormula")) continue;   // a formula is the maximum's one rule
+            if (intMember(r, "maximum") == pb) continue;
+            const int spent = std::max(0, intMember(r, "maximum") - intMember(r, "current"));
+            r["maximum"] = pb;
+            r["baseMaximum"] = pb;
+            r["current"] = std::max(0, pb - spent);
+        }
+    }
+
+    syncTransformation(entity);   // a homebrew form whose feature went ends, before its numbers are worked out (core/ruleset/dnd5e/rules/Transformation)
+    const NativeDerived nd = recomputeDerived(character, items);
+
+    // the maximum-hit-point bonus: only the difference from what is already accounted for is applied
+    if (OrderedJson& res = entity["resources"]; res.contains("hp") && res["hp"].is_object()) {
+        OrderedJson& hp = res["hp"];
+        const int applied = intMember(hp, "bonusApplied", 0);
+        if (nd.maxHpBonus != applied) {
+            const int delta = nd.maxHpBonus - applied;
+            const int maximum = std::max(1, intMember(hp, "maximum") + delta);
+            const int current = delta > 0 ? intMember(hp, "current") + delta : std::min(intMember(hp, "current"), maximum);
+            hp["maximum"] = maximum;
+            hp["current"] = current;
+            hp["bonusApplied"] = nd.maxHpBonus;
+        }
+    }
+
+    followConModifier(character, items);
+
+    // syncHpThresholdConditions: a feature can declare `activationHpThreshold` (built from a trait's "Activate a
+    // condition as HP crosses a percentage" field, see Homebrew.cpp's layerAdvanced and TraitAdvanced.qml) to turn a
+    // named condition on or off as current HP crosses an author-chosen percentage of maximum, in either direction.
+    // HP isn't visible to EffectPipeline.cpp at all -- effect resolution has no concept of current/max HP -- so this
+    // can't be an ordinary effect; it has to be resolved here, right after HP is finalized for this reconcile pass
+    // (immediately above), the same "one more small pass over entity, piggybacked on this chokepoint" approach
+    // already used for the proficiency-bonus-pool resync and syncCompanionFromOwner earlier in this function.
+    // applyConditionTo/removeConditionFrom are themselves idempotent (a no-op if the condition is already in the
+    // state being asked for), so calling this on every reconcile, not just when HP actually changes, is safe.
+    syncHpThresholdConditions(entity);
+
+    syncFormulaResources(entity, nd, level);
 
     // summons (core/ruleset/dnd5e/rules/Summons): one whose feature is gone goes, the maximums follow their formulas
     syncSummons(entity, formulaInputsFrom(entity, nd.abilityScores));
 
     // skills, proficiency lists and granted spells follow what is granted now
     if (entity.contains("skills") && entity["skills"].is_object() && entity["skills"].contains("skills")) {
+        // a skill the recompute gave an entry (a pack's, once granted) is kept on the sheet from now on
+        for (auto it = nd.skillChecks.begin(); it != nd.skillChecks.end(); ++it) {
+            if (entity["skills"]["skills"].contains(it.key())) continue;
+            entity["skills"]["skills"][it.key()] =
+                OrderedJson{{"ability", textMember(it.value(), "ability")}, {"trained", false}, {"expertise", false}, {"bonus", nullptr}};
+        }
         for (auto& [name, skill] : entity["skills"]["skills"].items()) {
             auto f = nd.skillFlags.find(name);
             if (f == nd.skillFlags.end()) continue;
@@ -460,33 +514,7 @@ void reconcileEntity(CharacterDocument& character, const ItemCatalog* items) {
     // subsequent reconcile, drifting the resource further every time a character sheet simply reopens. Converting
     // it to a "set" the first time it resolves makes it a stable, one-time correction, which is what re-adding onto
     // a quantity whose own history already includes earlier spends/overrides actually has to mean in practice.
-    if (res.contains("custom") && res["custom"].is_array()) {
-        auto resolveOverride = [&](const std::string& stat, int base) -> std::optional<int> {
-            for (const char* key : {"characterOverrides", "dmOverrides"}) {
-                if (!entity.contains(key) || !entity[key].is_array()) continue;
-                for (auto& o : entity[key]) {
-                    if (!truthyMember(o, "active") || textMember(o, "stat") != stat) continue;
-                    if (textMember(o, "operation") == "add") {
-                        const int resolved = base + static_cast<int>(numberMember(o, "value", 0.0));
-                        o["operation"] = "set";
-                        o["value"] = resolved;
-                        return resolved;
-                    }
-                    return static_cast<int>(numberMember(o, "value", 0.0));
-                }
-            }
-            return std::nullopt;
-        };
-        for (auto& r : res["custom"]) {
-            const std::string id = textMember(r, "id");
-            if (id.empty()) continue;
-            const auto snap = resourceSnapshot.find(id);
-            const int baseMax = snap != resourceSnapshot.end() ? snap->second.second : intMember(r, "maximum");
-            const int baseCur = snap != resourceSnapshot.end() ? snap->second.first : intMember(r, "current");
-            if (const auto v = resolveOverride("resource." + id + ".maximum", baseMax)) r["maximum"] = *v;
-            if (const auto v = resolveOverride("resource." + id + ".current", baseCur)) r["current"] = *v;
-        }
-    }
+    syncResourceOverrides(entity, resourceSnapshot);
 
     if (nd.exact()) entity["derived"] = nd.derived;
 }
@@ -761,9 +789,13 @@ HpChange spendHitDie(CharacterDocument& character, int roll, std::optional<int> 
     } else {
         hitDice["remaining"] = std::max(0, intMember(hitDice, "remaining") - 1);
     }
-    const int conMod = ownConstitution ? ownConModifier(character, items) : abilityModifierFromEffects(character, "con", items);
-    const int heal = std::max(1, roll + conMod);
     OrderedJson& hp = entity["resources"]["hp"];
+    // revision 2: the modifier the hit point maximum follows (hp.conModApplied, which the end-of-change recompute keeps), as the phone reads it
+    const OrderedJson* applied = hp.contains("conModApplied") && hp["conModApplied"].is_number() ? &hp["conModApplied"] : nullptr;
+    const int conMod = !ownConstitution ? abilityModifierFromEffects(character, "con", items)
+                       : applied        ? applied->get<int>()
+                                        : ownConModifier(character, items);
+    const int heal = std::max(1, roll + conMod);
     const int before = intMember(hp, "current");
     hp["current"] = std::min(intMember(hp, "maximum"), before + heal);
     reconcileEntity(character, items);

@@ -105,11 +105,11 @@ TEST_CASE("an item's Customize pop-up changes a belt's Strength from 21 to 22 an
     CHECK_FALSE(app.shown(QStringLiteral("itemCustomizeForm")));   // saved: the pop-up closed
     CHECK(with21 == 21);   // a set is the final score: the species adds nothing to it
     CHECK(strOf(*vm) == 22);
-    REQUIRE(vm->inventory().size() == 1);
-    CHECK(vm->inventory()[0].toMap().value("itemId").toString().startsWith(QStringLiteral("win_belt_of_giant_strength__custom_")));
+    REQUIRE(vm->bag()->inventory().size() == 1);
+    CHECK(vm->bag()->inventory()[0].toMap().value("itemId").toString().startsWith(QStringLiteral("win_belt_of_giant_strength__custom_")));
     // the belt's uses are on the sheet
     bool pool = false;
-    for (const QVariant& r : vm->resourcePools()) pool = pool || r.toMap().value("maximum").toInt() == 3;
+    for (const QVariant& r : vm->play()->resourcePools()) pool = pool || r.toMap().value("maximum").toInt() == 3;
     CHECK(pool);
 }
 
@@ -217,8 +217,8 @@ TEST_CASE("modes are made in the Customize pop-up and the copy switches between 
 
     INFO("the pop-up says: " << app.text(QStringLiteral("itemCustomizeError")).toStdString());
     CHECK_FALSE(app.shown(QStringLiteral("itemCustomizeForm")));
-    REQUIRE(vm->inventory().size() == 1);
-    const QVariantList modes = vm->inventory()[0].toMap().value("modes").toList();
+    REQUIRE(vm->bag()->inventory().size() == 1);
+    const QVariantList modes = vm->bag()->inventory()[0].toMap().value("modes").toList();
     REQUIRE(modes.size() == 1);
     QStringList labels;
     for (const QVariant& o : modes[0].toMap().value("options").toList()) labels << o.toMap().value("label").toString();
@@ -279,7 +279,7 @@ TEST_CASE("a weapon of any base is given its base and bonus in Customize and the
     App app(fighterWearing(dir, "magic_weapon"));
     CharacterViewModel* vm = viewModelOf(app);
     auto attacksWithLongsword = [&] {
-        for (const QVariant& a : vm->property("actionCards").toList())
+        for (const QVariant& a : vm->play()->property("actionCards").toList())
             if (a.toMap().value("name").toString().contains(QStringLiteral("Longsword"))) return true;
         return false;
     };

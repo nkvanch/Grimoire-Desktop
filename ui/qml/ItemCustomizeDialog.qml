@@ -43,16 +43,16 @@ C.Popup {
     function pick(key, value) {
         const next = { baseArmor: choices.baseArmor, baseWeapon: choices.baseWeapon, ammoKind: choices.ammoKind, magicBonus: choices.magicBonus }
         next[key] = value
-        error = character.setItemChoices(instanceId, next)
-        choices = character.itemChoiceOptions(instanceId)
+        error = character.bag.setItemChoices(instanceId, next)
+        choices = character.bag.itemChoiceOptions(instanceId)
     }
     property string startModes: "[]"   // the modes as the form opened (AbilityModesEditor.snapshot), to tell whether they were changed
 
     function openFor(instance, itemId) {
-        const form = character.itemForCustomizing(itemId)
+        const form = character.bag.itemForCustomizing(itemId)
         if (!form.found) return
         instanceId = instance
-        choices = character.itemChoiceOptions(instance)
+        choices = character.bag.itemChoiceOptions(instance)
         error = ""
         nameText = form.name
         descriptionText = form.description
@@ -76,7 +76,7 @@ C.Popup {
         error = ""
     }
     function save() {
-        error = character.customizeItem(instanceId, {
+        error = character.bag.customizeItem(instanceId, {
             name: nameText, description: descriptionText, effects: typedEffects,
             usesMaximum: parseInt(usesText) || 0, usesRecharge: recharge, modes: modesEditor.modes
         })
@@ -92,7 +92,7 @@ C.Popup {
     contentItem: ColumnLayout {
         objectName: "itemCustomizeForm"
         spacing: Theme.space5
-        Text { text: "Make this item your own"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
+        Text { textFormat: Text.PlainText; text: "Make this item your own"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
         Label {
             Layout.fillWidth: true
             text: "Saved as your own copy. The original item is not changed."

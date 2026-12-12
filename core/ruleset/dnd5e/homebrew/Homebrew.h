@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/io/CharacterDocument.h"
+#include "core/ruleset/dnd5e/Dnd5eFacts.h"
 #include "core/ruleset/dnd5e/content/Ids.h"   // toId, used by the callers of this header too
 
 #include <map>
@@ -51,14 +52,15 @@ OrderedJson newDraftTrait(const std::string& name, const std::string& localId);
 // ── feats, spells, items ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 // `feature` (when given) replaces the compiled trait, as an edit that kept the original mechanics does.
-OrderedJson compileFeatFields(const OrderedJson& draft, const std::string& id, const OrderedJson* feature = nullptr);
+OrderedJson compileFeatFields(const OrderedJson& draft, const std::string& id, const OrderedJson* feature = nullptr,
+                              const dnd5e::Vocabulary& vocabulary = dnd5e::bookVocabulary());
 OrderedJson compileSpellFields(const OrderedJson& draft, const std::string& id);
 OrderedJson compileItemFields(const OrderedJson& draft, const std::string& id);
 
 // A class the person made: the fields its draft compiles to (what the builder writes; features, level choices and a full progression are
 // not authored here), the progression those fields make (levels 1 to 20), and the one a class actually uses (its own full progression
 // when it has one).
-OrderedJson compileClassFields(const OrderedJson& draft, const std::string& id);
+OrderedJson compileClassFields(const OrderedJson& draft, const std::string& id, const dnd5e::Vocabulary& vocabulary = dnd5e::bookVocabulary());
 OrderedJson buildProgressionFromClass(const OrderedJson& characterClass);
 OrderedJson classProgression(const OrderedJson& characterClass);
 
@@ -94,20 +96,27 @@ struct ChoiceOwner {
     std::string classId;   // a class's own pool: its minimum-level gates count levels in this class
 };
 
-std::vector<std::string> validateDraftChoice(const OrderedJson& draft);
+// The vocabulary is the skills, tools and languages a pool may name (dnd5eVocabulary: the books' and the installed packs'). Every
+// compile function here takes it; without it they know the books' alone.
+std::vector<std::string> validateDraftChoice(const OrderedJson& draft, const dnd5e::Vocabulary& vocabulary = dnd5e::bookVocabulary());
 // A choice can wait for an answer to an earlier one (engine gaps, Task 2): its draft carries `unlockedByChoice` (the earlier choice's localId) and
 // `unlockedByOption` (the name of the option that opens it). This checks a whole list of drafts for what one draft cannot see: a choice or option that
 // does not exist, one that waits for itself or in a circle, a chain longer than 8, an earlier choice that is not a feature pool.
 std::vector<std::string> validateChoiceChains(const OrderedJson& drafts);
-OrderedJson draftChoiceToDefinition(const OrderedJson& draft, const std::string& idPrefix, const ChoiceOwner& owner = {});
+OrderedJson draftChoiceToDefinition(const OrderedJson& draft, const std::string& idPrefix, const ChoiceOwner& owner = {},
+                                    const dnd5e::Vocabulary& vocabulary = dnd5e::bookVocabulary());
 // The draft a saved choice reopens as; none for a kind the editor does not author (such a choice is kept untouched).
-std::optional<OrderedJson> definitionToDraftChoice(const OrderedJson& definition, const std::string& idPrefix);
+std::optional<OrderedJson> definitionToDraftChoice(const OrderedJson& definition, const std::string& idPrefix,
+                                                   const dnd5e::Vocabulary& vocabulary = dnd5e::bookVocabulary());
 // The definitions for a list of drafts, or null when there are none; and the same grouped by level for a class (`id` is the class id).
-OrderedJson compileChoiceDefinitions(const OrderedJson& drafts, const std::string& idPrefix, const ChoiceOwner& owner = {});
-OrderedJson compileLeveledChoices(const OrderedJson& drafts, const std::string& id, const ChoiceOwner& owner = {});
+OrderedJson compileChoiceDefinitions(const OrderedJson& drafts, const std::string& idPrefix, const ChoiceOwner& owner = {},
+                                     const dnd5e::Vocabulary& vocabulary = dnd5e::bookVocabulary());
+OrderedJson compileLeveledChoices(const OrderedJson& drafts, const std::string& id, const ChoiceOwner& owner = {},
+                                  const dnd5e::Vocabulary& vocabulary = dnd5e::bookVocabulary());
 
 // A new subclass for a draft: every authored feature at its own level, each entry carrying the parent class's hit die.
-OrderedJson compileSubclassFields(const OrderedJson& draft, const std::string& id, int parentHitDie);
+OrderedJson compileSubclassFields(const OrderedJson& draft, const std::string& id, int parentHitDie,
+                                  const dnd5e::Vocabulary& vocabulary = dnd5e::bookVocabulary());
 
 // Reconstructs a passthrough levelFeatures draft from a compiled subclass that has no homebrewDraft (an imported
 // one, G18 follow-up): one row per "feature"-kind grant, effectKind "none", each carrying ITS WHOLE LEVEL's
@@ -115,11 +124,14 @@ OrderedJson compileSubclassFields(const OrderedJson& draft, const std::string& i
 // can restore everything that level originally granted -- a resource pool riding along with the feature included,
 // not just the feature itself.
 OrderedJson decompileSubclassLevelFeatures(const OrderedJson& compiledSubclass);
+// The levels of that subclass that grant no feature (only a choice, a resource, a spell), which get no row above:
+// [{level, grants, choices}] as they came, for the draft's hidden `keptLevels`, which compileSubclassFields puts back first at its level.
+OrderedJson decompileSubclassKeptLevels(const OrderedJson& compiledSubclass);
 
 // A race or background for a draft (a new one, nothing earlier to merge with): the features its builder makes itself, then the authored
 // traits; a race carries its subraces. The authoring drafts ride along in `homebrewDraft`, in the shape the phone app keeps.
-OrderedJson compileRaceFields(const OrderedJson& draft, const std::string& id);
-OrderedJson compileBackgroundFields(const OrderedJson& draft, const std::string& id);
+OrderedJson compileRaceFields(const OrderedJson& draft, const std::string& id, const dnd5e::Vocabulary& vocabulary = dnd5e::bookVocabulary());
+OrderedJson compileBackgroundFields(const OrderedJson& draft, const std::string& id, const dnd5e::Vocabulary& vocabulary = dnd5e::bookVocabulary());
 // A condition for a draft: its name and description, and one feature per trait (a trait's own extra features follow it). A condition has
 // no resource pools. `features` (when given) replaces the compiled traits, as an edit that kept the record's own mechanics does.
 OrderedJson compileConditionFields(const OrderedJson& draft, const std::string& id, const OrderedJson* features = nullptr);
@@ -133,7 +145,7 @@ OrderedJson compileMonsterFields(const OrderedJson& draft, const std::string& id
                                  const OrderedJson* keptResources = nullptr, const OrderedJson* keptSkills = nullptr);
 // A subrace attached to an existing species (one of the packs', or the person's own): {name, abiBonuses, traits, pendingChoices, origin,
 // rulesetId}. Its id is the species' id and its name; its draft rides along for editing.
-OrderedJson compileSubraceFields(const OrderedJson& draft, const std::string& parentId);
+OrderedJson compileSubraceFields(const OrderedJson& draft, const std::string& parentId, const dnd5e::Vocabulary& vocabulary = dnd5e::bookVocabulary());
 // A subrace of `parentId` for one draft subrace.
 OrderedJson buildSubrace(const OrderedJson& draftSubrace, const std::string& parentId);
 

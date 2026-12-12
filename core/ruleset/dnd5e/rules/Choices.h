@@ -21,6 +21,9 @@ namespace grimoire {
 // replacePoolOption below), but a background or subclass swap, a repeatable feature-pool option taken with a target, infusions, and
 // picking a tool or language from the full catalog when the choice is not a short list cannot.
 
+// A choice the app makes by itself: its pool holds exactly as many options as it asks for (never an ability score improvement, a feat or a spell).
+bool canAutoResolve(const OrderedJson& choice);
+
 struct [[nodiscard]] ChoiceResult {
     bool done = false;
     std::string note;
@@ -93,7 +96,7 @@ OrderedJson poolOptionCandidates(const CharacterDocument& character, const std::
 // An ability score improvement: `increases` in the order given, each limited by the headroom under `maxAbilityScore`
 // (none = no cap). Raising Constitution moves the hit point maximum by one per level for each point of modifier gained.
 // `checked` (revision 2): +2 to one or +1 to two, so more than 2 in all or a negative amount is refused; and an improvement that would raise
-// nothing (every ability named at the cap) is refused, the choice left open. false is revision 1 and the phone app's: both are taken.
+// nothing (every ability named at the cap) is refused, the choice left open. false is revision 1: both are taken.
 // `askPastCap` (revision 3): an increase that would go past the cap is refused naming kAbilityCap (decision 10), and `overrule` holding it takes the
 // increase in full; false (revisions 1 and 2, and the phone app before): an increase is trimmed to the cap.
 ChoiceResult applyAsi(CharacterDocument& character, const std::string& choiceId, const std::vector<std::pair<std::string, int>>& increases,

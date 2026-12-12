@@ -30,7 +30,7 @@ TEST_CASE("Settings has game rules, data, live play, welcome and about", "[app][
     app.click(QStringLiteral("settingsRequireProtection"));
     CHECK(room->property("requireProtection").toBool() == !requireProtection);
     // kept for the next time Grimoire opens (found 2026-11-16: it was not); the tests' settings are a file of their own (app_tests_main.cpp)
-    CHECK(QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).value(QStringLiteral("session/requireProtection")).toBool() == !requireProtection);
+    CHECK(QSettings().value(QStringLiteral("session/requireProtection")).toBool() == !requireProtection);
     app.click(QStringLiteral("settingsRequireProtection"));
     CHECK(room->property("requireProtection").toBool() == requireProtection);
 
@@ -49,7 +49,24 @@ TEST_CASE("Settings has game rules, data, live play, welcome and about", "[app][
     app.click(QStringLiteral("settingsAbout"));
     pump(300);
     CHECK(app.shown(QStringLiteral("aboutPage")));
-    QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).setValue(QStringLiteral("onboarding/done"), true);
+    QSettings().setValue(QStringLiteral("onboarding/done"), true);
+}
+
+TEST_CASE("the title bar names Settings and About when they are open", "[app][settings][title]") {
+    App app;
+    QQuickItem* titleText = app.find(QStringLiteral("sectionTitle"));
+    REQUIRE(titleText != nullptr);
+    const auto title = [&] { return titleText->property("text").toString(); };
+    app.click(QStringLiteral("navHome"));
+    pump(200);
+    CHECK(title() == QStringLiteral("Home"));
+    app.click(QStringLiteral("navSettings"));
+    pump(300);
+    CHECK(title() == QStringLiteral("Settings"));
+    app.click(QStringLiteral("settingsAbout"));
+    pump(300);
+    REQUIRE(app.shown(QStringLiteral("aboutPage")));
+    CHECK(title() == QStringLiteral("About"));
 }
 
 TEST_CASE("Settings backs up to a file and reviews a restore before it writes", "[app][settings][backup]") {
@@ -60,7 +77,7 @@ TEST_CASE("Settings backs up to a file and reviews a restore before it writes", 
     REQUIRE(sheet != nullptr);
     QObject* vm = sheet->property("viewModel").value<QObject*>();
     QString why;
-    REQUIRE(QMetaObject::invokeMethod(vm, "createSampleCharacter", Q_RETURN_ARG(QString, why)));
+    REQUIRE(QMetaObject::invokeMethod(vm->property("creation").value<QObject*>(), "createSampleCharacter", Q_RETURN_ARG(QString, why)));
     REQUIRE(why.isEmpty());
 
     app.click(QStringLiteral("navSettings"));
@@ -90,10 +107,12 @@ TEST_CASE("a restore asks, for a character already here, Replace or Add a copy, 
     REQUIRE(sheet != nullptr);
     QObject* vm = sheet->property("viewModel").value<QObject*>();
     QString why;
-    REQUIRE(QMetaObject::invokeMethod(vm, "createSampleCharacter", Q_RETURN_ARG(QString, why)));
+    REQUIRE(QMetaObject::invokeMethod(vm->property("creation").value<QObject*>(), "createSampleCharacter", Q_RETURN_ARG(QString, why)));
+    QObject* kept = vm->property("kept").value<QObject*>();
+    REQUIRE(kept != nullptr);
     auto storedCount = [&] {
         QVariantList stored;
-        QMetaObject::invokeMethod(vm, "storedCharacters", Q_RETURN_ARG(QVariantList, stored));
+        REQUIRE(QMetaObject::invokeMethod(kept, "storedCharacters", Q_RETURN_ARG(QVariantList, stored)));
         return stored.size();
     };
     const int before = storedCount();

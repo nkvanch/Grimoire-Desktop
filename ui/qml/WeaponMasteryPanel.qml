@@ -11,7 +11,7 @@ import Grimoire
 Card {
     id: root
     property var character
-    readonly property var mastery: character ? character.weaponMastery : ({ capacity: 0, mastered: [], eligible: [] })
+    readonly property var mastery: character ? character.play.weaponMastery : ({ capacity: 0, mastered: [], eligible: [] })
     visible: mastery.capacity > 0
     Layout.fillWidth: true
     implicitHeight: visible ? column.implicitHeight + 32 : 0
@@ -34,7 +34,7 @@ Card {
         }
     }
     function save() {
-        character.setWeaponMasteryPicks(draftPicks)
+        character.play.setWeaponMasteryPicks(draftPicks)
         dialog.close()
     }
     function cap(word) { return word.length > 0 ? word.charAt(0).toUpperCase() + word.slice(1) : word }
@@ -54,7 +54,7 @@ Card {
                 Layout.fillWidth: true
                 spacing: 0
                 Label { text: "WEAPON MASTERY"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
-                Text { text: root.mastery.mastered.length + " of " + root.mastery.capacity + " weapon kinds mastered"; color: Theme.text; font.pixelSize: Theme.fontBodyLarge }
+                Text { textFormat: Text.PlainText; text: root.mastery.mastered.length + " of " + root.mastery.capacity + " weapon kinds mastered"; color: Theme.text; font.pixelSize: Theme.fontBodyLarge }
             }
             PushButton {
                 text: root.mastery.mastered.length < root.mastery.capacity ? "Choose" : "Change"
@@ -69,6 +69,7 @@ Card {
                 Layout.fillWidth: true
                 spacing: Theme.space1
                 Text {
+                    textFormat: Text.PlainText
                     text: modelData.name + " · " + root.cap(modelData.mastery)
                     color: Theme.text; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.DemiBold
                 }
@@ -100,7 +101,7 @@ Card {
         C.Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
         contentItem: ColumnLayout {
             spacing: Theme.space6
-            Text { text: "Weapon Mastery"; color: Theme.gold; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
+            Text { textFormat: Text.PlainText; text: "Weapon Mastery"; color: Theme.gold; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
             Label {
                 Layout.fillWidth: true
                 text: "Choose up to " + root.mastery.capacity + ". After a Long Rest you may change one of them. (" +
@@ -126,8 +127,8 @@ Card {
                     RowLayout {
                         anchors.fill: parent
                         anchors.margins: Theme.space4
-                        Text { text: (pickRow.on ? "☑  " : "☐  ") + pickRow.modelData.name; color: Theme.text; Layout.fillWidth: true }
-                        Text { text: root.cap(pickRow.modelData.mastery); color: Theme.dim; font.pixelSize: Theme.fontBody }
+                        Text { textFormat: Text.PlainText; text: (pickRow.on ? "☑  " : "☐  ") + pickRow.modelData.name; color: Theme.text; Layout.fillWidth: true }
+                        Text { textFormat: Text.PlainText; text: root.cap(pickRow.modelData.mastery); color: Theme.dim; font.pixelSize: Theme.fontBody }
                     }
                     Tappable { anchors.fill: parent; name: pickRow.modelData.name; checkable: true; checked: pickRow.on; onClicked: root.toggle(pickRow.modelData.id) }
                 }

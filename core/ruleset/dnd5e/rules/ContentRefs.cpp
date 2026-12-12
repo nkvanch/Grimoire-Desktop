@@ -5,27 +5,18 @@
 
 namespace grimoire {
 
-namespace {
-
-const OrderedJson& memberOf(const OrderedJson& o, const char* key) {
-    static const OrderedJson none = nullptr;
-    if (!o.is_object()) return none;
-    const auto it = o.find(key);
-    return it != o.end() ? *it : none;
-}
-
-} // namespace
+namespace {} // namespace
 
 std::vector<ContentRef> contentReferencesOf(const OrderedJson& entity) {
     std::vector<ContentRef> refs;
     if (textMember(entity, "kind") != "character") return refs;
-    const OrderedJson& identity = memberOf(entity, "identity");
+    const OrderedJson& identity = memberOrNull(entity, "identity");
     auto add = [&](const char* type, const std::string& id) {
         if (!id.empty()) refs.push_back({type, id});
     };
     add("race", textMember(identity, "raceId"));
     add("subrace", textMember(identity, "subRaceId"));
-    const OrderedJson& classes = memberOf(identity, "classes");
+    const OrderedJson& classes = memberOrNull(identity, "classes");
     if (classes.is_array() && !classes.empty()) {
         for (const auto& c : classes) {
             refs.push_back({"class", textMember(c, "classId")});
@@ -38,33 +29,33 @@ std::vector<ContentRef> contentReferencesOf(const OrderedJson& entity) {
     add("background", textMember(identity, "backgroundId"));
 
     // spells: the lists, the access records, and what features grant or come from
-    const OrderedJson& spellcasting = memberOf(entity, "spellcasting");
+    const OrderedJson& spellcasting = memberOrNull(entity, "spellcasting");
     if (spellcasting.is_object()) {
         std::set<std::string> seen;
         auto spell = [&](const std::string& id) {
             if (!id.empty() && seen.insert(id).second) refs.push_back({"spell", id});
         };
         for (const char* list : {"cantrips", "known", "prepared"}) {
-            const OrderedJson& l = memberOf(spellcasting, list);
+            const OrderedJson& l = memberOrNull(spellcasting, list);
             if (l.is_array()) {
                 for (const auto& id : l) {
                     if (id.is_string()) spell(id.get<std::string>());
                 }
             }
         }
-        const OrderedJson& entitlements = memberOf(entity, "entitlements");
+        const OrderedJson& entitlements = memberOrNull(entity, "entitlements");
         if (entitlements.is_array()) {
             for (const auto& r : entitlements) {
                 const std::string kind = textMember(r, "kind");
                 if (kind == "spell_access" || kind == "cantrip_access") spell(textMember(r, "key"));
             }
         }
-        const OrderedJson& features = memberOf(entity, "features");
+        const OrderedJson& features = memberOrNull(entity, "features");
         if (features.is_array()) {
             for (const auto& f : features) {
-                const OrderedJson& source = memberOf(f, "source");
+                const OrderedJson& source = memberOrNull(f, "source");
                 if (textMember(source, "kind") == "spell") spell(textMember(source, "refId"));
-                const OrderedJson& effects = memberOf(f, "abilityEffects");
+                const OrderedJson& effects = memberOrNull(f, "abilityEffects");
                 if (effects.is_array()) {
                     for (const auto& e : effects) {
                         if (textMember(e, "type") == "cast_spell") spell(textMember(e, "spellId"));
@@ -74,9 +65,9 @@ std::vector<ContentRef> contentReferencesOf(const OrderedJson& entity) {
         }
     }
 
-    const OrderedJson& inventory = memberOf(entity, "inventory");
+    const OrderedJson& inventory = memberOrNull(entity, "inventory");
     for (const char* side : {"carried", "equipped"}) {
-        const OrderedJson& list = memberOf(inventory, side);
+        const OrderedJson& list = memberOrNull(inventory, side);
         if (!list.is_array()) continue;
         for (const auto& item : list) refs.push_back({"item", textMember(item, "itemId")});
     }
@@ -94,7 +85,7 @@ std::vector<ContentRef> unresolvedReferences(const OrderedJson& entity, const It
         } else if (ref.type == "subrace") {
             found = catalog.findRecord("subrace", ref.id) != nullptr;
             if (!found) {
-                const std::string raceId = textMember(memberOf(entity, "identity"), "raceId");
+                const std::string raceId = textMember(memberOrNull(entity, "identity"), "raceId");
                 for (const OrderedJson* sr : catalog.subracesOf(raceId)) found = found || textMember(*sr, "id") == ref.id;
             }
         } else if (ref.type == "class") {

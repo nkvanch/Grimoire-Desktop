@@ -107,7 +107,7 @@ OrderedJson transformationsOf(const OrderedJson& entity) {
         if (t == f.end() || !t->is_object()) continue;
         out.push_back(OrderedJson{{"featureId", textMember(f, "id")},
                                   {"name", textMember(*t, "name").empty() ? textMember(f, "name") : textMember(*t, "name")},
-                                  {"bonusAction", t->value("bonusAction", false)}});
+                                  {"bonusAction", flagMember(*t, "bonusAction", false)}});
     }
     return out;
 }
@@ -153,7 +153,7 @@ TransformResult startTransformation(CharacterDocument& character, const std::str
     TransformResult result;
     OrderedJson& entity = character.entity();
     const auto ws = entity.find("wildShapeState");
-    if (ws != entity.end() && ws->is_object() && ws->value("active", false)) {
+    if (ws != entity.end() && ws->is_object() && flagMember(*ws, "active", false)) {
         result.reason = "Already in another form: end it first.";
         return result;
     }
@@ -188,13 +188,13 @@ TransformResult startTransformation(CharacterDocument& character, const std::str
                 result.reason = "The pool it spends from is not on this character.";
                 return result;
             }
-            if (pool->value("current", 0) < amount) {
+            if (intMember(*pool, "current") < amount) {
                 result.reason = "Not enough left in " + textMember(*pool, "name") + ".";
                 return result;
             }
         }
     }
-    if (pool) (*pool)["current"] = pool->value("current", 0) - amount;
+    if (pool) (*pool)["current"] = intMember(*pool, "current") - amount;
 
     double hours = 1;
     if (tmpl->contains("durationHours")) hours = numberFrom((*tmpl)["durationHours"], inputs).value_or(1);
@@ -213,15 +213,15 @@ TransformResult startTransformation(CharacterDocument& character, const std::str
 
 const OrderedJson* activeFormOf(const OrderedJson& entity, const ItemCatalog* catalog) {
     const auto ws = entity.find("wildShapeState");
-    if (ws == entity.end() || !ws->is_object() || !ws->value("active", false)) return nullptr;
+    if (ws == entity.end() || !ws->is_object() || !flagMember(*ws, "active", false)) return nullptr;
     const auto form = ws->find("form");
     if (form != ws->end() && form->is_object()) return &*form;
-    return catalog ? catalog->findBeastForm(ws->value("formId", std::string())) : nullptr;
+    return catalog ? catalog->findBeastForm(textMember(*ws, "formId")) : nullptr;
 }
 
 void syncTransformation(OrderedJson& entity) {
     const auto ws = entity.find("wildShapeState");
-    if (ws == entity.end() || !ws->is_object() || !ws->value("active", false)) return;
+    if (ws == entity.end() || !ws->is_object() || !flagMember(*ws, "active", false)) return;
     const std::string featureId = ws->contains("source") && (*ws)["source"].is_object() ? textMember((*ws)["source"], "featureId") : std::string();
     if (featureId.empty()) return;   // the Druid's own Wild Shape
     if (!templateOf(entity, featureId)) entity["wildShapeState"] = nullptr;

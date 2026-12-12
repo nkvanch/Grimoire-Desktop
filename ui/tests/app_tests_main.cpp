@@ -26,12 +26,11 @@ int main(int argc, char** argv) {
     static QTemporaryDir settingsDir;
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir.path());
-    // the welcome (D5) is for a first launch: marked as seen, so it does not cover every window; test_welcome_ui.cpp clears it
-    QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).setValue(QStringLiteral("onboarding/done"), true);
-
     QGuiApplication app(argc, argv);
     app.setApplicationName("GrimoireAppTests");
     app.setOrganizationName("Grimoire");
+    // the welcome (D5) is for a first launch: marked as seen, so it does not cover every window; test_welcome_ui.cpp clears it
+    QSettings().setValue(QStringLiteral("onboarding/done"), true);
     for (const char* face : {"IBMPlexMono-Regular", "IBMPlexMono-Medium", "IBMPlexSans-Regular", "IBMPlexSans-Medium", "IBMPlexSans-SemiBold",
                              "Newsreader-Medium", "Newsreader-SemiBold"})
         QFontDatabase::addApplicationFont(QStringLiteral(":/qt/qml/Grimoire/fonts/%1.ttf").arg(face));

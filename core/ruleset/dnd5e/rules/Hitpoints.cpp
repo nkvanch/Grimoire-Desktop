@@ -41,9 +41,9 @@ void suspendForDamage(OrderedJson& entity, const std::string& type) {
     for (const auto& f : entity["features"]) {
         auto s = f.find("suspendOn");
         if (s == f.end() || !s->is_object()) continue;
-        if (s->value("damageType", std::string()) != type) continue;
+        if (textMember(*s, "damageType") != type) continue;
         const std::string id = textMember(f, "id");
-        const std::string until = s->value("until", std::string());
+        const std::string until = textMember(*s, "until");
         const int end = turn + (until == "end_of_this_turn" ? 1 : 2);
         OrderedJson rest = OrderedJson::array();
         int existingUntil = 0;
@@ -126,10 +126,10 @@ HpChange applyWildShapeDamage(CharacterDocument& character, int amount, const st
     HpChange result;
     OrderedJson& entity = character.entity();
     const auto ws = entity.find("wildShapeState");
-    if (amount <= 0 || ws == entity.end() || !ws->is_object() || !ws->value("active", false)) return result;
+    if (amount <= 0 || ws == entity.end() || !ws->is_object() || !flagMember(*ws, "active", false)) return result;
 
     const OrderedJson* form = activeFormOf(entity, items);
-    const bool nonmagicalBps = nonmagicalAttack && form && form->value("nonmagicalPhysicalResistance", false) &&
+    const bool nonmagicalBps = nonmagicalAttack && form && flagMember(*form, "nonmagicalPhysicalResistance", false) &&
                                (damageType == "bludgeoning" || damageType == "piercing" || damageType == "slashing");
     int resolved = amount;
     if (!damageType.empty()) {

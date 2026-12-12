@@ -1,4 +1,5 @@
 #include "core/ruleset/dnd5e/Dnd5eSchemasV2.h"
+#include "core/io/JsonParse.h"
 
 namespace grimoire {
 
@@ -145,13 +146,21 @@ const char* const kWeaponType = R"({"id":"dnd5e.weapon_type","rulesetId":"dnd5e"
     {"id":"martial","kind":"boolean"},
     {"id":"ranged","kind":"boolean"}]})";
 
+const char* const kArmorType = R"({"id":"dnd5e.armor_type","rulesetId":"dnd5e","version":1,"fields":[
+    {"id":"id","kind":"text"},
+    {"id":"name","kind":"text"},
+    {"id":"weight","kind":"enum","constraints":{"options":["light","medium","heavy"]}},
+    {"id":"ac","kind":"number","constraints":{"integer":true,"min":0,"max":30}},
+    {"id":"dexCap","kind":"number","constraints":{"integer":true,"min":0,"max":10,"optional":true}},
+    {"id":"needsArmorWord","kind":"boolean","constraints":{"optional":true}}]})";
+
 } // namespace
 
 std::vector<SchemaDefinition> dnd5eV2Schemas() {
     std::vector<SchemaDefinition> out;
     for (const char* text : {kValueContract, kChoice, kRequirement, kHealth, kEquipmentEntry, kEquipmentPackage, kEquipmentAlternative, kEquipment, kCasting,
-                             kClass, kRace, kSkill, kTool, kLanguage, kWeaponType}) {
-        auto parsed = SchemaDefinition::fromJson(OrderedJson::parse(text));
+                             kClass, kRace, kSkill, kTool, kLanguage, kWeaponType, kArmorType}) {
+        auto parsed = SchemaDefinition::fromJson(parseJson(text));
         if (parsed) out.push_back(std::move(*parsed));
     }
     return out;

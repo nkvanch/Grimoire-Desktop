@@ -42,5 +42,8 @@ OrderedJson signedCohostAnnouncement(const sealed::RoomKey& room, const std::str
 [[nodiscard]] std::string trustedRestoreHost(const OrderedJson& viewBefore, const std::string& announcedCohost);
 [[nodiscard]] bool restoreGoesToDm(const OrderedJson& viewNow, const std::string& selfId, const std::string& trustedHostId);
 [[nodiscard]] bool checkCohostAnnouncement(const sealed::Key32& roomPublicKey, const std::string& sessionId, const OrderedJson& announcement);
+// The old host's check that its room was taken over: the room answering a peek where the co-host said it would be is this very room (a
+// peek_result naming `sessionId`, not ended). Anything else, a stale address or another room there now, is not (the phone's checkTakenOver).
+[[nodiscard]] bool peekShowsRoom(const OrderedJson& peekAnswer, const std::string& sessionId);
 
 }   // namespace grimoire

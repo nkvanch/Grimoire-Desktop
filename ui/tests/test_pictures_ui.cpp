@@ -133,10 +133,10 @@ TEST_CASE("character creation shows species pictures as small icons", "[app][pic
     savePictured();
     {
         App app(QUrl(), QStringLiteral("builder"));
-        QQuickItem* page = app.wait(QStringLiteral("builderPage"));
-        REQUIRE(QMetaObject::invokeMethod(page, "loadRuleset", Q_ARG(QVariant, QStringLiteral("dnd5e-2014"))));
+        QObject* flow = builderFlow(app);
+        REQUIRE(QMetaObject::invokeMethod(flow, "loadRuleset", Q_ARG(QVariant, QStringLiteral("dnd5e-2014"))));
         pump(300);
-        page->setProperty("stepId", "species");
+        flow->setProperty("stepId", "species");
         pump(400);
         QQuickItem* card = app.findText(QStringLiteral("Pictured Folk"));
         while (card && card->objectName() != QStringLiteral("speciesCard")) card = card->parentItem();

@@ -115,7 +115,7 @@ std::vector<PreviewRow> buildRestPreviewRows(const SimulationResult& result) {
                     }
                 }
             }
-            if (afterRow) addRowIfChanged(rows, prettifyWord(r.value("name", id)), intMember(r, "current"), intMember(*afterRow, "current"));
+            if (afterRow) addRowIfChanged(rows, prettifyWord(textMember(r, "name", id)), intMember(r, "current"), intMember(*afterRow, "current"));
         }
     }
 
@@ -172,7 +172,7 @@ std::vector<PreviewRow> buildLevelUpPreviewRows(const SimulationResult& result, 
         for (const auto& r : customAfter) {
             const std::string id = textMember(r, "id");
             const auto was = poolsBefore.find(id);
-            addRowIfChanged(rows, prettifyWord(r.value("name", id)), was == poolsBefore.end() ? 0 : was->second, intMember(r, "maximum"));
+            addRowIfChanged(rows, prettifyWord(textMember(r, "name", id)), was == poolsBefore.end() ? 0 : was->second, intMember(r, "maximum"));
         }
     }
 
@@ -183,7 +183,7 @@ std::vector<PreviewRow> buildLevelUpPreviewRows(const SimulationResult& result, 
     if (after.contains("features") && after["features"].is_array()) {
         for (const auto& f : after["features"]) {
             if (featureIds.count(textMember(f, "id"))) continue;
-            gained += (gained.empty() ? "" : ", ") + f.value("name", textMember(f, "id"));
+            gained += (gained.empty() ? "" : ", ") + textMember(f, "name", textMember(f, "id"));
         }
     }
     if (!gained.empty()) rows.push_back({"New features", "", gained});
@@ -274,7 +274,7 @@ std::vector<PreviewRow> buildBackgroundSwapPreviewRows(const SimulationResult& r
     auto customResourceIds = [](const OrderedJson& entity) {
         std::map<std::string, std::string> byId;   // id -> name
         if (entity.contains("resources") && entity["resources"].contains("custom") && entity["resources"]["custom"].is_array()) {
-            for (const auto& r : entity["resources"]["custom"]) byId[textMember(r, "id")] = r.value("name", textMember(r, "id"));
+            for (const auto& r : entity["resources"]["custom"]) byId[textMember(r, "id")] = textMember(r, "name", textMember(r, "id"));
         }
         return byId;
     };

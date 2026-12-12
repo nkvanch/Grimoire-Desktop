@@ -10,6 +10,7 @@ Button {
     Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.click(); event.accepted = true }
     Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.click(); event.accepted = true }
     contentItem: Text {
+        textFormat: Text.PlainText
         text: root.text
         color: root.primary ? Theme.goldInk : Theme.text
         font.family: Theme.fontUi

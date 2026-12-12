@@ -66,3 +66,21 @@ TEST_CASE("Get a pack takes a link, downloads it and opens the review", "[app][p
     CHECK_FALSE(app.shown(QStringLiteral("packDownloadForm")));   // the dialog is done: the review has it
     CHECK(app.shown(QStringLiteral("importConfirm")));
 }
+
+// Audit of 2026-12-07, finding 19: a pack's record with an official content's id is a conflict on the review page, worded as one with the official
+// content, and kept as the official one unless the person picks the file's
+TEST_CASE("the review shows a record with an official id as a conflict with the official content", "[app][pack-download][import]") {
+    nlohmann::json pack = nlohmann::json::parse(freshPackText());
+    pack["homebrew"]["spells"][0]["id"] = "fireball";
+    for (const auto& r : library().list()) library().remove(r.type, r.id);   // only the official id is in question
+    ContentService::instance().reloadHomebrew();
+    App app(QUrl(), QStringLiteral("homebrew"));
+    QObject* homebrew = app.engine.rootObjects().first()->findChild<QObject*>("homebrew");
+    REQUIRE(homebrew != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(homebrew, "reviewPackageText", Q_ARG(QString, QString::fromStdString(pack.dump())),
+                                      Q_ARG(QString, QStringLiteral("official id"))));
+    app.wait(QStringLiteral("importReview"));
+    pump(200);
+    CHECK(waitFor([&] { return app.findText(QStringLiteral("Keep the official one")) != nullptr; }));
+    QMetaObject::invokeMethod(homebrew, "cancelImport");
+}

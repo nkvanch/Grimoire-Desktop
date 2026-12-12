@@ -10,6 +10,7 @@
 #include "core/ruleset/dnd5e/rules/CustomFeatures.h"
 #include "core/ruleset/dnd5e/rules/Simulate.h"
 #include "core/storage/CharacterStore.h"
+#include "core/io/JsonParse.h"
 
 #include <QDateTime>
 #include <QJsonDocument>
@@ -75,7 +76,7 @@ EncounterViewModel::EncounterViewModel(QObject* parent) : QObject(parent), impl_
     // a campaign can put another fight in play
     connect(&LiveSession::instance(), &LiveSession::encounterReplaced, this, [this](const QString& json) {
         try {
-            impl_->encounter = Encounter::fromJson(OrderedJson::parse(json.toStdString()));
+            impl_->encounter = Encounter::fromJson(grimoire::parseJson(json.toStdString()));
         } catch (const std::exception&) {
             return;
         }
@@ -108,7 +109,7 @@ void EncounterViewModel::load() {
     QFile in(storePath());
     if (!in.open(QIODevice::ReadOnly)) return;
     try {
-        impl_->encounter = Encounter::fromJson(OrderedJson::parse(in.readAll().toStdString()));
+        impl_->encounter = Encounter::fromJson(grimoire::parseJson(in.readAll().toStdString()));
     } catch (const std::exception&) {
         // unreadable: start empty, but put the file aside first, since the next save would otherwise write over the only copy there is
         impl_->encounter = Encounter();
@@ -249,7 +250,7 @@ namespace {
 const OrderedJson* libraryMonster(const std::string& id) {
     if (id.empty()) return nullptr;
     for (const OrderedJson* m : ContentService::instance().catalog().monstersFor("dnd5e-2014")) {
-        if (m->value("id", std::string()) == id) return m;
+        if (textMember(*m, "id") == id) return m;
     }
     return nullptr;
 }
@@ -293,7 +294,7 @@ QString EncounterViewModel::addRuling(const QVariantMap& draftTrait, const QStri
     if (unit == QStringLiteral("rounds") && rounds < 1) return QStringLiteral("Say how many rounds it lasts.");
     if (targetIds.isEmpty()) return QStringLiteral("Choose who the ruling is for.");
     if (!impl_->characters) return QStringLiteral("The characters kept on this computer could not be opened.");
-    const OrderedJson draft = OrderedJson::parse(QJsonDocument::fromVariant(draftTrait).toJson(QJsonDocument::Compact).toStdString());
+    const OrderedJson draft = grimoire::parseJson(QJsonDocument::fromVariant(draftTrait).toJson(QJsonDocument::Compact).toStdString());
     const RulingDuration span{unit.toStdString(), rounds};
     const int64_t now = QDateTime::currentMSecsSinceEpoch();
     // each character is changed on a copy and written only when the ruling took: one that cannot be changed or saved is named, the others are done
@@ -330,7 +331,7 @@ QVariantList EncounterViewModel::previewRuling(const QVariantMap& draftTrait, co
     const std::optional<CharacterDocument> doc =
         storedCharacter(impl_->characters.get(), targetIds.first().toStdString());   // the first one; it works the same for the rest
     if (!doc) return {};
-    const OrderedJson draft = OrderedJson::parse(QJsonDocument::fromVariant(draftTrait).toJson(QJsonDocument::Compact).toStdString());
+    const OrderedJson draft = grimoire::parseJson(QJsonDocument::fromVariant(draftTrait).toJson(QJsonDocument::Compact).toStdString());
     const RulingDuration span{unit.toStdString(), rounds};
     const ItemCatalog& catalog = ContentService::instance().catalog();
     QVariantList out;
@@ -410,9 +411,9 @@ QVariantList EncounterViewModel::keptCharacters() const {
 void EncounterViewModel::addMonster(const QString& monsterId, int count) {
     const std::string id = monsterId.toStdString();
     for (const OrderedJson* m : ContentService::instance().catalog().monstersFor("dnd5e-2014")) {
-        if (m->value("id", std::string()) != id) continue;
+        if (textMember(*m, "id") != id) continue;
         for (int i = 0; i < std::max(1, std::min(count, 20)); ++i) impl_->encounter.add(monsterCombatant(*m));
-        impl_->encounter.note("Added " + std::to_string(std::max(1, std::min(count, 20))) + " " + m->value("name", id) + ".");
+        impl_->encounter.note("Added " + std::to_string(std::max(1, std::min(count, 20))) + " " + textMember(*m, "name", id) + ".");
         save();
         refresh();
         return;
@@ -584,7 +585,7 @@ QVariantList EncounterViewModel::attacksOf(const QString& id) const {
     const std::regex hit(R"(([+-]\d+) to hit)");
     const std::regex dice(R"(\((\d+d\d+(?:\s*[+-]\s*\d+)?)\))");
     for (const OrderedJson* m : ContentService::instance().catalog().monstersFor("dnd5e-2014")) {
-        if (m->value("id", std::string()) != c->refId) continue;
+        if (textMember(*m, "id") != c->refId) continue;
         if (!m->contains("features") || !(*m)["features"].is_array()) break;
         for (const auto& f : (*m)["features"]) {
             const std::string description = textMember(f, "description");

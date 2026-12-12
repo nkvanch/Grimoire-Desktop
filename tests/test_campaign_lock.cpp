@@ -67,10 +67,18 @@ TEST_CASE("a campaign remembers its DM device", "[campaign][decision2]") {
     CampaignBook book;
     const std::string id = book.create("Ash Road", 1);
     CHECK(book.toJson()["campaigns"][0].contains("dmDeviceId") == false);   // nothing written until there is one
-    REQUIRE(book.setDmDevice(id, "dev-dm", 2));
+    REQUIRE(book.setDmDevice(id, "dev-dm", "", 2));
     CHECK(book.find(id)->dmDeviceId == "dev-dm");
+    CHECK(book.toJson()["campaigns"][0].contains("dmDeviceKey") == false);   // a device that gave no key: none kept
     const CampaignBook again = CampaignBook::fromJson(OrderedJson::parse(book.toJson().dump()));
     CHECK(again.find(id)->dmDeviceId == "dev-dm");
     CHECK(again.toJson().dump() == book.toJson().dump());
-    CHECK_FALSE(book.setDmDevice("nope", "dev-dm", 3));
+    CHECK_FALSE(book.setDmDevice("nope", "dev-dm", "", 3));
+    // with its key (CONTRACTS.md "The campaign's DM device": the proof), kept through a round trip, and replaced by the next seating
+    REQUIRE(book.setDmDevice(id, "dev-dm", "a2V5LW9uZQ==", 4));
+    const CampaignBook keyed = CampaignBook::fromJson(OrderedJson::parse(book.toJson().dump()));
+    CHECK(keyed.find(id)->dmDeviceKey == "a2V5LW9uZQ==");
+    CHECK(keyed.toJson().dump() == book.toJson().dump());
+    REQUIRE(book.setDmDevice(id, "dev-dm", "a2V5LXR3bw==", 5));   // the same device, set up again
+    CHECK(book.find(id)->dmDeviceKey == "a2V5LXR3bw==");
 }

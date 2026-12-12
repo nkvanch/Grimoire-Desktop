@@ -23,6 +23,7 @@
 #include "core/ruleset/dnd5e/live/Campaign.h"
 #include "core/app/AppRulesets.h"
 #include "core/storage/CharacterStore.h"
+#include "core/io/JsonParse.h"
 #include "ui/LiveSession.h"
 
 #include <QDateTime>
@@ -41,10 +42,15 @@
 using namespace grimoire;
 
 namespace {
+// the skills, tools and languages a homebrew choice may name: the books' and the installed packs', the same for the builder and the compiler
+dnd5e::Vocabulary installedVocabulary() { return dnd5e::dnd5eVocabulary(ContentService::instance().catalog()); }
+}   // namespace
+
+namespace {
 
 OrderedJson toJson(const QVariantMap& map) {
     const QByteArray bytes = QJsonDocument::fromVariant(map).toJson(QJsonDocument::Compact);
-    return OrderedJson::parse(bytes.toStdString());
+    return grimoire::parseJson(bytes.toStdString());
 }
 
 QVariantMap toMap(const OrderedJson& json) { return QJsonDocument::fromJson(QByteArray::fromStdString(json.dump())).toVariant().toMap(); }
@@ -74,7 +80,7 @@ const char* typeLabel(const std::string& type) {
 QString summaryOf(const HomebrewRecord& r) {
     const OrderedJson& j = r.json;
     if (r.type == "spell") {
-        const int level = j.value("level", 0);
+        const int level = intMember(j, "level");
         return QStringLiteral("%1, %2").arg(level == 0 ? QStringLiteral("Cantrip") : QStringLiteral("Level %1").arg(level), str(j, "school"));
     }
     if (r.type == "item") {
@@ -91,7 +97,7 @@ QString summaryOf(const HomebrewRecord& r) {
     }
     if (r.type == "class") {
         return QStringLiteral("d%1%2")
-            .arg(j.value("hitDie", 0))
+            .arg(intMember(j, "hitDie"))
             .arg(j.contains("spellcastingStyle") ? QStringLiteral(", ") + str(j, "spellcastingStyle") + QStringLiteral(" caster") : QString());
     }
     if (r.type == "subclass") return QStringLiteral("For ") + str(j, "classId");
@@ -168,7 +174,7 @@ QStringList progressionLines(const OrderedJson& entries) {
                 if (str(g, "kind") == "feature" && g.contains("value") && g["value"].is_object()) names << str(g["value"], "name");
             }
         }
-        if (!names.isEmpty()) out << QStringLiteral("Level %1: %2").arg(e.value("level", 0)).arg(names.join(", "));
+        if (!names.isEmpty()) out << QStringLiteral("Level %1: %2").arg(intMember(e, "level")).arg(names.join(", "));
     }
     return out;
 }
@@ -178,7 +184,7 @@ QVariantList choiceDraftsOf(const OrderedJson& list, const std::string& prefix, 
     QVariantList out;
     if (!list.is_array()) return out;
     for (const auto& def : list) {
-        const auto draft = definitionToDraftChoice(def, prefix);
+        const auto draft = definitionToDraftChoice(def, prefix, installedVocabulary());
         if (!draft) continue;
         QVariantMap row = toMap(*draft);
         if (level > 0) row["level"] = level;
@@ -192,7 +198,7 @@ OrderedJson unauthoredChoices(const OrderedJson& list, const std::string& prefix
     OrderedJson kept = OrderedJson::array();
     if (!list.is_array()) return kept;
     for (const auto& def : list) {
-        if (!definitionToDraftChoice(def, prefix)) kept.push_back(def);
+        if (!definitionToDraftChoice(def, prefix, installedVocabulary())) kept.push_back(def);
     }
     return kept;
 }
@@ -279,16 +285,16 @@ Assembled assemble(const std::string& kind, const OrderedJson& json, const std::
     Assembled result;
     OrderedJson fields;
     ValidationResult verdict;
-    const bool keep = json.value("keepOriginalMechanics", false) && existing.has_value();
+    const bool keep = flagMember(json, "keepOriginalMechanics", false) && existing.has_value();
     if (kind == "feat") {
         const OrderedJson* override = keep && existing->json.contains("feature") ? &existing->json["feature"] : nullptr;
-        fields = compileFeatFields(json, id, override);
+        fields = compileFeatFields(json, id, override, installedVocabulary());
         verdict = validateFeat(fields);
     } else if (kind == "feature") {
         // a standalone Feature is a bare custom feat with no prerequisite/ability/skill choice -- compileFeatFields
         // already tolerates a draft with none of those present, producing exactly that shape
         const OrderedJson* override = keep && existing->json.contains("feature") ? &existing->json["feature"] : nullptr;
-        fields = compileFeatFields(json, id, override);
+        fields = compileFeatFields(json, id, override, installedVocabulary());
         verdict = validateFeat(fields);
     } else if (kind == "spell") {
         fields = compileSpellFields(json, id);
@@ -298,13 +304,13 @@ Assembled assemble(const std::string& kind, const OrderedJson& json, const std::
         if (keep && existing->json.contains("features")) fields["features"] = existing->json["features"];
         verdict = validateItem(fields);
     } else if (kind == "class") {
-        fields = compileClassFields(json, id);
+        fields = compileClassFields(json, id, installedVocabulary());
         OrderedJson shown = fields;
         shown["features"] = existing && existing->json.contains("features") ? existing->json["features"] : OrderedJson::array();
         verdict = validateClass(shown);
         if (!existing) fields["features"] = OrderedJson::array();
     } else if (kind == "race" || kind == "background") {
-        fields = kind == "race" ? compileRaceFields(json, id) : compileBackgroundFields(json, id);
+        fields = kind == "race" ? compileRaceFields(json, id, installedVocabulary()) : compileBackgroundFields(json, id, installedVocabulary());
         verdict = validateRace(fields);
         if (existing && existing->json.contains("features") && existing->json["features"].is_array()) {
             // what the draft does not own (a feature imported with the record) is kept, after the ones this builder makes itself
@@ -342,7 +348,7 @@ Assembled assemble(const std::string& kind, const OrderedJson& json, const std::
         fields = compileSpellListFields(json, id);
         verdict = validateSpellList(fields);
     } else if (kind == "subrace") {
-        fields = compileSubraceFields(json, textMember(json, "parentId"));
+        fields = compileSubraceFields(json, textMember(json, "parentId"), installedVocabulary());
         // a record imported from the phone app has no draft to recompile: its own mechanics stay when only the name or the scores change
         if (keep && existing->json.contains("features")) {
             fields["features"] = existing->json["features"];
@@ -367,7 +373,7 @@ Assembled assemble(const std::string& kind, const OrderedJson& json, const std::
     } else if (kind == "subclass") {
         const OrderedJson* parent = catalog.findClass(textMember(json, "classId"));
         const int die = parent && parent->contains("hitDie") && (*parent)["hitDie"].is_number() ? (*parent)["hitDie"].get<int>() : 8;
-        fields = compileSubclassFields(json, id, die);
+        fields = compileSubclassFields(json, id, die, installedVocabulary());
         verdict = validateSubclass(fields);
     } else {
         result.verdict.valid = false;
@@ -398,7 +404,7 @@ Assembled assemble(const std::string& kind, const OrderedJson& json, const std::
         std::map<int, OrderedJson> groups;
         if (existing && existing->json.contains("levelChoices") && existing->json["levelChoices"].is_array()) {
             for (const auto& g : existing->json["levelChoices"]) {
-                const int level = g.value("level", 0);
+                const int level = intMember(g, "level");
                 const OrderedJson kept =
                     unauthoredChoices(g.contains("choices") ? g["choices"] : OrderedJson::array(), id + "_l" + std::to_string(level) + "_");
                 if (kept.empty()) continue;
@@ -408,7 +414,7 @@ Assembled assemble(const std::string& kind, const OrderedJson& json, const std::
         }
         if (fields.contains("levelChoices") && fields["levelChoices"].is_array()) {
             for (const auto& g : fields["levelChoices"]) {
-                const int level = g.value("level", 0);
+                const int level = intMember(g, "level");
                 if (!groups.count(level)) groups[level] = OrderedJson::array();
                 for (const auto& c : g["choices"]) groups[level].push_back(c);
             }
@@ -480,6 +486,7 @@ Assembled assemble(const std::string& kind, const OrderedJson& json, const std::
         // compiled mechanical data a character actually uses was saved correctly all along.
         record["homebrewDraft"] = OrderedJson{{"levelFeatures", json.contains("levelFeatures") ? json["levelFeatures"] : OrderedJson::array()},
                                               {"levelChoices", json.contains("levelChoices") ? json["levelChoices"] : OrderedJson::array()}};
+        if (json.contains("keptLevels")) record["homebrewDraft"]["keptLevels"] = json["keptLevels"];   // the levels an imported one showed no row for
     }
     if (kind == "feat" || kind == "feature") {
         // the phone app's feat builder cannot read the draft back, so keep ours for editing here (it ignores the member)
@@ -497,7 +504,7 @@ Assembled assemble(const std::string& kind, const OrderedJson& json, const std::
         }
         for (const auto& d : json[key]) {
             if (textMember(d, "kind") != "feature_pool" && textMember(d, "kind") != "point_budget") continue;
-            for (const auto& e : validateDraftChoice(d)) {
+            for (const auto& e : validateDraftChoice(d, installedVocabulary())) {
                 verdict.errors.push_back("Feature pool: " + e);
                 verdict.valid = false;
             }
@@ -546,7 +553,7 @@ void HomebrewViewModel::reload() {
             const bool isDefinition = r.type == grimoire::kSchemaRecordType;
             if (r.type == grimoire::kRulesetRecordType) {
                 row["typeLabel"] = QStringLiteral("Ruleset");
-                row["name"] = QString::fromStdString(r.json.value("label", r.id));
+                row["name"] = QString::fromStdString(textMember(r.json, "label", r.id));
                 row["summary"] = QStringLiteral("Declared by a package; can be named and tagged, not played");
             } else if (isCategory) {
                 const SchemaDefinition* schema = schemas->schemas().find(r.type);
@@ -554,7 +561,7 @@ void HomebrewViewModel::reload() {
                 if (r.name.empty()) row["name"] = QString::fromStdString(r.id);
             } else if (isDefinition) {
                 row["typeLabel"] = QStringLiteral("Category");
-                row["name"] = QString::fromStdString(r.json.value("label", r.id));
+                row["name"] = QString::fromStdString(textMember(r.json, "label", r.id));
                 row["summary"] =
                     QStringLiteral("%1 field(s)").arg(r.json.contains("fields") && r.json["fields"].is_array() ? static_cast<int>(r.json["fields"].size()) : 0);
             }
@@ -623,7 +630,7 @@ QVariantMap HomebrewViewModel::defineCategory(const QString& schemaJson) {
     }
     OrderedJson document;
     try {
-        document = OrderedJson::parse(schemaJson.toStdString());
+        document = grimoire::parseJson(schemaJson.toStdString());
     } catch (const std::exception& e) {
         errors << QStringLiteral("That is not valid JSON: %1").arg(QString::fromUtf8(e.what()));
         return refuse();
@@ -658,7 +665,7 @@ QVariantMap HomebrewViewModel::defineCategory(const QString& schemaJson) {
         errors << QStringLiteral("It could not be saved: %1").arg(QString::fromUtf8(e.what()));
         return refuse();
     }
-    message_ = QStringLiteral("Saved the category %1.").arg(QString::fromStdString(document.value("label", id)));
+    message_ = QStringLiteral("Saved the category %1.").arg(QString::fromStdString(textMember(document, "label", id)));
     problems_.clear();
     service.reloadHomebrew();
     reload();
@@ -682,6 +689,63 @@ QVariantMap HomebrewViewModel::blankTrait(const QString& name) const {
     const std::string localId = "t_" + base36(static_cast<unsigned long long>(QDateTime::currentMSecsSinceEpoch())) + "_" + std::to_string(counter);
     return toMap(newDraftTrait(name.toStdString(), localId));
 }
+
+namespace {
+
+// a new class's fields, as the builder starts them
+void blankClassFields(QVariantMap& d) {
+    d["name"] = QString();
+    d["hitDie"] = 8;
+    d["hpAbility"] = QStringLiteral("con");
+    d["description"] = QString();
+    d["savingThrows"] = QVariantList();
+    d["armorProfs"] = QVariantList();
+    d["weaponProfs"] = QVariantList();
+    d["toolProfs"] = QVariantList();
+    d["startingEquipment"] = QVariantList();
+    d["equipmentNotes"] = QString();
+    d["multiclassArmor"] = QVariantList();
+    d["multiclassWeapons"] = QVariantList();
+    d["multiclassTools"] = QVariantList();
+    d["multiclassNeeds"] = QVariantList();   // abilities a character needs to take this class or leave it (13 unless the author says), all or any one
+    d["multiclassNeedsMinimum"] = 13;
+    d["multiclassNeedsAny"] = false;
+    d["isCaster"] = false;
+    d["spellAbilities"] = QVariantList{"int"};
+    d["spellStyle"] = QStringLiteral("full");
+    d["spellPrepPolicy"] = QStringLiteral("known");
+    d["spellStartLevel"] = QStringLiteral("1");
+    d["spellSource"] = QStringLiteral("own");
+    d["levelFeatures"] = QVariantList();
+    d["asiLevels"] = QVariantList{4, 8, 12, 16, 19};
+    d["subclassLevel"] = QString();
+    d["levelChoices"] = QVariantList();
+    d["origin"] = QVariantMap();
+}
+
+// a new monster's fields, as the builder starts them
+void blankMonsterFields(QVariantMap& d) {
+    d["name"] = QString();
+    d["cr"] = 1;
+    d["size"] = QStringLiteral("medium");
+    d["type"] = QStringLiteral("humanoid");
+    d["alignment"] = QStringLiteral("unaligned");
+    d["stats"] = QVariantMap{{"str", "10"}, {"dex", "10"}, {"con", "10"}, {"int", "10"}, {"wis", "10"}, {"cha", "10"}};
+    d["hpDice"] = QStringLiteral("2d8");
+    d["hpAverage"] = QStringLiteral("9");
+    d["acValue"] = QStringLiteral("12");
+    d["acSource"] = QStringLiteral("natural armor");
+    d["speed"] = QStringLiteral("30");
+    d["savingThrows"] = QVariantList();
+    d["senses"] = QString();
+    d["languages"] = QString();
+    d["legendaryActions"] = QString();
+    d["traits"] = QVariantList();
+    d["keepOriginalMechanics"] = false;
+    d["origin"] = QVariantMap();
+}
+
+}   // namespace
 
 QVariantMap HomebrewViewModel::blankDraft(const QString& type) const {
     QVariantMap d;
@@ -721,33 +785,7 @@ QVariantMap HomebrewViewModel::blankDraft(const QString& type) const {
         d["spellTypes"] = QVariantList();
         d["origin"] = QVariantMap();
     } else if (type == "class") {
-        d["name"] = QString();
-        d["hitDie"] = 8;
-        d["hpAbility"] = QStringLiteral("con");
-        d["description"] = QString();
-        d["savingThrows"] = QVariantList();
-        d["armorProfs"] = QVariantList();
-        d["weaponProfs"] = QVariantList();
-        d["toolProfs"] = QVariantList();
-        d["startingEquipment"] = QVariantList();
-        d["equipmentNotes"] = QString();
-        d["multiclassArmor"] = QVariantList();
-        d["multiclassWeapons"] = QVariantList();
-        d["multiclassTools"] = QVariantList();
-        d["multiclassNeeds"] = QVariantList();   // abilities a character needs to take this class or leave it (13 unless the author says), all or any one
-        d["multiclassNeedsMinimum"] = 13;
-        d["multiclassNeedsAny"] = false;
-        d["isCaster"] = false;
-        d["spellAbilities"] = QVariantList{"int"};
-        d["spellStyle"] = QStringLiteral("full");
-        d["spellPrepPolicy"] = QStringLiteral("known");
-        d["spellStartLevel"] = QStringLiteral("1");
-        d["spellSource"] = QStringLiteral("own");
-        d["levelFeatures"] = QVariantList();
-        d["asiLevels"] = QVariantList{4, 8, 12, 16, 19};
-        d["subclassLevel"] = QString();
-        d["levelChoices"] = QVariantList();
-        d["origin"] = QVariantMap();
+        blankClassFields(d);
     } else if (type == "subclass") {
         d["name"] = QString();
         d["classId"] = QString();
@@ -777,24 +815,7 @@ QVariantMap HomebrewViewModel::blankDraft(const QString& type) const {
         d["keepOriginalMechanics"] = false;
         d["origin"] = QVariantMap();
     } else if (type == "monster") {
-        d["name"] = QString();
-        d["cr"] = 1;
-        d["size"] = QStringLiteral("medium");
-        d["type"] = QStringLiteral("humanoid");
-        d["alignment"] = QStringLiteral("unaligned");
-        d["stats"] = QVariantMap{{"str", "10"}, {"dex", "10"}, {"con", "10"}, {"int", "10"}, {"wis", "10"}, {"cha", "10"}};
-        d["hpDice"] = QStringLiteral("2d8");
-        d["hpAverage"] = QStringLiteral("9");
-        d["acValue"] = QStringLiteral("12");
-        d["acSource"] = QStringLiteral("natural armor");
-        d["speed"] = QStringLiteral("30");
-        d["savingThrows"] = QVariantList();
-        d["senses"] = QString();
-        d["languages"] = QString();
-        d["legendaryActions"] = QString();
-        d["traits"] = QVariantList();
-        d["keepOriginalMechanics"] = false;
-        d["origin"] = QVariantMap();
+        blankMonsterFields(d);
     } else if (type == "spellList") {
         d["name"] = QString();
         d["description"] = QString();
@@ -853,6 +874,175 @@ QVariantMap HomebrewViewModel::draftFromOfficial(const QString& type, const QStr
     return draftFromCompiled(type, *record, id);
 }
 
+namespace {
+
+// a feat's draft: the builder's own copy when the record keeps one, else what can be read back from the compiled feat
+void featDraftFrom(const OrderedJson& j, QVariantMap& d) {
+    if (j.contains("homebrewDraft") && j["homebrewDraft"].is_object()) {
+        const QVariantMap saved = toMap(j["homebrewDraft"]);
+        for (auto it = saved.begin(); it != saved.end(); ++it) {
+            if (it.key() == "imageUri" || it.key() == "imageDetailUri") continue;   // the record's own pictures win over an old draft's copy
+            d[it.key()] = it.value();
+        }
+        d["keepOriginalMechanics"] = false;
+    } else {
+        d["prerequisite"] = str(j, "prerequisite");
+        d["source"] = str(j, "source");
+        if (j.contains("origin") && j["origin"].is_object()) d["sourceLink"] = str(j["origin"], "link");
+        d["description"] = str(j, "description");
+        if (j.contains("abilityChoice") && j["abilityChoice"].is_object()) {
+            QVariantMap a = toMap(j["abilityChoice"]);
+            a["amount"] = QString::number(intMember(j["abilityChoice"], "amount", 1));
+            d["abilityChoice"] = a;
+        }
+        if (j.contains("skillChoice") && j["skillChoice"].is_object() && j["skillChoice"].contains("picks")) {
+            d["skillPicks"] = toMap(j["skillChoice"]).value("picks");
+        }
+        // the compiled mechanics cannot be turned back into an effect kind; they are kept unless the effect is changed
+        d["keepOriginalMechanics"] = true;
+    }
+    d["pendingChoices"] = choiceDraftsOf(j.contains("pendingChoices") ? j["pendingChoices"] : OrderedJson::array(), "feat_choice_");
+}
+
+// a spell's draft, read back from the compiled spell
+void spellDraftFrom(const OrderedJson& j, QVariantMap& d) {
+    d["level"] = intMember(j, "level");
+    d["school"] = str(j, "school");
+    d["castingTime"] = str(j, "castingTime");
+    d["range"] = str(j, "range");
+    d["components"] = toMap(OrderedJson{{"v", j.contains("components") ? j["components"] : OrderedJson::array()}}).value("v");
+    d["duration"] = str(j, "duration");
+    d["description"] = str(j, "description");
+    d["upcast"] = str(j, "upcast");
+    d["ritual"] = flagMember(j, "ritual", false);
+    d["concentration"] = flagMember(j, "concentration", false);
+    if (j.contains("spellType")) d["spellTypes"] = toMap(OrderedJson{{"v", j["spellType"]}}).value("v");
+    QVariantList tiers;
+    if (j.contains("cantripScaling") && j["cantripScaling"].is_array()) {
+        for (const auto& t : j["cantripScaling"]) {
+            QVariantMap row;
+            row["level"] = QString::number(intMember(t, "level"));
+            row["dice"] = str(t, "dice");
+            row["count"] = t.contains("count") ? QString::number(intMember(t, "count")) : QString();
+            tiers << row;
+        }
+    }
+    d["tiers"] = tiers;
+    if (j.contains("origin") && j["origin"].is_object()) d["origin"] = toMap(j["origin"]);
+}
+
+// a class's draft, read back from the compiled class: proficiencies, multiclass needs, spellcasting, and the choices at each level
+void classDraftFrom(const OrderedJson& j, const QString& id, QVariantMap& d) {
+    d["hitDie"] = intMember(j, "hitDie", 8);
+    if (j.contains("hpAbility")) d["hpAbility"] = str(j, "hpAbility");
+    d["description"] = str(j, "description");
+    for (const char* key : {"savingThrows", "armorProfs", "weaponProfs", "toolProfs", "startingEquipment", "levelFeatures"}) {
+        if (j.contains(key) && j[key].is_array()) d[key] = toMap(OrderedJson{{"v", j[key]}}).value("v");
+    }
+    d["equipmentNotes"] = str(j, "equipmentNotes");
+    if (j.contains("multiclassProficiencies") && j["multiclassProficiencies"].is_object()) {
+        const OrderedJson& mc = j["multiclassProficiencies"];
+        for (const auto& [key, field] :
+             std::vector<std::pair<const char*, const char*>>{{"armor", "multiclassArmor"}, {"weapons", "multiclassWeapons"}, {"tools", "multiclassTools"}}) {
+            if (mc.contains(key) && mc[key].is_array()) d[field] = toMap(OrderedJson{{"v", mc[key]}}).value("v");
+        }
+    }
+    // the abilities the class needs, back to the draft's form: one alternative of several abilities is "all", several of one ability each is "any one"
+    if (j.contains("multiclassPrerequisites") && j["multiclassPrerequisites"].is_array() && !j["multiclassPrerequisites"].empty()) {
+        QVariantList needs;
+        int minimum = 13;
+        const OrderedJson& alternatives = j["multiclassPrerequisites"];
+        for (const auto& option : alternatives) {
+            if (!option.is_array()) continue;
+            for (const auto& n : option) {
+                needs.push_back(str(n, "ability"));
+                if (n.contains("minimum") && n["minimum"].is_number()) minimum = n["minimum"].get<int>();
+            }
+        }
+        d["multiclassNeeds"] = needs;
+        d["multiclassNeedsMinimum"] = minimum;
+        d["multiclassNeedsAny"] = alternatives.size() > 1;
+    }
+    const bool caster = j.contains("spellcastingAbility") || j.contains("spellcastingAbilityOptions") || j.contains("spellcastingStyle");
+    d["isCaster"] = caster;
+    if (j.contains("spellcastingAbilityOptions") && j["spellcastingAbilityOptions"].is_array()) {
+        d["spellAbilities"] = toMap(OrderedJson{{"v", j["spellcastingAbilityOptions"]}}).value("v");
+    } else if (j.contains("spellcastingAbility")) {
+        d["spellAbilities"] = QVariantList{str(j, "spellcastingAbility")};
+    }
+    if (j.contains("spellcastingStyle")) d["spellStyle"] = str(j, "spellcastingStyle");
+    if (j.contains("spellPreparationPolicy")) d["spellPrepPolicy"] = str(j, "spellPreparationPolicy");
+    if (j.contains("spellcastingStartLevel")) d["spellStartLevel"] = QString::number(intMember(j, "spellcastingStartLevel", 1));
+    if (j.contains("spellListSource") && j["spellListSource"].is_object()) {
+        const auto& src = j["spellListSource"];
+        d["spellSource"] = str(src, "kind") == "list" ? QStringLiteral("list:") + str(src, "listId") : QStringLiteral("class:") + str(src, "classId");
+    }
+    if (j.contains("asiLevels") && j["asiLevels"].is_array()) d["asiLevels"] = toMap(OrderedJson{{"v", j["asiLevels"]}}).value("v");
+    if (j.contains("origin") && j["origin"].is_object()) d["origin"] = toMap(j["origin"]);
+    {
+        QVariantList drafts;
+        if (j.contains("levelChoices") && j["levelChoices"].is_array()) {
+            for (const auto& group : j["levelChoices"]) {
+                const int level = intMember(group, "level");
+                drafts << choiceDraftsOf(group.contains("choices") ? group["choices"] : OrderedJson::array(),
+                                         id.toStdString() + "_l" + std::to_string(level) + "_", level);
+            }
+        }
+        d["levelChoices"] = drafts;
+    }
+    // the level at which the player picks a subclass: a level choice of that kind
+    if (j.contains("levelChoices") && j["levelChoices"].is_array()) {
+        for (const auto& entry : j["levelChoices"]) {
+            if (!entry.contains("choices") || !entry["choices"].is_array()) continue;
+            for (const auto& c : entry["choices"]) {
+                if (str(c, "kind") == "subclass") d["subclassLevel"] = QString::number(intMember(entry, "level"));
+            }
+        }
+    }
+}
+
+// a monster's draft, read back from the compiled monster; its traits come only from the builder's own copy
+void monsterDraftFrom(const OrderedJson& j, QVariantMap& d) {
+    if (j.contains("origin") && j["origin"].is_object()) d["origin"] = toMap(j["origin"]);
+    d["cr"] = j.contains("cr") && j["cr"].is_number() ? j["cr"].get<double>() : 1.0;
+    d["size"] = str(j, "size");
+    d["type"] = str(j, "type");
+    d["alignment"] = str(j, "alignment");
+    QVariantMap stats;
+    for (const char* a : {"str", "dex", "con", "int", "wis", "cha"}) {
+        stats[a] =
+            j.contains("stats") && j["stats"].contains(a) && j["stats"][a].is_number() ? QString::number(j["stats"][a].get<int>()) : QStringLiteral("10");
+    }
+    d["stats"] = stats;
+    d["hpDice"] = j.contains("hp") ? str(j["hp"], "dice") : QString();
+    d["hpAverage"] = j.contains("hp") && j["hp"].contains("average") && j["hp"]["average"].is_number() ? QString::number(j["hp"]["average"].get<int>())
+                                                                                                       : QStringLiteral("1");
+    d["acValue"] =
+        j.contains("ac") && j["ac"].contains("value") && j["ac"]["value"].is_number() ? QString::number(j["ac"]["value"].get<int>()) : QStringLiteral("10");
+    d["acSource"] = j.contains("ac") ? str(j["ac"], "source") : QString();
+    d["speed"] = j.contains("speed") && j["speed"].is_number() ? QString::number(j["speed"].get<int>()) : QStringLiteral("0");
+    d["savingThrows"] = toMap(OrderedJson{{"v", j.contains("savingThrows") ? j["savingThrows"] : OrderedJson::array()}}).value("v");
+    auto joined = [&](const char* key) {
+        QStringList parts;
+        if (j.contains(key) && j[key].is_array())
+            for (const auto& x : j[key])
+                if (x.is_string()) parts << QString::fromStdString(x.get<std::string>());
+        return parts.join(QStringLiteral(", "));
+    };
+    d["senses"] = joined("senses");
+    d["languages"] = joined("languages");
+    d["legendaryActions"] = j.contains("legendaryActions") && j["legendaryActions"].is_number() ? QString::number(j["legendaryActions"].get<int>()) : QString();
+    if (j.contains("homebrewDraft") && j["homebrewDraft"].is_object() && j["homebrewDraft"].contains("traits")) {
+        d["traits"] = toMap(OrderedJson{{"v", j["homebrewDraft"]["traits"]}}).value("v");
+        d["keepOriginalMechanics"] = false;
+    } else {
+        d["traits"] = QVariantList();
+        d["keepOriginalMechanics"] = true;
+    }
+}
+
+}   // namespace
+
 QVariantMap HomebrewViewModel::draftFromCompiled(const QString& type, const OrderedJson& j, const QString& id) const {
     QVariantMap d = blankDraft(type);
     d["name"] = str(j, "name");
@@ -861,30 +1051,7 @@ QVariantMap HomebrewViewModel::draftFromCompiled(const QString& type, const Orde
         if (j.contains(key) && j[key].is_string()) d[key] = str(j, key);
 
     if (type == "feat") {
-        if (j.contains("homebrewDraft") && j["homebrewDraft"].is_object()) {
-            const QVariantMap saved = toMap(j["homebrewDraft"]);
-            for (auto it = saved.begin(); it != saved.end(); ++it) {
-                if (it.key() == "imageUri" || it.key() == "imageDetailUri") continue;   // the record's own pictures win over an old draft's copy
-                d[it.key()] = it.value();
-            }
-            d["keepOriginalMechanics"] = false;
-        } else {
-            d["prerequisite"] = str(j, "prerequisite");
-            d["source"] = str(j, "source");
-            if (j.contains("origin") && j["origin"].is_object()) d["sourceLink"] = str(j["origin"], "link");
-            d["description"] = str(j, "description");
-            if (j.contains("abilityChoice") && j["abilityChoice"].is_object()) {
-                QVariantMap a = toMap(j["abilityChoice"]);
-                a["amount"] = QString::number(j["abilityChoice"].value("amount", 1));
-                d["abilityChoice"] = a;
-            }
-            if (j.contains("skillChoice") && j["skillChoice"].is_object() && j["skillChoice"].contains("picks")) {
-                d["skillPicks"] = toMap(j["skillChoice"]).value("picks");
-            }
-            // the compiled mechanics cannot be turned back into an effect kind; they are kept unless the effect is changed
-            d["keepOriginalMechanics"] = true;
-        }
-        d["pendingChoices"] = choiceDraftsOf(j.contains("pendingChoices") ? j["pendingChoices"] : OrderedJson::array(), "feat_choice_");
+        featDraftFrom(j, d);
     } else if (type == "feature") {
         if (j.contains("homebrewDraft") && j["homebrewDraft"].is_object()) {
             const QVariantMap saved = toMap(j["homebrewDraft"]);
@@ -898,96 +1065,9 @@ QVariantMap HomebrewViewModel::draftFromCompiled(const QString& type, const Orde
             d["description"] = str(j, "description");
         }
     } else if (type == "spell") {
-        d["level"] = j.value("level", 0);
-        d["school"] = str(j, "school");
-        d["castingTime"] = str(j, "castingTime");
-        d["range"] = str(j, "range");
-        d["components"] = toMap(OrderedJson{{"v", j.contains("components") ? j["components"] : OrderedJson::array()}}).value("v");
-        d["duration"] = str(j, "duration");
-        d["description"] = str(j, "description");
-        d["upcast"] = str(j, "upcast");
-        d["ritual"] = j.value("ritual", false);
-        d["concentration"] = j.value("concentration", false);
-        if (j.contains("spellType")) d["spellTypes"] = toMap(OrderedJson{{"v", j["spellType"]}}).value("v");
-        QVariantList tiers;
-        if (j.contains("cantripScaling") && j["cantripScaling"].is_array()) {
-            for (const auto& t : j["cantripScaling"]) {
-                QVariantMap row;
-                row["level"] = QString::number(t.value("level", 0));
-                row["dice"] = str(t, "dice");
-                row["count"] = t.contains("count") ? QString::number(t.value("count", 0)) : QString();
-                tiers << row;
-            }
-        }
-        d["tiers"] = tiers;
-        if (j.contains("origin") && j["origin"].is_object()) d["origin"] = toMap(j["origin"]);
+        spellDraftFrom(j, d);
     } else if (type == "class") {
-        d["hitDie"] = j.value("hitDie", 8);
-        if (j.contains("hpAbility")) d["hpAbility"] = str(j, "hpAbility");
-        d["description"] = str(j, "description");
-        for (const char* key : {"savingThrows", "armorProfs", "weaponProfs", "toolProfs", "startingEquipment", "levelFeatures"}) {
-            if (j.contains(key) && j[key].is_array()) d[key] = toMap(OrderedJson{{"v", j[key]}}).value("v");
-        }
-        d["equipmentNotes"] = str(j, "equipmentNotes");
-        if (j.contains("multiclassProficiencies") && j["multiclassProficiencies"].is_object()) {
-            const OrderedJson& mc = j["multiclassProficiencies"];
-            for (const auto& [key, field] : std::vector<std::pair<const char*, const char*>>{
-                     {"armor", "multiclassArmor"}, {"weapons", "multiclassWeapons"}, {"tools", "multiclassTools"}}) {
-                if (mc.contains(key) && mc[key].is_array()) d[field] = toMap(OrderedJson{{"v", mc[key]}}).value("v");
-            }
-        }
-        // the abilities the class needs, back to the draft's form: one alternative of several abilities is "all", several of one ability each is "any one"
-        if (j.contains("multiclassPrerequisites") && j["multiclassPrerequisites"].is_array() && !j["multiclassPrerequisites"].empty()) {
-            QVariantList needs;
-            int minimum = 13;
-            const OrderedJson& alternatives = j["multiclassPrerequisites"];
-            for (const auto& option : alternatives) {
-                if (!option.is_array()) continue;
-                for (const auto& n : option) {
-                    needs.push_back(str(n, "ability"));
-                    if (n.contains("minimum") && n["minimum"].is_number()) minimum = n["minimum"].get<int>();
-                }
-            }
-            d["multiclassNeeds"] = needs;
-            d["multiclassNeedsMinimum"] = minimum;
-            d["multiclassNeedsAny"] = alternatives.size() > 1;
-        }
-        const bool caster = j.contains("spellcastingAbility") || j.contains("spellcastingAbilityOptions") || j.contains("spellcastingStyle");
-        d["isCaster"] = caster;
-        if (j.contains("spellcastingAbilityOptions") && j["spellcastingAbilityOptions"].is_array()) {
-            d["spellAbilities"] = toMap(OrderedJson{{"v", j["spellcastingAbilityOptions"]}}).value("v");
-        } else if (j.contains("spellcastingAbility")) {
-            d["spellAbilities"] = QVariantList{str(j, "spellcastingAbility")};
-        }
-        if (j.contains("spellcastingStyle")) d["spellStyle"] = str(j, "spellcastingStyle");
-        if (j.contains("spellPreparationPolicy")) d["spellPrepPolicy"] = str(j, "spellPreparationPolicy");
-        if (j.contains("spellcastingStartLevel")) d["spellStartLevel"] = QString::number(j.value("spellcastingStartLevel", 1));
-        if (j.contains("spellListSource") && j["spellListSource"].is_object()) {
-            const auto& src = j["spellListSource"];
-            d["spellSource"] = str(src, "kind") == "list" ? QStringLiteral("list:") + str(src, "listId") : QStringLiteral("class:") + str(src, "classId");
-        }
-        if (j.contains("asiLevels") && j["asiLevels"].is_array()) d["asiLevels"] = toMap(OrderedJson{{"v", j["asiLevels"]}}).value("v");
-        if (j.contains("origin") && j["origin"].is_object()) d["origin"] = toMap(j["origin"]);
-        {
-            QVariantList drafts;
-            if (j.contains("levelChoices") && j["levelChoices"].is_array()) {
-                for (const auto& group : j["levelChoices"]) {
-                    const int level = group.value("level", 0);
-                    drafts << choiceDraftsOf(group.contains("choices") ? group["choices"] : OrderedJson::array(),
-                                             id.toStdString() + "_l" + std::to_string(level) + "_", level);
-                }
-            }
-            d["levelChoices"] = drafts;
-        }
-        // the level at which the player picks a subclass: a level choice of that kind
-        if (j.contains("levelChoices") && j["levelChoices"].is_array()) {
-            for (const auto& entry : j["levelChoices"]) {
-                if (!entry.contains("choices") || !entry["choices"].is_array()) continue;
-                for (const auto& c : entry["choices"]) {
-                    if (str(c, "kind") == "subclass") d["subclassLevel"] = QString::number(entry.value("level", 0));
-                }
-            }
-        }
+        classDraftFrom(j, id, d);
     } else if (type == "subrace") {
         d["parentId"] = str(j, "parentId");
         if (j.contains("origin") && j["origin"].is_object()) d["origin"] = toMap(j["origin"]);
@@ -1002,43 +1082,7 @@ QVariantMap HomebrewViewModel::draftFromCompiled(const QString& type, const Orde
             d["keepOriginalMechanics"] = true;
         }
     } else if (type == "monster") {
-        if (j.contains("origin") && j["origin"].is_object()) d["origin"] = toMap(j["origin"]);
-        d["cr"] = j.contains("cr") && j["cr"].is_number() ? j["cr"].get<double>() : 1.0;
-        d["size"] = str(j, "size");
-        d["type"] = str(j, "type");
-        d["alignment"] = str(j, "alignment");
-        QVariantMap stats;
-        for (const char* a : {"str", "dex", "con", "int", "wis", "cha"}) {
-            stats[a] =
-                j.contains("stats") && j["stats"].contains(a) && j["stats"][a].is_number() ? QString::number(j["stats"][a].get<int>()) : QStringLiteral("10");
-        }
-        d["stats"] = stats;
-        d["hpDice"] = j.contains("hp") ? str(j["hp"], "dice") : QString();
-        d["hpAverage"] = j.contains("hp") && j["hp"].contains("average") && j["hp"]["average"].is_number() ? QString::number(j["hp"]["average"].get<int>())
-                                                                                                           : QStringLiteral("1");
-        d["acValue"] =
-            j.contains("ac") && j["ac"].contains("value") && j["ac"]["value"].is_number() ? QString::number(j["ac"]["value"].get<int>()) : QStringLiteral("10");
-        d["acSource"] = j.contains("ac") ? str(j["ac"], "source") : QString();
-        d["speed"] = j.contains("speed") && j["speed"].is_number() ? QString::number(j["speed"].get<int>()) : QStringLiteral("0");
-        d["savingThrows"] = toMap(OrderedJson{{"v", j.contains("savingThrows") ? j["savingThrows"] : OrderedJson::array()}}).value("v");
-        auto joined = [&](const char* key) {
-            QStringList parts;
-            if (j.contains(key) && j[key].is_array())
-                for (const auto& x : j[key])
-                    if (x.is_string()) parts << QString::fromStdString(x.get<std::string>());
-            return parts.join(QStringLiteral(", "));
-        };
-        d["senses"] = joined("senses");
-        d["languages"] = joined("languages");
-        d["legendaryActions"] =
-            j.contains("legendaryActions") && j["legendaryActions"].is_number() ? QString::number(j["legendaryActions"].get<int>()) : QString();
-        if (j.contains("homebrewDraft") && j["homebrewDraft"].is_object() && j["homebrewDraft"].contains("traits")) {
-            d["traits"] = toMap(OrderedJson{{"v", j["homebrewDraft"]["traits"]}}).value("v");
-            d["keepOriginalMechanics"] = false;
-        } else {
-            d["traits"] = QVariantList();
-            d["keepOriginalMechanics"] = true;
-        }
+        monsterDraftFrom(j, d);
     } else if (type == "spellList") {
         d["description"] = str(j, "description");
         if (j.contains("classId") && j["classId"].is_string()) d["classId"] = str(j, "classId");
@@ -1086,10 +1130,12 @@ QVariantMap HomebrewViewModel::draftFromCompiled(const QString& type, const Orde
             // subclass's player choices (feature pools, tool proficiencies, ...) reopened fine as compiled
             // mechanics but came back as an empty "Player choices" step in the builder every time.
             if (saved.contains("levelChoices")) d["levelChoices"] = saved.value("levelChoices");
+            if (saved.contains("keptLevels")) d["keptLevels"] = saved.value("keptLevels");
         } else {
             // an imported subclass with no draft (G18 follow-up): a passthrough row per level feature, preserved
             // verbatim on an untouched save by compileSubclassFields's own passthrough check
             d["levelFeatures"] = toMap(OrderedJson{{"v", decompileSubclassLevelFeatures(j)}}).value("v");
+            d["keptLevels"] = toMap(OrderedJson{{"v", decompileSubclassKeptLevels(j)}}).value("v");   // the levels with no row
         }
         if (j.contains("origin") && j["origin"].is_object()) d["origin"] = toMap(j["origin"]);
     } else if (type == "item") {
@@ -1121,10 +1167,10 @@ QVariantMap HomebrewViewModel::preview(const QString& type, const QVariantMap& d
     OrderedJson fields;
     ValidationResult verdict;
     if (kind == "feat") {
-        fields = compileFeatFields(json, id);
+        fields = compileFeatFields(json, id, nullptr, installedVocabulary());
         verdict = validateFeat(fields);
     } else if (kind == "feature") {
-        fields = compileFeatFields(json, id);
+        fields = compileFeatFields(json, id, nullptr, installedVocabulary());
         verdict = validateFeat(fields);
     } else if (kind == "spell") {
         fields = compileSpellFields(json, id);
@@ -1133,14 +1179,14 @@ QVariantMap HomebrewViewModel::preview(const QString& type, const QVariantMap& d
         fields = compileItemFields(json, id);
         verdict = validateItem(fields);
     } else if (kind == "class") {
-        fields = compileClassFields(json, id);
+        fields = compileClassFields(json, id, installedVocabulary());
         fields["features"] = OrderedJson::array();
         verdict = validateClass(fields);
     } else if (kind == "race") {
-        fields = compileRaceFields(json, id);
+        fields = compileRaceFields(json, id, installedVocabulary());
         verdict = validateRace(fields);
     } else if (kind == "background") {
-        fields = compileBackgroundFields(json, id);
+        fields = compileBackgroundFields(json, id, installedVocabulary());
         verdict = validateRace(fields);
     } else if (kind == "condition") {
         fields = compileConditionFields(json, id);
@@ -1152,12 +1198,12 @@ QVariantMap HomebrewViewModel::preview(const QString& type, const QVariantMap& d
         fields = compileMonsterFields(json, id);
         verdict = validateMonster(fields);
     } else if (kind == "subrace") {
-        fields = compileSubraceFields(json, textMember(json, "parentId"));
+        fields = compileSubraceFields(json, textMember(json, "parentId"), installedVocabulary());
         verdict = validateRace(fields);
     } else {
         const OrderedJson* parent = ContentService::instance().catalog().findClass(textMember(json, "classId"));
         const int die = parent && parent->contains("hitDie") && (*parent)["hitDie"].is_number() ? (*parent)["hitDie"].get<int>() : 8;
-        fields = compileSubclassFields(json, id, die);
+        fields = compileSubclassFields(json, id, die, installedVocabulary());
         verdict = validateSubclass(fields);
     }
     QStringList effects;
@@ -1166,10 +1212,10 @@ QVariantMap HomebrewViewModel::preview(const QString& type, const QVariantMap& d
         effects = effectLines(fields["features"][0]);
     else if (kind == "class") {
         const OrderedJson progression = buildProgressionFromClass(fields);
-        const QString casting =
-            fields.contains("spellcastingStyle")
-                ? QStringLiteral("Casts as a %1 caster from level %2.").arg(str(fields, "spellcastingStyle")).arg(fields.value("spellcastingStartLevel", 1))
-                : QString();
+        const QString casting = fields.contains("spellcastingStyle") ? QStringLiteral("Casts as a %1 caster from level %2.")
+                                                                           .arg(str(fields, "spellcastingStyle"))
+                                                                           .arg(intMember(fields, "spellcastingStartLevel", 1))
+                                                                     : QString();
         if (!casting.isEmpty()) effects << casting;
         effects << progressionLines(progression["entries"]);
     } else if (kind == "subclass") {
@@ -1193,7 +1239,7 @@ QVariantMap HomebrewViewModel::preview(const QString& type, const QVariantMap& d
             for (const auto& sid : fields["spellIds"]) {
                 if (!sid.is_string()) continue;
                 const OrderedJson* spell = ContentService::instance().catalog().findSpell(sid.get<std::string>(), ruleset);
-                byLevel[spell ? spell->value("level", 0) : 99]
+                byLevel[spell ? intMember(*spell, "level") : 99]
                     << (spell ? str(*spell, "name") : QString::fromStdString(sid.get<std::string>()) + QStringLiteral(" (not in the installed content)"));
             }
         }
@@ -1245,7 +1291,7 @@ QVariantMap HomebrewViewModel::save(const QString& type, const QVariantMap& draf
     } else {
         const std::string name = textMember(json, "name");
         if (kind == "subrace") {
-            const OrderedJson compiled = compileSubraceFields(json, textMember(json, "parentId"));
+            const OrderedJson compiled = compileSubraceFields(json, textMember(json, "parentId"), installedVocabulary());
             id = textMember(compiled, "id");
             if (library->load(kind, id)) {
                 out["ok"] = false;
@@ -1268,7 +1314,7 @@ QVariantMap HomebrewViewModel::save(const QString& type, const QVariantMap& draf
                 if (kind == "spellList") return false;   // a list is only ever the person's own
                 if (kind == "monster") {
                     for (const OrderedJson* m : service.catalog().monstersFor(std::string())) {
-                        if (m->value("id", std::string()) == candidate) return true;
+                        if (textMember(*m, "id") == candidate) return true;
                     }
                     return false;
                 }
@@ -1341,7 +1387,7 @@ QVariantList HomebrewViewModel::findSpells(const QString& query, const QString& 
     const std::string ruleset = rulesetId.isEmpty() ? std::string("dnd5e-2014") : rulesetId.toStdString();
     std::vector<const OrderedJson*> hits;
     for (const OrderedJson* spell : ContentService::instance().catalog().spellsFor(ruleset)) {
-        const int level = spell->value("level", 0);
+        const int level = intMember(*spell, "level");
         if ((wanted == QStringLiteral("cantrip")) != (level == 0)) continue;
         if (str(*spell, "name").toLower().contains(needle)) hits.push_back(spell);
     }
@@ -1350,7 +1396,7 @@ QVariantList HomebrewViewModel::findSpells(const QString& query, const QString& 
         QVariantMap row;
         row["id"] = str(*hits[i], "id");
         row["name"] = str(*hits[i], "name");
-        row["level"] = hits[i]->value("level", 0);
+        row["level"] = intMember(*hits[i], "level");
         row["castingTime"] = str(*hits[i], "castingTime");
         out << row;
     }
@@ -1391,13 +1437,12 @@ QVariantMap HomebrewViewModel::blankChoice(const QString& kind) const {
     return d;
 }
 
-QStringList HomebrewViewModel::choiceErrors(const QVariantMap& draft) const { return toList(validateDraftChoice(toJson(draft))); }
+QStringList HomebrewViewModel::choiceErrors(const QVariantMap& draft) const { return toList(validateDraftChoice(toJson(draft), installedVocabulary())); }
 
 QVariantList HomebrewViewModel::choiceOptions(const QString& kind) const {
     if (kind == QStringLiteral("spell")) return parentClasses();   // a spell pick's lists are the classes' (a spell names the classes whose list it is on)
     QVariantList out;
-    // the books' vocabulary, the one the homebrew compiler checks a choice's pool against (it has no catalog yet: backlog 2/03)
-    const dnd5e::Vocabulary& vocabulary = dnd5e::bookVocabulary();
+    const dnd5e::Vocabulary vocabulary = installedVocabulary();   // the one the compiler checks a choice's pool against
     const auto& registry = kind == QStringLiteral("tool") ? vocabulary.tools : kind == QStringLiteral("language") ? vocabulary.languages : vocabulary.skills;
     for (const auto& e : registry) {
         QVariantMap row;
@@ -1414,8 +1459,7 @@ QVariantList HomebrewViewModel::choiceCategories(const QString& kind) const {
     static const std::map<std::string, std::string> labels = {
         {"artisan", "Artisan's tools"}, {"gaming_set", "Gaming sets"}, {"musical_instrument", "Musical instruments"}, {"other", "Other"}, {"common", "Common"},
         {"exotic", "Exotic"},           {"secret", "Secret"}};
-    // the books' vocabulary, the one the homebrew compiler checks a choice's pool against (it has no catalog yet: backlog 2/03)
-    const dnd5e::Vocabulary& vocabulary = dnd5e::bookVocabulary();
+    const dnd5e::Vocabulary vocabulary = installedVocabulary();   // the one the compiler checks a choice's pool against
     const auto& order = kind == QStringLiteral("tool")       ? vocabulary.toolGroups
                         : kind == QStringLiteral("language") ? vocabulary.languageGroups
                                                              : std::vector<std::string>();
@@ -1423,7 +1467,10 @@ QVariantList HomebrewViewModel::choiceCategories(const QString& kind) const {
         QVariantMap row;
         row["id"] = QString::fromStdString(c);
         auto it = labels.find(c);
-        row["label"] = QString::fromStdString(it != labels.end() ? it->second : c);
+        // a pack's own group by its words ("star_charts": "Star charts")
+        QString words = QString::fromStdString(c).replace(QLatin1Char('_'), QLatin1Char(' '));
+        if (!words.isEmpty()) words[0] = words[0].toUpper();
+        row["label"] = it != labels.end() ? QString::fromStdString(it->second) : words;
         out << row;
     }
     return out;
@@ -1438,14 +1485,14 @@ QVariantList HomebrewViewModel::findAnySpells(const QString& query, const QStrin
         if (needle.isEmpty() || str(*spell, "name").toLower().contains(needle)) hits.push_back(spell);
     }
     std::sort(hits.begin(), hits.end(), [](const OrderedJson* a, const OrderedJson* b) {
-        const int la = a->value("level", 0), lb = b->value("level", 0);
+        const int la = intMember(*a, "level"), lb = intMember(*b, "level");
         return la != lb ? la < lb : str(*a, "name") < str(*b, "name");
     });
     for (size_t i = 0; i < hits.size() && i < 80; ++i) {
         QVariantMap row;
         row["id"] = str(*hits[i], "id");
         row["name"] = str(*hits[i], "name");
-        row["level"] = hits[i]->value("level", 0);
+        row["level"] = intMember(*hits[i], "level");
         row["school"] = str(*hits[i], "school");
         out << row;
     }
@@ -1461,7 +1508,7 @@ QVariantList HomebrewViewModel::spellInfo(const QStringList& ids, const QString&
         row["id"] = id;
         row["known"] = spell != nullptr;
         row["name"] = spell ? str(*spell, "name") : id;
-        row["level"] = spell ? spell->value("level", 0) : 0;
+        row["level"] = spell ? intMember(*spell, "level") : 0;
         out << row;
     }
     return out;
@@ -1573,7 +1620,7 @@ grimoire::CampaignBook savedCampaigns() {
     try {
         const QString path = LiveSession::campaignsPath();
         QFile in(path);
-        if (!path.isEmpty() && in.open(QIODevice::ReadOnly)) return grimoire::CampaignBook::fromJson(OrderedJson::parse(in.readAll().toStdString()));
+        if (!path.isEmpty() && in.open(QIODevice::ReadOnly)) return grimoire::CampaignBook::fromJson(grimoire::parseJson(in.readAll().toStdString()));
     } catch (const std::exception&) {}
     return {};
 }
@@ -1583,7 +1630,7 @@ std::vector<std::string> usersOf(const std::string& id) {
     std::vector<std::string> names;
     for (const auto& [name, text] : savedCharacters()) {
         try {
-            if (grimoire::documentMentions(OrderedJson::parse(text), id)) names.push_back(name);
+            if (grimoire::documentMentions(grimoire::parseJson(text), id)) names.push_back(name);
         } catch (const std::exception&) {}
     }
     for (const auto& c : savedCampaigns().campaigns) {
@@ -1664,7 +1711,117 @@ std::function<bool(const std::string&, const std::string&)> availableRecords(gri
     };
 }
 
+// the installed pack a reviewed file updates: the one it is kept under (the same id and author, packageRowId), else the one whose id it claims
+std::optional<grimoire::InstalledPackage> packageUpdatedBy(const grimoire::PackagePreview& preview) {
+    auto* library = ContentService::instance().library();
+    const std::string packageId = textMember(preview.pack, "packageId");
+    if (!library || packageId.empty()) return std::nullopt;
+    const auto installed = library->listInstalledPackages();
+    for (const std::string& want : {grimoire::packageRowId(installed, packageId, preview.author), packageId})
+        for (const auto& pkg : installed)
+            if (pkg.id == want) return pkg;
+    return std::nullopt;
+}
+
+// a pack of this id is installed already: the review offers Update (the default is the safer "keep both" copy, as before) or a second copy
+QVariantMap updateOffer(const grimoire::PackagePreview& preview) {
+    QVariantMap update;
+    update["available"] = false;
+    if (const auto found = packageUpdatedBy(preview)) {
+        const grimoire::InstalledPackage& pkg = *found;
+        update["available"] = true;
+        update["installedAuthor"] = QString::fromStdString(pkg.author);
+        update["incomingAuthor"] = QString::fromStdString(preview.author);
+        update["sameAuthor"] = pkg.author == preview.author;   // a pack that only claims the id of one installed is told apart by this
+        update["installedVersion"] = QString::fromStdString(pkg.packageVersion);
+        update["incomingVersion"] = QString::fromStdString(preview.version);
+        update["newer"] = grimoire::compareVersions(preview.version, pkg.packageVersion) > 0;
+        std::set<std::string> incoming;
+        for (const auto& e : preview.entries) incoming.insert(e.type + ":" + e.id());
+        for (const auto& e : preview.identical) incoming.insert(e.type + ":" + e.id);
+        QStringList dropped;
+        for (const auto& ref : pkg.itemRefs) {
+            if (!ref.is_object() || !ref.contains("type") || !ref["type"].is_string() || !ref.contains("id") || !ref["id"].is_string()) continue;
+            const std::string key = ref["type"].get<std::string>() + ":" + ref["id"].get<std::string>();
+            if (!incoming.count(key)) dropped << QString::fromStdString(key);
+        }
+        update["dropped"] = dropped;   // records the installed version had and this one does not: kept where they are, not removed
+    }
+    return update;
+}
+
+// what counts as official content on this computer: a pack's record, else a built-in one the person's homebrew has not replaced. The import
+// review (a record of an official id is a conflict) and the package builder (an official dependency travels as a reference) ask the same.
+grimoire::OfficialLookup officialLookupFor(const grimoire::ItemCatalog& catalog) {
+    return [&catalog](const std::string& type, const std::string& id) {
+        if (catalog.packHasRecord(type, id)) return true;
+        if (catalog.isHomebrew(type, id)) return false;
+        if (type == "class") return catalog.findClass(id) != nullptr;
+        if (type == "subclass") return catalog.findSubclass(std::string(), id) != nullptr;
+        if (type == "feat") return catalog.findFeat(id, std::string()) != nullptr;
+        if (type == "condition") return catalog.findCondition(id, std::string()) != nullptr;
+        if (type == "spell") return catalog.findSpell(id, std::string()) != nullptr;
+        if (type == "item") return catalog.find(id) != nullptr;
+        if (type == "monster") {
+            for (const OrderedJson* m : catalog.monstersFor(std::string())) {
+                if (textMember(*m, "id") == id) return !catalog.isHomebrew("monster", id);
+            }
+        }
+        return false;
+    };
+}
+
 }   // namespace
+
+// what the package holds, by type, with the entries it brought in only as requirements kept apart
+QVariantList HomebrewViewModel::reviewGroups(const grimoire::PackagePreview& preview, bool dependencies) const {
+    std::map<std::string, std::vector<QString>> byType;
+    for (const auto& e : preview.entries) {
+        auto it = preview.included.find(e.type + ":" + e.id());
+        const bool isDependency = it != preview.included.end() && it->second == "dependency";
+        if (isDependency != dependencies) continue;
+        byType[e.type].push_back(QString::fromStdString(e.name()));
+    }
+    QVariantList out;
+    static const char* order[] = {"race",    "subrace", "class", "subclass", "background", "feat",
+                                  "feature", "spell",   "item",  "monster",  "condition",  "spellList"};
+    for (const char* type : order) {
+        auto it = byType.find(type);
+        if (it == byType.end()) continue;
+        std::sort(it->second.begin(), it->second.end(), [](const QString& a, const QString& b) { return a.localeAwareCompare(b) < 0; });
+        QVariantMap g;
+        g["label"] = pluralLabel(type);
+        g["names"] = QStringList(it->second.begin(), it->second.end());
+        out << g;
+    }
+    // a type with no table here (content a package carried in genericDefinitions) is listed too, under its own name,
+    // instead of being counted in the total and then left out of the groups
+    for (auto& [type, names] : byType) {
+        if (std::find_if(std::begin(order), std::end(order), [&](const char* known) { return type == known; }) != std::end(order)) continue;
+        std::sort(names.begin(), names.end(), [](const QString& a, const QString& b) { return a.localeAwareCompare(b) < 0; });
+        QString label = QString::fromStdString(type);
+        if (!label.isEmpty()) label[0] = label[0].toUpper();
+        // a category the schemas describe is called what its definition calls it; anything else stays "(custom type)"
+        QString suffix = QStringLiteral(" (custom type)");
+        if (type == grimoire::kSchemaRecordType) {
+            label = QStringLiteral("Category definitions");
+            suffix.clear();
+        } else if (type == grimoire::kRulesetRecordType) {
+            label = QStringLiteral("Ruleset declarations");
+            suffix.clear();
+        } else if (review_->checks.bundle) {
+            if (const SchemaDefinition* schema = review_->checks.bundle->schemas().find(type)) {
+                label = QString::fromStdString(schema->label.empty() ? type : schema->label);
+                suffix.clear();
+            }
+        }
+        QVariantMap g;
+        g["label"] = label + suffix;
+        g["names"] = QStringList(names.begin(), names.end());
+        out << g;
+    }
+    return out;
+}
 
 void HomebrewViewModel::rebuildImportReview() {
     QVariantMap m;
@@ -1695,89 +1852,10 @@ void HomebrewViewModel::rebuildImportReview() {
     for (const auto& i : preview.issues) issues << QString::fromStdString(i.message);
     m["issues"] = issues;
 
-    // a pack of this id is installed already: the review offers Update (the default is the safer "keep both" copy, as before) or a second copy
-    {
-        QVariantMap update;
-        update["available"] = false;
-        const std::string packageId =
-            preview.pack.contains("packageId") && preview.pack["packageId"].is_string() ? preview.pack["packageId"].get<std::string>() : std::string();
-        if (auto* library = ContentService::instance().library(); library && !packageId.empty()) {
-            for (const auto& pkg : library->listInstalledPackages()) {
-                if (pkg.id != packageId) continue;
-                update["available"] = true;
-                update["installedAuthor"] = QString::fromStdString(pkg.author);
-                update["incomingAuthor"] = QString::fromStdString(preview.author);
-                update["sameAuthor"] = pkg.author == preview.author;   // a pack that only claims the id of one installed is told apart by this
-                update["installedVersion"] = QString::fromStdString(pkg.packageVersion);
-                update["incomingVersion"] = QString::fromStdString(preview.version);
-                update["newer"] = grimoire::compareVersions(preview.version, pkg.packageVersion) > 0;
-                std::set<std::string> incoming;
-                for (const auto& e : preview.entries) incoming.insert(e.type + ":" + e.id());
-                for (const auto& e : preview.identical) incoming.insert(e.type + ":" + e.id);
-                QStringList dropped;
-                for (const auto& ref : pkg.itemRefs) {
-                    if (!ref.is_object() || !ref.contains("type") || !ref["type"].is_string() || !ref.contains("id") || !ref["id"].is_string()) continue;
-                    const std::string key = ref["type"].get<std::string>() + ":" + ref["id"].get<std::string>();
-                    if (!incoming.count(key)) dropped << QString::fromStdString(key);
-                }
-                update["dropped"] = dropped;   // records the installed version had and this one does not: kept where they are, not removed
-                break;
-            }
-        }
-        m["update"] = update;
-    }
+    m["update"] = updateOffer(preview);
 
-    // what the package holds, by type, with the entries it brought in only as requirements kept apart
-    auto group = [&](bool dependencies) {
-        std::map<std::string, std::vector<QString>> byType;
-        for (const auto& e : preview.entries) {
-            auto it = preview.included.find(e.type + ":" + e.id());
-            const bool isDependency = it != preview.included.end() && it->second == "dependency";
-            if (isDependency != dependencies) continue;
-            byType[e.type].push_back(QString::fromStdString(e.name()));
-        }
-        QVariantList out;
-        static const char* order[] = {"race",    "subrace", "class", "subclass", "background", "feat",
-                                      "feature", "spell",   "item",  "monster",  "condition",  "spellList"};
-        for (const char* type : order) {
-            auto it = byType.find(type);
-            if (it == byType.end()) continue;
-            std::sort(it->second.begin(), it->second.end(), [](const QString& a, const QString& b) { return a.localeAwareCompare(b) < 0; });
-            QVariantMap g;
-            g["label"] = pluralLabel(type);
-            g["names"] = QStringList(it->second.begin(), it->second.end());
-            out << g;
-        }
-        // a type with no table here (content a package carried in genericDefinitions) is listed too, under its own name,
-        // instead of being counted in the total and then left out of the groups
-        for (auto& [type, names] : byType) {
-            if (std::find_if(std::begin(order), std::end(order), [&](const char* known) { return type == known; }) != std::end(order)) continue;
-            std::sort(names.begin(), names.end(), [](const QString& a, const QString& b) { return a.localeAwareCompare(b) < 0; });
-            QString label = QString::fromStdString(type);
-            if (!label.isEmpty()) label[0] = label[0].toUpper();
-            // a category the schemas describe is called what its definition calls it; anything else stays "(custom type)"
-            QString suffix = QStringLiteral(" (custom type)");
-            if (type == grimoire::kSchemaRecordType) {
-                label = QStringLiteral("Category definitions");
-                suffix.clear();
-            } else if (type == grimoire::kRulesetRecordType) {
-                label = QStringLiteral("Ruleset declarations");
-                suffix.clear();
-            } else if (review_->checks.bundle) {
-                if (const SchemaDefinition* schema = review_->checks.bundle->schemas().find(type)) {
-                    label = QString::fromStdString(schema->label.empty() ? type : schema->label);
-                    suffix.clear();
-                }
-            }
-            QVariantMap g;
-            g["label"] = label + suffix;
-            g["names"] = QStringList(names.begin(), names.end());
-            out << g;
-        }
-        return out;
-    };
-    m["content"] = group(false);
-    m["dependencies"] = group(true);
+    m["content"] = reviewGroups(preview, false);
+    m["dependencies"] = reviewGroups(preview, true);
     m["total"] = static_cast<int>(preview.entries.size());
     // a conflict row names its type the way the person sees it: a built-in type by its usual name, a defined category by its label
     auto rowLabel = [&](const std::string& type) {
@@ -1792,8 +1870,10 @@ void HomebrewViewModel::rebuildImportReview() {
         return QString::fromUtf8(typeLabel(type));
     };
 
+    // a record of a category imported as a copy goes with the copy (planImport): not skipped, and nothing to ask about it
     QVariantList identical;
     for (const auto& c : preview.identical) {
+        if (review.categoryCopied(c.type)) continue;
         QVariantMap row;
         row["typeLabel"] = rowLabel(c.type);
         row["id"] = QString::fromStdString(c.id);
@@ -1812,7 +1892,9 @@ void HomebrewViewModel::rebuildImportReview() {
         row["id"] = QString::fromStdString(c.id);
         row["localName"] = QString::fromStdString(c.localName);
         row["incomingName"] = QString::fromStdString(c.incomingName);
+        row["official"] = c.official;   // the id is official content's, none of the person's
         row["choice"] = choiceName(review.choiceFor(key));
+        row["withCopy"] = review.categoryCopied(c.type);
         QStringList users;
         for (const auto& u : inUse) {
             if (u.type == c.type && u.id == c.id) {
@@ -1864,9 +1946,7 @@ void HomebrewViewModel::reviewPackageText(const QString& packText, const QString
 
 // ── a pack from a link or a catalog (phone features, Task 7) ──────────────────────────────────────────────────────────────────
 
-QString HomebrewViewModel::catalogUrl() const {
-    return QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).value(QStringLiteral("packCatalogUrl")).toString();
-}
+QString HomebrewViewModel::catalogUrl() const { return QSettings().value(QStringLiteral("packCatalogUrl")).toString(); }
 
 void HomebrewViewModel::startDownload(const QString& url, const QString& sha256, const QString& purpose, const QString& label) {
     if (downloading_) return;
@@ -1893,8 +1973,7 @@ void HomebrewViewModel::downloadPack(const QString& url) {
 
 void HomebrewViewModel::loadCatalog(const QString& url) {
     // remembered only when it is an address that can be used
-    if (!downloading_ && !grimoire::checkPackUrl(url.toStdString()))
-        QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).setValue(QStringLiteral("packCatalogUrl"), url.trimmed());
+    if (!downloading_ && !grimoire::checkPackUrl(url.toStdString())) QSettings().setValue(QStringLiteral("packCatalogUrl"), url.trimmed());
     startDownload(url, QString(), QStringLiteral("catalog"), QString());
 }
 
@@ -1982,15 +2061,10 @@ void HomebrewViewModel::chooseUpdate(const QString& mode) {
     // update: the records the installed package owns are replaced; what is the person's own, or another package's, is kept as it is
     std::set<std::string> owned;
     const grimoire::PackagePreview& preview = review_->review->preview();
-    const std::string packageId =
-        preview.pack.contains("packageId") && preview.pack["packageId"].is_string() ? preview.pack["packageId"].get<std::string>() : std::string();
-    if (auto* library = ContentService::instance().library(); library && !packageId.empty()) {
-        for (const auto& pkg : library->listInstalledPackages()) {
-            if (pkg.id != packageId) continue;
-            for (const auto& ref : pkg.itemRefs) {
-                if (ref.is_object() && ref.contains("type") && ref["type"].is_string() && ref.contains("id") && ref["id"].is_string())
-                    owned.insert(ref["type"].get<std::string>() + ":" + ref["id"].get<std::string>());
-            }
+    if (const auto pkg = packageUpdatedBy(preview)) {
+        for (const auto& ref : pkg->itemRefs) {
+            if (ref.is_object() && ref.contains("type") && ref["type"].is_string() && ref.contains("id") && ref["id"].is_string())
+                owned.insert(ref["type"].get<std::string>() + ":" + ref["id"].get<std::string>());
         }
     }
     for (const auto& c : preview.conflicts) {
@@ -2000,7 +2074,7 @@ void HomebrewViewModel::chooseUpdate(const QString& mode) {
     rebuildImportReview();
 }
 
-std::unique_ptr<HomebrewViewModel::Review> HomebrewViewModel::makeReview(const std::string& packText, grimoire::IdSource& ids, QString* why) {
+std::unique_ptr<HomebrewViewModel::Review> HomebrewViewModel::makeReview(const std::string& packText, grimoire::IdSource& ids, QString* why, bool ownBackup) {
     auto& service = ContentService::instance();
     auto* library = service.library();
     if (!library) {
@@ -2010,30 +2084,13 @@ std::unique_ptr<HomebrewViewModel::Review> HomebrewViewModel::makeReview(const s
     const ItemCatalog& catalog = service.catalog();
     static const std::set<std::string> known = {"dnd5e-2014", "dnd5e-2024", "dnd4e", "dnd3.5e", "adnd1e", "adnd2e", "pf1e", "pf2e", "ose"};
     auto holder = std::make_unique<Review>();
-    holder->registry = std::make_unique<grimoire::HomebrewStoreRegistry>(
-        *library,
-        [&catalog](const std::string& type, const std::string& id) {
-            if (catalog.packHasRecord(type, id)) return true;
-            if (catalog.isHomebrew(type, id)) return false;
-            if (type == "class") return catalog.findClass(id) != nullptr;
-            if (type == "subclass") return catalog.findSubclass(std::string(), id) != nullptr;
-            if (type == "feat") return catalog.findFeat(id, std::string()) != nullptr;
-            if (type == "condition") return catalog.findCondition(id, std::string()) != nullptr;
-            if (type == "spell") return catalog.findSpell(id, std::string()) != nullptr;
-            if (type == "item") return catalog.find(id) != nullptr;
-            if (type == "monster") {
-                for (const OrderedJson* m : catalog.monstersFor(std::string())) {
-                    if (m->value("id", std::string()) == id) return !catalog.isHomebrew("monster", id);
-                }
-            }
-            return false;
-        },
-        [](const std::string&, const std::string& id) { return usersOf(id); });
+    holder->registry = std::make_unique<grimoire::HomebrewStoreRegistry>(*library, officialLookupFor(catalog),
+                                                                         [](const std::string&, const std::string& id) { return usersOf(id); });
     // generic content is checked against the categories this device has defined plus any the package itself brings
     holder->checks = grimoire::appGenericChecks(packText, service.installedSchemas());
     holder->review = std::make_unique<grimoire::ImportReview>(
         packText, known, *holder->registry, [&ids](const std::string&, const std::string& id) { return grimoire::copyIdFrom(id, ids); }, holder->checks.check,
-        holder->checks.described);
+        holder->checks.described, ownBackup);
     return holder;
 }
 
@@ -2125,27 +2182,6 @@ QVariantList refRowsWithNames(const std::vector<std::pair<std::string, std::stri
         out.push_back(row);
     }
     return out;
-}
-
-// the same "is this official content" check reviewPackage's own import-side lambda uses (just below), duplicated
-// not extracted, matching this file's own established per-function convention
-grimoire::OfficialLookup officialLookupFor(const grimoire::ItemCatalog& catalog) {
-    return [&catalog](const std::string& type, const std::string& id) {
-        if (catalog.packHasRecord(type, id)) return true;
-        if (catalog.isHomebrew(type, id)) return false;
-        if (type == "class") return catalog.findClass(id) != nullptr;
-        if (type == "subclass") return catalog.findSubclass(std::string(), id) != nullptr;
-        if (type == "feat") return catalog.findFeat(id, std::string()) != nullptr;
-        if (type == "condition") return catalog.findCondition(id, std::string()) != nullptr;
-        if (type == "spell") return catalog.findSpell(id, std::string()) != nullptr;
-        if (type == "item") return catalog.find(id) != nullptr;
-        if (type == "monster") {
-            for (const OrderedJson* m : catalog.monstersFor(std::string())) {
-                if (m->value("id", std::string()) == id) return !catalog.isHomebrew("monster", id);
-            }
-        }
-        return false;
-    };
 }
 
 }   // namespace

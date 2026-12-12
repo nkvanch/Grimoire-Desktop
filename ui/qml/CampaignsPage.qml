@@ -10,6 +10,14 @@ Item {
     objectName: "campaignsPage"
     CampaignViewModel { id: campaigns; onEncounterStarted: page.fightStarted() }
     PrepareFightDialog { id: prepareFightDialog; campaigns: page.viewModel }
+    // replacing a fight in progress and the deletes below cannot be taken back: asked first (audit of 2026-12-07, finding 15)
+    AskDialog { id: ask }
+    function runAsking(encounterId, what) {
+        const campaignId = page.current.id
+        if (!campaigns.fightInProgress()) return campaigns.runEncounter(campaignId, encounterId)
+        ask.openFor("A fight is in progress on the Live play page. Start " + what + " in its place? The fight in progress is not kept: put it aside "
+                    + "first to keep it.", "Start it", () => campaigns.runEncounter(campaignId, encounterId))
+    }
     // session prep to a file (decision 3): full or blocked; not encrypted, which the page says
     property string prepView: "full"
     property string prepNote: ""
@@ -55,7 +63,7 @@ Item {
         const policy = roomLinked ? Object.assign({}, kept, { name: current.name })
                                    : Object.assign({}, defaults, current.rules || {}, { campaignId: current.id, name: current.name })
         const why = RoomService.dmOp("dm.select_campaign", { campaignRevision: Date.now(), policy: policy })
-        if (why.length === 0) RoomService.setCampaignDmDevice(campaigns.dmDeviceOf(current.id))   // its DM's device is seated when it joins
+        if (why.length === 0) RoomService.setCampaignDmDevice(campaigns.dmDeviceOf(current.id), campaigns.dmDeviceKeyOf(current.id))   // its DM's device is seated when it joins
         roomNote = why.length > 0 ? why : "The room now plays by this campaign. Set its rules here or in the room's Campaign rules."
     }
 
@@ -75,7 +83,7 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Theme.space1
-                    Text { text: "Campaigns"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineLarge; font.weight: Font.DemiBold }
+                    Text { textFormat: Text.PlainText; text: "Campaigns"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineLarge; font.weight: Font.DemiBold }
                     Label { text: "A campaign keeps a party, the fights you prepare and your session notes. Start a fight from it to run it in Live play."; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge }
                 }
                 PushButton { text: "New campaign"; primary: true; onClicked: newDialog.openDialog() }
@@ -114,8 +122,8 @@ Item {
                             anchors.left: rowAvatar.right; anchors.leftMargin: Theme.space6
                             anchors.right: parent.right; anchors.rightMargin: Theme.space8
                             spacing: Theme.space2
-                            Text { width: parent.width; text: row.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
-                            Text { text: row.modelData.summary; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
+                            Text { textFormat: Text.PlainText; width: parent.width; text: row.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
+                            Text { textFormat: Text.PlainText; text: row.modelData.summary; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                         }
                         Tappable { id: area; anchors.fill: parent; hoverEnabled: true; name: row.modelData.name; checkable: true; checked: campaigns.selectedId === row.modelData.id; onClicked: campaigns.selectedId = row.modelData.id }
                     }
@@ -203,7 +211,7 @@ Item {
                         Layout.leftMargin: Theme.space16
                         Layout.rightMargin: Theme.space16
                         spacing: Theme.space4
-                        Text { text: "Session prep"; color: Theme.dim; font.pixelSize: Theme.fontBody }
+                        Text { textFormat: Text.PlainText; text: "Session prep"; color: Theme.dim; font.pixelSize: Theme.fontBody }
                         Chips { objectName: "prepView"; options: [{ id: "full", label: "Full" }, { id: "blocked", label: "Blocked" }]; value: page.prepView; onPicked: id => page.prepView = id }
                         PushButton { objectName: "exportPrep"; text: "Export…"; onClicked: { exportPrepDialog.selectedFile = (page.current.name || "campaign") + ".grimoire-prep"; exportPrepDialog.open() } }
                         PushButton {
@@ -234,10 +242,11 @@ Item {
                         Layout.fillWidth: true
                         Layout.leftMargin: Theme.space16
                         Layout.rightMargin: Theme.space16
+                        objectName: "campaignDescription"
                         label: "About this campaign"
                         multiline: true
                         placeholder: "The premise, the tone, what the table agreed on"
-                        text: page.current.description || ""
+                        text: campaigns.selectedDescription
                         onEdited: v => campaigns.setDescription(page.current.id, v)
                     }
 
@@ -390,8 +399,9 @@ Item {
                                         anchors.rightMargin: Theme.space7
                                         spacing: Theme.space5
                                         Avatar { size: 34; label: member.modelData.name; tint: member.modelData.missing ? Theme.dim : Theme.classColor(member.modelData.classId) }
-                                        Text { Layout.fillWidth: true; text: member.modelData.name; color: member.modelData.missing ? Theme.dim : Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
+                                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: member.modelData.name; color: member.modelData.missing ? Theme.dim : Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
                                         Text {
+                                            textFormat: Text.PlainText
                                             objectName: "partyNotAllowed"
                                             visible: !member.modelData.missing && (member.modelData.notAllowed || "").length > 0
                                             text: member.modelData.notAllowed || ""
@@ -399,13 +409,14 @@ Item {
                                             color: Theme.gold; font.pixelSize: Theme.fontBody; elide: Text.ElideRight
                                         }
                                         Text {
+                                            textFormat: Text.PlainText
                                             objectName: "partyRulesetNotice"
                                             visible: !member.modelData.missing && (member.modelData.notice || "").length > 0
                                             text: member.modelData.notice || ""
                                             Layout.maximumWidth: 320
                                             color: Theme.gold; font.pixelSize: Theme.fontBody; elide: Text.ElideRight
                                         }
-                                        Text { visible: !member.modelData.missing; text: "Level " + member.modelData.level; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontBody }
+                                        Text { textFormat: Text.PlainText; visible: !member.modelData.missing; text: "Level " + member.modelData.level; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontBody }
                                         PushButton { visible: !member.modelData.missing; text: "Open"; implicitHeight: 28; onClicked: page.openCharacter(member.modelData.id) }
                                         PushButton { text: "Remove"; implicitHeight: 28; onClicked: campaigns.removeMember(page.current.id, member.modelData.id) }
                                     }
@@ -433,7 +444,7 @@ Item {
                                 Label { text: "PREPARED FIGHTS"; color: Theme.monsters; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.4; font.weight: Font.DemiBold; Layout.fillWidth: true }
                                 PushButton { objectName: "prepareFight"; text: "Prepare a fight…"; implicitHeight: 28; onClicked: prepareFightDialog.openNew(page.current.id) }
                                 PushButton { text: "Save the current fight here"; implicitHeight: 28; onClicked: campaigns.saveCurrentEncounter(page.current.id, "") }
-                                PushButton { text: "Start a fight with this party"; implicitHeight: 28; primary: true; onClicked: campaigns.runEncounter(page.current.id, "") }
+                                PushButton { text: "Start a fight with this party"; implicitHeight: 28; primary: true; onClicked: page.runAsking("", "a new fight with this party") }
                             }
                             Label {
                                 visible: campaigns.message.length > 0
@@ -487,7 +498,7 @@ Item {
                                         }
                                         Row {
                                             spacing: Theme.space4
-                                            PushButton { objectName: "fightRun"; text: "Run"; implicitHeight: 28; primary: true; onClicked: campaigns.runEncounter(page.current.id, fight.modelData.id) }
+                                            PushButton { objectName: "fightRun"; text: "Run"; implicitHeight: 28; primary: true; onClicked: page.runAsking(fight.modelData.id, "“" + fight.modelData.name + "”") }
                                             PushButton { objectName: "fightEdit"; visible: fight.modelData.prepared; text: "Edit"; implicitHeight: 28; onClicked: prepareFightDialog.openEdit(page.current.id, fight.modelData.id, fight.modelData.name, fight.modelData.notes) }
                                             PushButton {
                                                 objectName: "fightExport"
@@ -500,7 +511,16 @@ Item {
                                                     exportFightDialog.open()
                                                 }
                                             }
-                                            PushButton { text: "Delete"; implicitHeight: 28; onClicked: campaigns.deleteEncounter(page.current.id, fight.modelData.id) }
+                                            PushButton {
+                                                objectName: "fightDelete"
+                                                text: "Delete"
+                                                implicitHeight: 28
+                                                onClicked: {
+                                                    const campaignId = page.current.id, fightId = fight.modelData.id
+                                                    ask.openFor("Delete the fight “" + fight.modelData.name + "”? This cannot be undone.", "Delete",
+                                                                () => campaigns.deleteEncounter(campaignId, fightId))
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -562,13 +582,22 @@ Item {
                                         RowLayout {
                                             Layout.fillWidth: true
                                             spacing: Theme.space4
-                                            Text { Layout.fillWidth: true; text: quest.modelData.title; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
+                                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: quest.modelData.title; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
                                             Chips {
                                                 value: quest.modelData.status
                                                 options: [{ id: "active", label: "Active" }, { id: "completed", label: "Completed" }, { id: "abandoned", label: "Abandoned" }]
                                                 onPicked: id => campaigns.updateQuest(page.current.id, quest.modelData.id, quest.modelData.title, id, quest.modelData.notes)
                                             }
-                                            PushButton { text: "Remove"; implicitHeight: 28; onClicked: campaigns.removeQuest(page.current.id, quest.modelData.id) }
+                                            PushButton {
+                                                objectName: "questRemove"
+                                                text: "Remove"
+                                                implicitHeight: 28
+                                                onClicked: {
+                                                    const campaignId = page.current.id, questId = quest.modelData.id
+                                                    ask.openFor("Remove the quest “" + quest.modelData.title + "”? This cannot be undone.", "Remove",
+                                                                () => campaigns.removeQuest(campaignId, questId))
+                                                }
+                                            }
                                         }
                                         FieldInput {
                                             Layout.fillWidth: true
@@ -637,14 +666,22 @@ Item {
                                         anchors.fill: parent
                                         anchors.leftMargin: Theme.space7; anchors.rightMargin: Theme.space7
                                         spacing: Theme.space5
-                                        Text { text: entry.modelData.kind === "milestone" ? "★" : "•"; color: Theme.dim; font.pixelSize: Theme.fontEmphasis }
+                                        Text { textFormat: Text.PlainText; text: entry.modelData.kind === "milestone" ? "★" : "•"; color: Theme.dim; font.pixelSize: Theme.fontEmphasis }
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: 0
-                                            Text { Layout.fillWidth: true; text: entry.modelData.text; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap }
-                                            Text { text: entry.modelData.at; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
+                                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: entry.modelData.text; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap }
+                                            Text { textFormat: Text.PlainText; text: entry.modelData.at; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
                                         }
-                                        PushButton { text: "Remove"; implicitHeight: 28; onClicked: campaigns.removeSessionLogEntry(page.current.id, entry.modelData.id) }
+                                        PushButton {
+                                            objectName: "logRemove"
+                                            text: "Remove"
+                                            implicitHeight: 28
+                                            onClicked: {
+                                                const campaignId = page.current.id, entryId = entry.modelData.id
+                                                ask.openFor("Remove this log entry? This cannot be undone.", "Remove", () => campaigns.removeSessionLogEntry(campaignId, entryId))
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -658,10 +695,11 @@ Item {
                         Layout.leftMargin: Theme.space16
                         Layout.rightMargin: Theme.space16
                         Layout.bottomMargin: Theme.space16
+                        objectName: "campaignNotes"
                         label: "Session notes"
                         multiline: true
                         placeholder: "What happened, what is owed, what the players want next"
-                        text: page.current.notes || ""
+                        text: campaigns.selectedNotes
                         onEdited: v => campaigns.setNotes(page.current.id, v)
                     }
                 }
@@ -672,7 +710,7 @@ Item {
                     x: (detailScroll.availableWidth - width) / 2
                     y: 140
                     spacing: Theme.space7
-                    Text { Layout.alignment: Qt.AlignHCenter; text: "Run a game from here"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadline }
+                    Text { textFormat: Text.PlainText; Layout.alignment: Qt.AlignHCenter; text: "Run a game from here"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadline }
                     Label {
                         Layout.preferredWidth: 380
                         horizontalAlignment: Text.AlignHCenter
@@ -701,7 +739,7 @@ Item {
         C.Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
         contentItem: ColumnLayout {
             spacing: Theme.space7
-            Text { text: "New campaign"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineSmall; font.weight: Font.DemiBold }
+            Text { textFormat: Text.PlainText; text: "New campaign"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineSmall; font.weight: Font.DemiBold }
             FieldText { id: newName; Layout.fillWidth: true; label: "Name"; placeholder: "The Cinder Road"; onEdited: v => text = v }
             RowLayout {
                 Layout.fillWidth: true
@@ -727,7 +765,7 @@ Item {
         C.Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
         contentItem: ColumnLayout {
             spacing: Theme.space6
-            Text { text: "Add a character"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineSmall; font.weight: Font.DemiBold }
+            Text { textFormat: Text.PlainText; text: "Add a character"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineSmall; font.weight: Font.DemiBold }
             Label { visible: partyDialog.available.length === 0; text: "Every character kept on this computer is in the party already."; color: Theme.dim; font.pixelSize: Theme.fontBodyLarge; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
             ListView {
                 Layout.fillWidth: true
@@ -747,7 +785,7 @@ Item {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.space6
                         anchors.rightMargin: Theme.space4
-                        Text { Layout.fillWidth: true; text: option.modelData.name + "  ·  level " + option.modelData.level + (option.modelData.notice.length > 0 ? "  ·  " + option.modelData.notice : ""); color: option.modelData.notice.length > 0 ? Theme.gold : Theme.text; font.family: Theme.fontUi; font.pixelSize: option.modelData.notice.length > 0 ? Theme.fontBody : Theme.fontEmphasis; elide: Text.ElideRight }
+                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: option.modelData.name + "  ·  level " + option.modelData.level + (option.modelData.notice.length > 0 ? "  ·  " + option.modelData.notice : ""); color: option.modelData.notice.length > 0 ? Theme.gold : Theme.text; font.family: Theme.fontUi; font.pixelSize: option.modelData.notice.length > 0 ? Theme.fontBody : Theme.fontEmphasis; elide: Text.ElideRight }
                         PushButton {
                             objectName: "addToParty_" + option.modelData.id
                             text: "Add"; implicitHeight: 30
@@ -772,7 +810,7 @@ Item {
         C.Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
         contentItem: ColumnLayout {
             spacing: Theme.space7
-            Text { text: "Delete this campaign?"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineSmall; font.weight: Font.DemiBold }
+            Text { textFormat: Text.PlainText; text: "Delete this campaign?"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineSmall; font.weight: Font.DemiBold }
             Label { Layout.fillWidth: true; text: "Its notes and the fights put aside in it go with it. The characters themselves are not touched."; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap; elide: Text.ElideNone }
             RowLayout {
                 Layout.fillWidth: true

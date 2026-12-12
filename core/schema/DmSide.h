@@ -41,9 +41,4 @@ struct DmSide {
 // The session prep payload formats this app reads.
 inline constexpr int kDmSidePayloadFormat = 1;
 
-// A thing as a player sees it: the declared hidden fields of its kind removed; a banded field replaced by "down", "bloodied" or "healthy"
-// (EncounterBridge's hpStateOf rule) and its maximum ("hp" -> "maxHp") removed; a band with no usable maximum removes the field rather
-// than guess. Fields and kinds not declared are shown as they are.
-OrderedJson playersView(const OrderedJson& thing, const std::string& kind, const DmSide& side);
-
 }   // namespace grimoire

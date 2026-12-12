@@ -23,6 +23,10 @@ struct [[nodiscard]] PreviewResult {
 // the two equal). Wrapped as a character file so the engine can run on it.
 OrderedJson scratchCharacter();
 
+// What a character from outside (a file, a backup) lacks of the members every character has, added from scratchCharacter(): the sheet and the
+// rules read those without checking for them. What it has, and members this app does not know, stay as they are; its id is never made up.
+void completeCharacterShape(OrderedJson& entity);
+
 // `type` is "feat", "item", "class", "subclass", "race" or "background"; `record` is the compiled record the builder would save.
 // `catalog` supplies item definitions; the record itself is laid over it for the test (an unsaved item is not in the library).
 // `level` is the level of the scratch character, 1 to 20: a class or subclass then contributes its levels up to it, and what depends on the

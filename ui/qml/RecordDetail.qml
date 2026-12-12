@@ -35,6 +35,7 @@ Item {
                     Layout.rightMargin: Theme.space13
                     spacing: Theme.space5
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: root.detail.title || ""
                         color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineLarge; font.weight: Font.DemiBold
@@ -47,7 +48,7 @@ Item {
                         radius: Theme.radiusFull
                         color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.16)
                         border.color: root.accent
-                        Text { id: chipText; anchors.centerIn: parent; text: root.detail.chip || ""; color: root.accent; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
+                        Text { textFormat: Text.PlainText; id: chipText; anchors.centerIn: parent; text: root.detail.chip || ""; color: root.accent; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                     }
                     PushButton {
                         visible: !root.detail.homebrew
@@ -106,7 +107,7 @@ Item {
                                 anchors.margins: Theme.space6
                                 spacing: Theme.space2
                                 Label { text: tile.modelData.label.toUpperCase(); color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
-                                Text { Layout.fillWidth: true; text: tile.modelData.value; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap }
+                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: tile.modelData.value; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap }
                             }
                         }
                     }
@@ -134,8 +135,8 @@ Item {
                                 anchors.centerIn: parent
                                 spacing: Theme.space1
                                 Label { anchors.horizontalCenter: parent.horizontalCenter; text: score.modelData.label; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
-                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: score.modelData.value; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontTitleSmall }
-                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: score.modelData.note; color: Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
+                                Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: score.modelData.value; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontTitleSmall }
+                                Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: score.modelData.note; color: Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
                             }
                         }
                     }
@@ -176,7 +177,7 @@ Item {
                             radius: Theme.radiusFull
                             color: Theme.surfaceHigh
                             border.color: modelData === "Homebrew" ? Theme.goldDim : Theme.border
-                            Text { id: tagText; anchors.centerIn: parent; text: parent.modelData; color: parent.modelData === "Homebrew" ? Theme.gold : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
+                            Text { textFormat: Text.PlainText; id: tagText; anchors.centerIn: parent; text: parent.modelData; color: parent.modelData === "Homebrew" ? Theme.gold : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                         }
                     }
                 }

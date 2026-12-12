@@ -36,8 +36,11 @@ struct LevelRules {
     // `multiclassPrerequisites`; the book asks for it). Creation does not hold a character to it: it tells (multiclassLacks) and the character is made.
     bool multiclassPrerequisites = true;
     // true: a half caster from the 2024 rules (its class record's ruleset is dnd5e-2024) counts half its levels rounded up toward a multiclass
-    // character's spell slots (SRD 5.2.1); a 2014 one rounds down either way. false is the rule before level_up revision 4 and the phone app's.
+    // character's spell slots (SRD 5.2.1); a 2014 one rounds down either way. false is the rule before level_up revision 4.
     bool halfCastersRoundUp = true;
+    // true: a character of several classes of which only one casts (Pact Magic aside) has that class's own slots at its own level (SRD 5.1 and 5.2.1);
+    // false is the rule before level_up revision 5: the combined table for any two classes.
+    bool soleCasterOwnTable = true;
 };
 
 // One roll of a hit die (1 to `die`), on the caller's generator; 0 for no such die. A table that rolls its hit points rolls this for each level after the first.

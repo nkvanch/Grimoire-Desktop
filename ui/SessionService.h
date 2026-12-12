@@ -11,6 +11,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 class QTcpServer;
 class QTcpSocket;
@@ -33,7 +34,7 @@ class SessionService : public QObject {
     // and a hotspot this computer makes are all there; the room opens on the one chosen, or the first (RoomAddress.h)
     Q_PROPERTY(QVariantList addresses READ addresses NOTIFY changed)
     Q_PROPERTY(QString chosenAddress READ chosenAddress NOTIFY changed)
-    // the sealed transport (LIVE-SEC-003): how many of the people connected are not on a protected connection (the phone app cannot protect its connection yet), and whether
+    // the sealed transport (LIVE-SEC-003): how many of the people connected are not on a protected connection (an older app that cannot protect it), and whether
     // the room turns such connections away. Set before the room is opened.
     Q_PROPERTY(int unprotected READ unprotected NOTIFY changed)
     Q_PROPERTY(bool requireProtection READ requireProtection WRITE setRequireProtection NOTIFY changed)
@@ -82,7 +83,16 @@ public:
     void setPortForTests(int port) { portForTests_ = port; }
     void setPerAddressForTests(int count) { perAddressForTests_ = count; }
     void setAddressesForTests(const QString& addresses) { addressesForTests_ = addresses; }
+    void setRoomFileForTests(const QString& path) { roomFileForTests_ = path; }
+    void setMaxUnsentBytesForTests(qint64 bytes) {
+        maxUnsentBytes_ = bytes > 0 ? bytes : kMaxUnsentBytes;
+    }   // 0: the real limit   // this room's own file, as on a computer of its own (empty: as usual)
     QString addressesForTests() const { return addressesForTests_; }
+    // Tests only: a second room service beside the app's own, for the old host of a takeover while the app's own becomes the new room through its
+    // co-host (the old and the new host are one object in the app); and that host's computer dropping off the network, its room going on in memory.
+    static SessionService* createForTests(QObject* parent) { return new SessionService(parent); }
+    void dropNetworkForTests();
+    bool listenAgainForTests();   // back on the network after dropNetworkForTests: the room listens again on its port, as it was
     // which network to open the room on; one this computer is not on is ignored. Takes effect when the room is opened. The room takes connections that
     // arrive on that network (and from this computer itself) and no others: see accept().
     Q_INVOKABLE void chooseAddress(const QString& address) {
@@ -127,6 +137,7 @@ public:
                   const QString& nickname, const QStringList& capabilities);
     // the old host, once its room was taken over: close it here and join the new one as the participant it was, bringing back what it hid
     Q_INVOKABLE void joinTakenOverRoom();
+    void closeForGood();   // the room goes on elsewhere: closed, and its file deleted so it is not offered to be opened again
 
     // any op of the DM's, by kind and fields (the protocol's dm.* ops); returns "" when it was applied, else why not
     Q_INVOKABLE QString dmOp(const QString& kind, const QVariantMap& fields);
@@ -134,9 +145,10 @@ public:
     // device's key and from this device's (decision 3); "" or why not, in words
     Q_INVOKABLE QString sendPrep(const QString& participantId, const QString& envelope);
     // the linked campaign's DM device (decision 2): seated as DM when it joins while no one holds dm. Empty: none.
-    Q_INVOKABLE void setCampaignDmDevice(const QString& deviceId);
+    Q_INVOKABLE void setCampaignDmDevice(const QString& deviceId, const QString& deviceKey = QString());
     // the device a participant said it is; empty when it said none (for the campaign to remember the DM the host seats)
     Q_INVOKABLE QString deviceIdOf(const QString& participantId) const;
+    Q_INVOKABLE QString deviceKeyOf(const QString& participantId) const;   // the key its hello gave, "" when none
     // the connected participant that plays this character, or ""
     QString participantFor(const QString& characterId) const;
     // asks that player to take changes to their character: they accept, modify or refuse on their phone. "" when sent, else why not.
@@ -170,9 +182,13 @@ private:
     QString takenOverBy_;
     int aloneTicks_ = 0;   // seconds the room has had guests before and has none now
     bool hadGuests_ = false;
+    bool comebackAwaited_ = false;   // the co-host was found alone where it went, and given time to come back by itself
+    // where the co-host said it would be, as it was the last second this room had guests: the room forgets its co-host as soon as that one's
+    // connection drops, which is exactly when the old host needs to know where it went
+    std::optional<grimoire::OrderedJson> lastCohost_;
     QTcpSocket* probe_ = nullptr;
     void keepRoom();
-    static QString roomFile();
+    QString roomFile() const;
     void applyBridge();
     std::vector<grimoire::HostAddress> candidateAddresses() const;
 
@@ -191,6 +207,9 @@ private:
     int portForTests_ = -1;
     int perAddressForTests_ = -1;
     QString addressesForTests_;
+    QString roomFileForTests_;
+    static constexpr qint64 kMaxUnsentBytes = 16 * 1024 * 1024;   // what may wait for one device that does not read (audit finding 18)
+    qint64 maxUnsentBytes_ = kMaxUnsentBytes;
     int port_ = 7743;
     QVariantList participants_;
     int needsAttention_ = 0;

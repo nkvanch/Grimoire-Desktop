@@ -13,7 +13,7 @@ Card {
 
     function openAdd() {
         searchField.text = ""
-        results.model = root.character.findItems("")
+        results.model = root.character.bag.findItems("")
         addDialog.open()
         searchField.forceActiveFocus()
     }
@@ -31,9 +31,9 @@ Card {
             spacing: Theme.space5
             Label { text: "EQUIPMENT"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
             Label {
-                visible: root.character.attunedCount > 0 || root.character.attunementLimit !== 3
-                text: "Attuned " + root.character.attunedCount + " / " + root.character.attunementLimit
-                color: root.character.attunedCount >= root.character.attunementLimit ? Theme.gold : Theme.muted
+                visible: root.character.bag.attunedCount > 0 || root.character.bag.attunementLimit !== 3
+                text: "Attuned " + root.character.bag.attunedCount + " / " + root.character.bag.attunementLimit
+                color: root.character.bag.attunedCount >= root.character.bag.attunementLimit ? Theme.gold : Theme.muted
                 font.pixelSize: Theme.fontBody
             }
             PushButton { text: "Add item…"; implicitHeight: 26; onClicked: root.openAdd() }
@@ -56,7 +56,7 @@ Card {
                     FieldInput {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 28
-                        text: String(root.character.coins[coin.modelData.k])
+                        text: String(root.character.bag.coins[coin.modelData.k])
                         color: Theme.text
                         font.family: Theme.fontMono
                         font.pixelSize: Theme.fontBodyLarge
@@ -67,14 +67,14 @@ Card {
                         inputMethodHints: Qt.ImhDigitsOnly
                         validator: IntValidator { bottom: 0; top: 99999999 }
                         background: Rectangle { color: Theme.field; radius: Theme.radiusMd; border.color: parent.activeFocus ? Theme.gold : Theme.border }
-                        onEditingFinished: root.character.setCoin(coin.modelData.k, parseInt(text) || 0)
+                        onEditingFinished: root.character.bag.setCoin(coin.modelData.k, parseInt(text) || 0)
                     }
                 }
             }
         }
 
         Label {
-            visible: root.character.inventory.length === 0
+            visible: root.character.bag.inventory.length === 0
             Layout.fillWidth: true
             text: "Nothing yet. Add an item, or equip one that came with the class."
             color: Theme.dim
@@ -84,7 +84,7 @@ Card {
         }
 
         Repeater {
-            model: root.character.inventory
+            model: root.character.bag.inventory
             delegate: Rectangle {
                 id: row
                 required property var modelData
@@ -120,6 +120,7 @@ Card {
                                 spacing: Theme.space4
                                 Label { text: row.modelData.name; textFormat: Text.PlainText; font.weight: Font.Medium; elide: Text.ElideRight; Layout.maximumWidth: 250 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     visible: row.modelData.quantity > 1
                                     text: "×" + row.modelData.quantity
                                     color: Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge
@@ -143,7 +144,7 @@ Card {
                                     pills: true
                                     options: modelData.options
                                     value: modelData.active
-                                    onPicked: (id) => { root.character.setMode(modelData.key, id) }
+                                    onPicked: (id) => { root.character.play.setMode(modelData.key, id) }
                                 }
                             }
                         }
@@ -169,12 +170,12 @@ Card {
                             PushButton {
                                 visible: row.modelData.stackable && !row.modelData.worn
                                 text: "−"; width: 28; implicitHeight: 26
-                                onClicked: root.character.changeQuantity(row.modelData.itemId, -1, row.modelData.instanceId)
+                                onClicked: root.character.bag.changeQuantity(row.modelData.itemId, -1, row.modelData.instanceId)
                             }
                             PushButton {
                                 visible: row.modelData.stackable && !row.modelData.worn
                                 text: "+"; width: 28; implicitHeight: 26
-                                onClicked: root.character.changeQuantity(row.modelData.itemId, 1, row.modelData.instanceId)
+                                onClicked: root.character.bag.changeQuantity(row.modelData.itemId, 1, row.modelData.instanceId)
                             }
                         }
                         Item {
@@ -186,7 +187,7 @@ Card {
                                 anchors.fill: parent
                                 text: row.modelData.attuned ? "End attunement" : "Attune"
                                 implicitHeight: 26
-                                onClicked: root.character.toggleAttunement(row.modelData.itemId, row.modelData.instanceId)
+                                onClicked: root.character.bag.toggleAttunement(row.modelData.itemId, row.modelData.instanceId)
                             }
                         }
                         PushButton {
@@ -201,12 +202,12 @@ Card {
                             onClicked: {
                                 if (row.modelData.worn) {
                                     root.previewRequested("Put away " + row.modelData.name,
-                                                           root.character.previewUnequip(row.modelData.itemId, row.modelData.instanceId),
-                                                           () => { root.character.unequip(row.modelData.itemId, row.modelData.instanceId) })
+                                                           root.character.bag.previewUnequip(row.modelData.itemId, row.modelData.instanceId),
+                                                           () => { root.character.bag.unequip(row.modelData.itemId, row.modelData.instanceId) })
                                 } else {
                                     root.previewRequested("Equip " + row.modelData.name,
-                                                           root.character.previewEquip(row.modelData.itemId, row.modelData.instanceId),
-                                                           () => { root.character.equip(row.modelData.itemId, row.modelData.instanceId) })
+                                                           root.character.bag.previewEquip(row.modelData.itemId, row.modelData.instanceId),
+                                                           () => { root.character.bag.equip(row.modelData.itemId, row.modelData.instanceId) })
                                 }
                             }
                         }
@@ -215,13 +216,13 @@ Card {
                             text: row.modelData.worn ? "Put away" : "Equip"
                             implicitHeight: 26
                             primary: !row.modelData.worn && row.modelData.kind !== "Gear"
-                            onClicked: row.modelData.worn ? root.character.unequip(row.modelData.itemId, row.modelData.instanceId)
-                                                          : root.character.equip(row.modelData.itemId, row.modelData.instanceId)
+                            onClicked: row.modelData.worn ? root.character.bag.unequip(row.modelData.itemId, row.modelData.instanceId)
+                                                          : root.character.bag.equip(row.modelData.itemId, row.modelData.instanceId)
                         }
                         PushButton {
                             width: 28
                             text: "✕"; implicitHeight: 26
-                            onClicked: root.character.removeItem(row.modelData.itemId, row.modelData.instanceId)
+                            onClicked: root.character.bag.removeItem(row.modelData.itemId, row.modelData.instanceId)
                         }
                     }
                 }
@@ -249,17 +250,17 @@ Card {
                 objectName: "loadoutSave"
                 text: "Save current as…"; implicitHeight: 28
                 enabled: loadoutNameField.text.trim().length > 0
-                onClicked: { root.character.saveLoadout(loadoutNameField.text.trim()); loadoutNameField.text = "" }
+                onClicked: { root.character.bag.saveLoadout(loadoutNameField.text.trim()); loadoutNameField.text = "" }
             }
         }
         Label {
             objectName: "noLoadouts"
-            visible: root.character.loadouts.length === 0
+            visible: root.character.bag.loadouts.length === 0
             text: "No loadouts saved yet."
             color: Theme.dim; font.pixelSize: Theme.fontBody
         }
         Repeater {
-            model: root.character.loadouts
+            model: root.character.bag.loadouts
             delegate: RowLayout {
                 id: loadoutRow
                 objectName: "loadoutRow"
@@ -275,8 +276,8 @@ Card {
                         color: Theme.dim; font.pixelSize: Theme.fontLabel
                     }
                 }
-                PushButton { text: "Apply"; implicitHeight: 26; onClicked: root.character.applyLoadout(loadoutRow.modelData.id) }
-                PushButton { objectName: "loadoutDelete"; text: "✕"; implicitHeight: 26; onClicked: root.character.deleteLoadout(loadoutRow.modelData.id) }
+                PushButton { text: "Apply"; implicitHeight: 26; onClicked: root.character.bag.applyLoadout(loadoutRow.modelData.id) }
+                PushButton { objectName: "loadoutDelete"; text: "✕"; implicitHeight: 26; onClicked: root.character.bag.deleteLoadout(loadoutRow.modelData.id) }
             }
         }
     }
@@ -300,7 +301,7 @@ Card {
 
         contentItem: ColumnLayout {
             spacing: Theme.space6
-            Text { text: "Add an item"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineSmall; font.weight: Font.DemiBold }
+            Text { textFormat: Text.PlainText; text: "Add an item"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineSmall; font.weight: Font.DemiBold }
             FieldInput {
                 id: searchField
                 Layout.fillWidth: true
@@ -312,7 +313,7 @@ Card {
                 font.pixelSize: Theme.fontEmphasis
                 font.family: Theme.fontUi
                 background: Rectangle { color: Theme.field; radius: Theme.radiusLg; border.color: searchField.activeFocus ? Theme.gold : Theme.border }
-                onTextEdited: results.model = root.character.findItems(text)
+                onTextEdited: results.model = root.character.bag.findItems(text)
             }
             ListView {
                 id: results
@@ -342,7 +343,7 @@ Card {
                         anchors.fill: parent
                         hoverEnabled: true
                         name: "Add " + itemRow.modelData.name
-                        onClicked: { root.character.addItem(itemRow.modelData.id); addDialog.close() }
+                        onClicked: { root.character.bag.addItem(itemRow.modelData.id); addDialog.close() }
                     }
                 }
             }

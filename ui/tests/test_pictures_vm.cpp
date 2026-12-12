@@ -174,15 +174,15 @@ TEST_CASE("a choice's options and the feat list carry their records' pictures", 
                            {"backgroundId", "acolyte"},
                            {"level", 1},
                            {"stats", QVariantMap{{"str", 10}, {"dex", 14}, {"con", 13}, {"int", 15}, {"wis", 12}, {"cha", 8}}}};
-        REQUIRE(vm.createNew(wizard).isEmpty());
+        REQUIRE(vm.creation()->createNew(wizard).isEmpty());
         bool sawOption = false;
-        for (const QVariant& c : vm.property("pendingChoices").toList())
+        for (const QVariant& c : vm.progression()->property("pendingChoices").toList())
             for (const QVariant& o : c.toMap().value("options").toList())
                 if (o.toMap().value("id").toString() == QStringLiteral("hb_pictured_spark"))
                     sawOption = o.toMap().value("imageUri").toString() == QString::fromStdString(icon);
         CHECK(sawOption);
         bool sawFeat = false;
-        for (const QVariant& f : vm.featList())
+        for (const QVariant& f : vm.progression()->featList())
             if (f.toMap().value("id").toString() == QStringLiteral("hb_pictured_feat"))
                 sawFeat = f.toMap().value("imageUri").toString() == QString::fromStdString(icon);
         CHECK(sawFeat);
@@ -266,7 +266,7 @@ TEST_CASE("a detail picture without its icon is no picture, and is dropped on sa
                                               {"imageDetailUri", "data:image/png;base64,BBBB"}});
     ContentService::instance().reloadHomebrew();
     CharacterViewModel cvm;
-    CHECK(cvm.creationDetail(QStringLiteral("species"), QStringLiteral("hb_orphan")).value("imageDetailUri").toString().isEmpty());
+    CHECK(cvm.creation()->creationDetail(QStringLiteral("species"), QStringLiteral("hb_orphan")).value("imageDetailUri").toString().isEmpty());
     store->remove("race", "hb_orphan");
     ContentService::instance().reloadHomebrew();
 }
@@ -318,11 +318,11 @@ TEST_CASE("the bag shows an item's picture only when it is a picture", "[picture
                          {"backgroundId", "acolyte"},
                          {"level", 1},
                          {"stats", QVariantMap{{"str", 15}, {"dex", 12}, {"con", 14}, {"int", 8}, {"wis", 10}, {"cha", 10}}}};
-        REQUIRE(vm.createNew(spec).isEmpty());
-        vm.addItem(QStringLiteral("hb_junk_item"));
-        vm.addItem(QStringLiteral("hb_real_item"));
+        REQUIRE(vm.creation()->createNew(spec).isEmpty());
+        vm.bag()->addItem(QStringLiteral("hb_junk_item"));
+        vm.bag()->addItem(QStringLiteral("hb_real_item"));
         QString junk = QStringLiteral("unset"), real;
-        for (const QVariant& row : vm.property("inventory").toList()) {
+        for (const QVariant& row : vm.bag()->property("inventory").toList()) {
             const QVariantMap m = row.toMap();
             if (m.value("itemId").toString() == QStringLiteral("hb_junk_item")) junk = m.value("imageUri").toString();
             if (m.value("itemId").toString() == QStringLiteral("hb_real_item")) real = m.value("imageUri").toString();

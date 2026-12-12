@@ -32,7 +32,7 @@ std::vector<QQuickItem*> plusButtons(const App& app) {
     return found;
 }
 
-QVariantMap scoresOf(QQuickItem* builder) { return builder->property("scores").toMap(); }
+QVariantMap scoresOf(QObject* flow) { return flow->property("scores").toMap(); }
 
 void buy(App& app, int tile, int times) {
     for (int i = 0; i < times; ++i) app.click(plusButtons(app).at(static_cast<size_t>(tile)));
@@ -42,8 +42,8 @@ void buy(App& app, int tile, int times) {
 
 TEST_CASE("the Builder buys ability scores on the table the chosen house rules set", "[app][pointbuy]") {
     App app(QUrl(), QStringLiteral("builder"));
-    QQuickItem* builder = app.wait("builderPage");
-    auto* vm = qobject_cast<CharacterViewModel*>(builder->property("character").value<QObject*>());
+    QObject* flow = builderFlow(app);
+    auto* vm = qobject_cast<CharacterViewModel*>(flow->property("character").value<QObject*>());
     REQUIRE(vm != nullptr);
 
     // a set of house rules kept on this computer, with 32 points to spend
@@ -53,18 +53,18 @@ TEST_CASE("the Builder buys ability scores on the table the chosen house rules s
     draft.insert("name", "Heroic");
     draft.insert("baseRulesetId", "dnd5e-2014");
     draft.insert("customRules", customRules);
-    REQUIRE(vm->saveRuleProfile(QString(), draft).value("ok").toBool());
+    REQUIRE(vm->rules()->saveRuleProfile(QString(), draft).value("ok").toBool());
 
     // the page learns of it when its first step is shown again, as it is after a visit to another page
-    builder->setProperty("stepId", "species");
+    flow->setProperty("stepId", "species");
     pump(100);
-    builder->setProperty("stepId", "basics");
+    flow->setProperty("stepId", "basics");
     pump(200);
     REQUIRE(app.shown("ruleProfileChips"));
     app.clickIn("ruleProfileChips", QStringLiteral("Heroic"));
-    CHECK(builder->property("ruleProfileId").toString() == vm->ruleProfiles().last().toMap().value("id").toString());
+    CHECK(flow->property("ruleProfileId").toString() == vm->rules()->ruleProfiles().last().toMap().value("id").toString());
 
-    builder->setProperty("stepId", "scores");
+    flow->setProperty("stepId", "scores");
     pump(200);
     app.clickText(QStringLiteral("Point buy"));
     REQUIRE(app.text("pointBuyBudget") == QStringLiteral("0 / 32 points"));
@@ -76,7 +76,7 @@ TEST_CASE("the Builder buys ability scores on the table the chosen house rules s
     buy(app, 3, 4);
     buy(app, 4, 3);
     CHECK(app.text("pointBuyBudget") == QStringLiteral("32 / 32 points"));
-    const QVariantMap spread = scoresOf(builder);
+    const QVariantMap spread = scoresOf(flow);
     CHECK(spread.value("str").toInt() == 15);
     CHECK(spread.value("dex").toInt() == 15);
     CHECK(spread.value("con").toInt() == 14);
@@ -86,24 +86,24 @@ TEST_CASE("the Builder buys ability scores on the table the chosen house rules s
 
     // one more point is 33: the window does not take the step
     buy(app, 5, 1);
-    CHECK(scoresOf(builder).value("cha").toInt() == 8);
+    CHECK(scoresOf(flow).value("cha").toInt() == 8);
     CHECK(app.text("pointBuyBudget") == QStringLiteral("32 / 32 points"));
-    CHECK(builder->property("scoresValid").toBool());
+    CHECK(flow->property("scoresValid").toBool());
 
     // back to the book's table, where that spread costs too much: the buy starts again instead of keeping it
-    builder->setProperty("stepId", "basics");
+    flow->setProperty("stepId", "basics");
     pump(200);
     app.clickIn("ruleProfileChips", QStringLiteral("As written"));
-    builder->setProperty("stepId", "scores");
+    flow->setProperty("stepId", "scores");
     pump(200);
     CHECK(app.text("pointBuyBudget") == QStringLiteral("0 / 27 points"));
-    CHECK(scoresOf(builder).value("str").toInt() == 8);
+    CHECK(scoresOf(flow).value("str").toInt() == 8);
 }
 
 namespace {
 
-bool offersStep(QQuickItem* builder, const QString& id) {
-    for (const QVariant& s : builder->property("steps").toList()) {
+bool offersStep(QObject* flow, const QString& id) {
+    for (const QVariant& s : flow->property("steps").toList()) {
         if (s.toMap().value("id").toString() == id) return true;
     }
     return false;
@@ -114,7 +114,7 @@ QString saveHouseRules(CharacterViewModel* vm, const QString& name, const QVaria
     draft.insert("name", name);
     draft.insert("baseRulesetId", "dnd5e-2014");
     draft.insert("customRules", customRules);
-    const QVariantMap saved = vm->saveRuleProfile(QString(), draft);
+    const QVariantMap saved = vm->rules()->saveRuleProfile(QString(), draft);
     REQUIRE(saved.value("ok").toBool());
     return saved.value("id").toString();
 }
@@ -123,8 +123,8 @@ QString saveHouseRules(CharacterViewModel* vm, const QString& name, const QVaria
 
 TEST_CASE("the Builder offers the feats step at the first level only to a table with a free feat", "[app][effectiverules][feats]") {
     App app(QUrl(), QStringLiteral("builder"));
-    QQuickItem* builder = app.wait("builderPage");
-    auto* vm = qobject_cast<CharacterViewModel*>(builder->property("character").value<QObject*>());
+    QObject* flow = builderFlow(app);
+    auto* vm = qobject_cast<CharacterViewModel*>(flow->property("character").value<QObject*>());
     REQUIRE(vm != nullptr);
 
     QVariantMap free;
@@ -136,67 +136,67 @@ TEST_CASE("the Builder offers the feats step at the first level only to a table 
     const QString noFeatsId = saveHouseRules(vm, "No feats", freeButNoFeats);
 
     auto choose = [&](const QString& label) {
-        builder->setProperty("stepId", "species");
+        flow->setProperty("stepId", "species");
         pump(100);
-        builder->setProperty("stepId", "basics");
+        flow->setProperty("stepId", "basics");
         pump(200);
         app.clickIn("ruleProfileChips", label);
     };
 
     // as written, first level: nothing to decide about feats yet
-    CHECK_FALSE(offersStep(builder, "feats"));
+    CHECK_FALSE(offersStep(flow, "feats"));
     // a table that gives a free feat
     choose(QStringLiteral("Free feat"));
-    CHECK(builder->property("ruleProfileId").toString() == freeId);
-    CHECK(offersStep(builder, "feats"));
+    CHECK(flow->property("ruleProfileId").toString() == freeId);
+    CHECK(offersStep(flow, "feats"));
     // the same rule on a table without feats: nothing to give
     choose(QStringLiteral("No feats"));
-    CHECK(builder->property("ruleProfileId").toString() == noFeatsId);
-    CHECK_FALSE(offersStep(builder, "feats"));
+    CHECK(flow->property("ruleProfileId").toString() == noFeatsId);
+    CHECK_FALSE(offersStep(flow, "feats"));
     // back to as written, but a character that starts higher may have improvements and feats to decide
     choose(QStringLiteral("As written"));
-    CHECK_FALSE(offersStep(builder, "feats"));
+    CHECK_FALSE(offersStep(flow, "feats"));
     // before the draft exists, core says whether the chosen class and level open an improvement (MIG-009): not "any level above the first"
-    builder->setProperty("classId", "fighter");
-    builder->setProperty("level", 3);
+    flow->setProperty("classId", "fighter");
+    flow->setProperty("level", 3);
     pump(100);
-    CHECK_FALSE(offersStep(builder, "feats"));   // levels 2 and 3 give no improvement
-    builder->setProperty("level", 4);
+    CHECK_FALSE(offersStep(flow, "feats"));   // levels 2 and 3 give no improvement
+    flow->setProperty("level", 4);
     pump(100);
-    CHECK(offersStep(builder, "feats"));
-    builder->setProperty("classId", "");
+    CHECK(offersStep(flow, "feats"));
+    flow->setProperty("classId", "");
     pump(100);
-    CHECK_FALSE(offersStep(builder, "feats"));   // no class yet, so nothing can be said about its improvements
+    CHECK_FALSE(offersStep(flow, "feats"));   // no class yet, so nothing can be said about its improvements
     // a table that gives a bonus feat at every level has one at the first
     QVariantMap bonus;
     bonus.insert("bonusFeatEveryLevel", true);
     saveHouseRules(vm, "Bonus feats", bonus);
     choose(QStringLiteral("Bonus feats"));
-    builder->setProperty("classId", "fighter");
-    builder->setProperty("level", 1);
+    flow->setProperty("classId", "fighter");
+    flow->setProperty("level", 1);
     pump(100);
-    CHECK(offersStep(builder, "feats"));
+    CHECK(offersStep(flow, "feats"));
 }
 
 // ── MIG-019: the Builder reads the ruleset's words and stages from its declaration ───────────────────────────────────────────────
 
 TEST_CASE("the Builder calls the origin by the ruleset's own word and walks the ruleset's stages", "[app][ruleset][mig019]") {
     App app(QUrl(), QStringLiteral("builder"));
-    QQuickItem* builder = app.wait("builderPage");
+    QObject* flow = builderFlow(app);
     pump(200);
 
     auto labels = [&]() {
         QStringList out;
-        for (const QVariant& s : builder->property("steps").toList()) out << s.toMap().value("label").toString();
+        for (const QVariant& s : flow->property("steps").toList()) out << s.toMap().value("label").toString();
         return out;
     };
-    builder->setProperty("rulesetId", "dnd5e-2014");
+    flow->setProperty("rulesetId", "dnd5e-2014");
     pump(100);
-    CHECK(builder->property("speciesWord").toString() == QStringLiteral("Race"));
+    CHECK(flow->property("speciesWord").toString() == QStringLiteral("Race"));
     CHECK(labels().contains(QStringLiteral("Race")));
-    builder->setProperty("rulesetId", "dnd5e-2024");
+    flow->setProperty("rulesetId", "dnd5e-2024");
     pump(100);
-    CHECK(builder->property("speciesWord").toString() == QStringLiteral("Species"));
+    CHECK(flow->property("speciesWord").toString() == QStringLiteral("Species"));
     CHECK(labels().contains(QStringLiteral("Species")));
     CHECK_FALSE(labels().contains(QStringLiteral("Race")));
     // the stages come in the declared order

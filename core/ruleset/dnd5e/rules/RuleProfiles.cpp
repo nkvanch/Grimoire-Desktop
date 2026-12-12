@@ -2,6 +2,8 @@
 #include "core/io/JsonMembers.h"
 #include "core/ruleset/dnd5e/Dnd5eFacts.h"
 #include "core/ruleset/dnd5e/Dnd5eRulesets.h"
+#include "core/ruleset/dnd5e/SpellProgression.h"
+#include "core/ruleset/dnd5e/rules/DependencyLockRules.h"
 
 #include <algorithm>
 #include <map>
@@ -67,10 +69,13 @@ int numberAt(const OrderedJson& customRules, const std::string& key, int fallbac
 } // namespace
 
 std::vector<RuleProfile> builtinRuleProfiles() {
-    // one preset for each edition this build declares, its rules as written
-    std::vector<RuleProfile> out;
-    for (const OrderedJson& doc : dnd5eRulesetDocuments()) out.push_back(preset(textMember(doc, "id"), textMember(doc, "label") + ", as written"));
-    return out;
+    // one preset for each edition this build declares, its rules as written; the declarations are compiled in, so they are read once
+    static const std::vector<RuleProfile> presets = [] {
+        std::vector<RuleProfile> out;
+        for (const OrderedJson& doc : dnd5eRulesetDocuments()) out.push_back(preset(textMember(doc, "id"), textMember(doc, "label") + ", as written"));
+        return out;
+    }();
+    return presets;
 }
 
 bool isPresetProfileId(const std::string& id) { return id.rfind("preset-", 0) == 0; }
@@ -133,6 +138,9 @@ bool isRuleProfileCompatible(const RuleProfile& profile, const std::string& char
 EffectiveRules resolveEffectiveRules(const OrderedJson& entity, const std::vector<RuleProfile>& profiles, const std::string& fallbackHpMode) {
     EffectiveRules out;
     out.hpMode = fallbackHpMode.empty() ? "fixed" : fallbackHpMode;
+    // the edition's own long rest (a house rule can only add to it); a character pinned to an earlier long rest keeps the half it was resolved with
+    out.fullHitDiceOnLongRest = dnd5e::editionRule(textMember(entity, "rulesetId"), "longRestRestoresAllHitDice") &&
+                                operationRevisionAtLeast(entity, "dnd5e.long_rest", kLongRestAllHitDiceRevision);
 
     const std::string profileId = textMember(entity, "customRuleProfileId");
     if (profileId.empty()) return out;
@@ -161,7 +169,7 @@ EffectiveRules resolveEffectiveRules(const OrderedJson& entity, const std::vecto
     out.bonusFeatEveryLevel = boolAt(customRules, "bonusFeatEveryLevel", false);
 
     // every other setting lives under customRules too, and a missing or malformed value is the catalog default
-    out.fullHitDiceOnLongRest = boolAt(customRules, "fullHitDiceOnLongRest", false);
+    out.fullHitDiceOnLongRest = out.fullHitDiceOnLongRest || boolAt(customRules, "fullHitDiceOnLongRest", false);
     out.deathSavesPersist = boolAt(customRules, "deathSavesPersist", false);
     out.skillOverlapMode = choiceAt(customRules, "skillOverlapMode", {"replacement", "warn"}, "replacement");
     out.asiMode = choiceAt(customRules, "asiMode", {"asi_or_feat", "asi_only", "feat_only", "both"}, "asi_or_feat");
@@ -330,7 +338,7 @@ bool setCharacterRuleProfile(CharacterDocument& character, const std::string& pr
 }
 
 void clearCharacterRuleProfile(CharacterDocument& character) {
-    // erased, not nulled: every reader treats "absent" as "no profile selected" (entity.value("customRuleProfileId", "")),
+    // erased, not nulled: every reader treats "absent" as "no profile selected" (textMember(entity, "customRuleProfileId", "")),
     // matching mobile's own optional (not nullable) Entity.customRuleProfileId field
     character.entity().erase("customRuleProfileId");
 }

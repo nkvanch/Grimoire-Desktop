@@ -17,7 +17,7 @@ C.Popup {
     closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutside
 
     function openDialog() {
-        check = character.hitPointCheck()
+        check = character.edits.hitPointCheck()
         open()
     }
 
@@ -27,7 +27,7 @@ C.Popup {
     contentItem: ColumnLayout {
         objectName: "hitPointRecalcBody"
         spacing: Theme.space6
-        Text { text: "Hit points from the levels"; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold }
+        Text { textFormat: Text.PlainText; text: "Hit points from the levels"; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold }
         Label {
             objectName: "hitPointRecalcText"
             Layout.fillWidth: true
@@ -47,7 +47,7 @@ C.Popup {
                 primary: true
                 text: "Set the maximum"
                 enabled: recalcDialog.check.canRecalculate === true
-                onClicked: { recalcDialog.character.recalculateHitPoints(); recalcDialog.close() }
+                onClicked: { recalcDialog.character.edits.recalculateHitPoints(); recalcDialog.close() }
             }
         }
     }

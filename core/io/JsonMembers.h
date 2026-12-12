@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 
 #include <climits>
+#include <cstdint>
 #include <string>
 
 namespace grimoire {
@@ -36,6 +37,15 @@ inline int intMember(const OrderedJson& obj, const char* key, int fallback = 0) 
     const double d = it->get<double>();
     return d >= static_cast<double>(INT_MAX) ? INT_MAX : d <= static_cast<double>(INT_MIN) ? INT_MIN : static_cast<int>(d);
 }
+// The same for a number that needs 64 bits (a time in milliseconds).
+inline int64_t longMember(const OrderedJson& obj, const char* key, int64_t fallback = 0) {
+    if (!obj.is_object()) return fallback;
+    const auto it = obj.find(key);
+    if (it == obj.end() || !it->is_number()) return fallback;
+    if (it->is_number_integer()) return it->get<int64_t>();   // exact: a double carries 53 bits
+    const double d = it->get<double>();
+    return d >= 9.2e18 ? INT64_MAX : d <= -9.2e18 ? INT64_MIN : static_cast<int64_t>(d);
+}
 
 // An object or array member, or null when it is missing, of another kind, or `obj` is not an object.
 inline const OrderedJson* objectMember(const OrderedJson& obj, const char* key) {
@@ -47,6 +57,30 @@ inline const OrderedJson* arrayMember(const OrderedJson& obj, const char* key) {
     if (!obj.is_object()) return nullptr;
     const auto it = obj.find(key);
     return it != obj.end() && it->is_array() ? &*it : nullptr;
+}
+
+// The member whatever its kind, for data whose kind the caller checks itself: a pointer, or null when it is missing or `obj` is not an object;
+// or the member itself, or a null value.
+inline const OrderedJson* anyMember(const OrderedJson& obj, const char* key) {
+    if (!obj.is_object()) return nullptr;
+    const auto it = obj.find(key);
+    return it != obj.end() ? &*it : nullptr;
+}
+inline const OrderedJson& memberOrNull(const OrderedJson& obj, const char* key) {
+    static const OrderedJson none;
+    const OrderedJson* m = anyMember(obj, key);
+    return m ? *m : none;
+}
+// An array or object member to loop over: the member, or an empty one when it is missing, of another kind, or `obj` is not an object.
+inline const OrderedJson& arrayOrEmpty(const OrderedJson& obj, const char* key) {
+    static const OrderedJson none = OrderedJson::array();
+    const OrderedJson* m = arrayMember(obj, key);
+    return m ? *m : none;
+}
+inline const OrderedJson& objectOrEmpty(const OrderedJson& obj, const char* key) {
+    static const OrderedJson none = OrderedJson::object();
+    const OrderedJson* m = objectMember(obj, key);
+    return m ? *m : none;
 }
 
 // JavaScript truthiness of an object's member, as the phone app reads `if (obj.key)`: missing, null, false, 0 and "" are false; anything else is true.

@@ -294,7 +294,7 @@ TEST_CASE("this app's player joins a table the phone app hosts, follows it, answ
     }
     // a key this app remembers from an earlier case's sealed room on the same port would make it refuse the phone's plain room as "used to be
     // protected and is not now" (the cause of this case failing in the full suite and passing alone, found 2026-11-20); as TestRoom does
-    QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).remove(QStringLiteral("session/roomKey/127.0.0.1:%1").arg(port));
+    QSettings().remove(QStringLiteral("session/roomKey/127.0.0.1:%1").arg(port));
     PhoneRun phone;
     REQUIRE(phone.start(app, config(app, port, "phone-host"), "phone_host.ts"));
     nlohmann::json e;

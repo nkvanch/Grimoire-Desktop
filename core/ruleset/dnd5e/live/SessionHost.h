@@ -31,6 +31,8 @@ constexpr size_t kMaxFrameBytes = 4 * 1024 * 1024;
 constexpr size_t kMaxIdentityChars = 100;
 constexpr int kMaxConnections = 64;   // connections a host serves at once: a table is a handful of people
 constexpr int kMaxConnectionsPerAddress = 8;   // from one remote address: a person's phones and tablet, not a table
+constexpr int kMaxKnownParticipants = 32;   // devices a room remembers, connected or not (the phone's MAX_KNOWN_PARTICIPANTS)
+constexpr int kMaxWaitingSuggestions = 20;   // a player's rule suggestions not yet answered
 constexpr int kMaxOpsHeldAhead = 32;   // operations kept waiting for an earlier one; one numbered further ahead than this is refused
 
 struct Outbound {
@@ -87,11 +89,17 @@ public:
 
     explicit SessionHost(Options options);
 
-    // The device of the linked campaign's DM (decision 2; Campaign::dmDeviceId): a hello that claims it is marked as asking for dm while no one
-    // holds dm (unless the policy is never), for the host to allow. A claimed id is not proof, so it is never seated by itself. Empty: none.
-    void setCampaignDmDevice(const std::string& deviceId) { campaignDmDevice_ = deviceId; }
-    // the device a participant said it is in its hello; none when it said none (never shown to others)
+    // The device of the linked campaign's DM (decision 2; Campaign::dmDeviceId and dmDeviceKey): a hello that claims it is marked as asking for dm while
+    // no one holds dm (unless the policy is never), for the host to allow. A claimed id is not proof, so it seats no one by itself; with the device's key
+    // too, a hello that claims it on a sealed connection is sent a challenge sealed to that key, and the device that answers it is seated at once
+    // (CONTRACTS.md "The campaign's DM device"). Empty: none.
+    void setCampaignDmDevice(const std::string& deviceId, const std::string& deviceKey = std::string()) {
+        campaignDmDevice_ = deviceId;
+        campaignDmKey_ = deviceKey;
+    }
+    // the device a participant said it is in its hello, and its key; none when it said none (never shown to others)
     std::optional<std::string> deviceIdOf(const std::string& participantId) const;
+    std::optional<std::string> deviceKeyOf(const std::string& participantId) const;
 
     // The co-host (decision 2, CONTRACTS.md "The co-host"): who is ready to take the room over, none when no one can. checkCohost re-applies the rule
     // for readiness that lapsed (call it every few seconds); everything else that changes it re-applies it by itself.
@@ -105,8 +113,9 @@ public:
     // whether this participant could be co-host now: connected, sealed, reads the co-host packets, ready, and not the host
     bool canCohost(const std::string& participantId);
 
-    // The Host device's own participant (it is the only one that ever holds the host capability). Returns its token.
-    std::string registerLocalHost(const std::string& id, const std::string& nickname, const std::vector<std::string>& extra = {});
+    // The Host device's own participant (it is the only one that ever holds the host capability). Returns its token. `present`: it takes part
+    // without a connection of its own (the desktop), so it is shown connected from the start; a phone's host joins its room from its own app.
+    std::string registerLocalHost(const std::string& id, const std::string& nickname, const std::vector<std::string>& extra = {}, bool present = false);
 
     // Frames to send and connections to close as a result of each call, in the order the phone app's host sends them.
     std::vector<Outbound> receive(const std::string& conn, const std::string& frame);
@@ -136,6 +145,9 @@ public:
 
 private:
     std::string campaignDmDevice_;
+    std::string campaignDmKey_;   // base64 of the campaign DM device's key, as the campaign keeps it
+    std::map<std::string, std::string> dmChallenges_;   // connection -> the nonce it was challenged with, until it answers once or goes
+    void onDmAnswer(const std::string& conn, const OrderedJson& msg);
     std::string cohostByHand_;   // the co-host the host chose, kept while it can take over
     struct Entry {
         std::optional<std::string> conn;
@@ -158,6 +170,16 @@ private:
     void onSecureHello(const std::string& conn, const OrderedJson& msg);
     OrderedJson packetsAnnounced() const;
     void onHello(const std::string& conn, const OrderedJson& msg);
+    // the two ways onHello takes a participant in, each giving its token; false when it was refused (told, and the connection closed)
+    bool resumeParticipant(const std::string& conn, const OrderedJson& msg, const std::string& pid, const std::string& nickname, const std::string& resumeKey,
+                           std::string& token);
+    bool admitParticipant(const std::string& conn, const OrderedJson& msg, const std::string& pid, const std::string& nickname, const std::string& resumeKey,
+                          std::string& token);
+    bool holdsDm();   // someone in the room holds dm
+    std::optional<std::string> idleParticipant() const;   // the earliest gone device that did nothing here, which a full room may forget
+    bool forgetIdle();   // forgets it, and sends every device its view again; false when there is none
+    bool characterHeldByAnother(const std::string& pid, const std::string& characterId) const;   // a connected player other than pid has it
+    bool claimsCampaignDm(const OrderedJson& msg);   // the hello names the campaign's DM device, and dm is free to ask for
     void onOp(const std::string& participantId, const std::string& conn, const OrderedJson& op);
     void processInOrder(const std::string& participantId, const std::string& conn, const OrderedJson& op);
     OrderedJson execute(const std::string& participantId, const OrderedJson& op);
@@ -179,6 +201,7 @@ private:
     Handled executeEffectsAdded(const std::string& pid, const std::string& kind, const OrderedJson& body, const Reply& done);
     Handled executeEffectsChanged(const std::string& pid, const std::string& kind, const OrderedJson& body, const Reply& done);
     Handled executeRequests(const std::string& pid, const std::string& kind, const OrderedJson& body, const Reply& done);
+    Handled executePersonaAndSuggestions(const std::string& pid, const std::string& kind, const OrderedJson& body, const Reply& done);
     Handled executeRewards(const std::string& pid, const std::string& kind, const OrderedJson& body, const Reply& done);
     OrderedJson* activeEncounter(const OrderedJson& body);
     std::string nicknameOf(const std::string& id);

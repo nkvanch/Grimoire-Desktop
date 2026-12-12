@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <cmath>
 #include <set>
 
 namespace grimoire {
@@ -24,10 +23,6 @@ const OrderedJson& member(const OrderedJson& o, const std::string& key) {
     return it == o.end() ? none : *it;
 }
 std::string shown(const OrderedJson& j) { return j.is_string() ? j.get<std::string>() : j.dump(); }   // as the phone's String(v)
-std::string maxFieldOf(const std::string& field) {
-    if (field.empty()) return "max";
-    return "max" + std::string(1, static_cast<char>(std::toupper(static_cast<unsigned char>(field[0])))) + field.substr(1);
-}
 
 }   // namespace
 
@@ -165,29 +160,6 @@ OrderedJson DmSide::toJson() const {
     out["initiativeDie"] = initiativeDie;
     out["initiativeField"] = initiativeField;
     out["payloadFormat"] = payloadFormat;
-    return out;
-}
-
-OrderedJson playersView(const OrderedJson& thing, const std::string& kind, const DmSide& side) {
-    OrderedJson out = thing;
-    const auto it = side.hidden.find(kind);
-    if (it == side.hidden.end() || !out.is_object()) return out;
-    for (const auto& v : it->second) {
-        if (v.level == "shown") continue;
-        if (v.level == "hidden") {
-            out.erase(v.field);
-            continue;
-        }
-        const OrderedJson value = member(thing, v.field);
-        const OrderedJson max = member(thing, maxFieldOf(v.field));
-        out.erase(maxFieldOf(v.field));
-        if (value.is_number() && max.is_number() && max.get<double>() > 0) {
-            const double now = value.get<double>();
-            out[v.field] = now <= 0 ? "down" : now <= std::floor(max.get<double>() * v.band + 1e-9) ? "bloodied" : "healthy";
-        } else {
-            out.erase(v.field);
-        }
-    }
     return out;
 }
 

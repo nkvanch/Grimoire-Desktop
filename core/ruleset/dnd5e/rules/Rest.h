@@ -26,7 +26,7 @@ void followConModifier(CharacterDocument& character, const ItemCatalog* items = 
 // items and conditions). Every place that puts Constitution into hit points asks this, so a level taken or a recount made in a beast form agrees with the rest.
 int ownConModifier(const CharacterDocument& character, const ItemCatalog* items, bool withGear = true);
 // Ends the concentration the character holds, if any: the features the spell gave go, and the spell and its duration are cleared. The one place it is
-// done (a long rest, casting another concentration spell, ending it by hand, a 2024 incapacitating condition).
+// done (a long rest, casting another concentration spell, ending it by hand, an incapacitating condition).
 void dropConcentration(OrderedJson& entity);
 
 // Entitlement bookkeeping the leveling and choice code shares with the recompute.
@@ -68,8 +68,8 @@ RestResult takeRest(CharacterDocument& character, RestKind kind, const ItemCatal
 // Spends one hit die with the number rolled at the table: heals roll + Constitution modifier (at least 1). `dieSize` is required
 // when two or more sizes are spendable. Refuses (changed = false) when nothing can be spent, naming the restriction (blockedBy) when a person may overrule
 // it: with none left of the die, overruled, the heal is rolled and what is left stays at none (it never goes below).
-// `ownConstitution` (short_rest revision 2): the Constitution modifier is the character's own, as its hit point maximum reads it (ownConModifier, a
-// DM's override included); false is revision 1 and the phone app's, the effects alone.
+// `ownConstitution` (short_rest revision 2): the Constitution modifier is the one the hit point maximum follows (hp.conModApplied: the character's
+// own, a DM's override included); false is revision 1, the effects alone.
 HpChange spendHitDie(CharacterDocument& character, int roll, std::optional<int> dieSize = std::nullopt, const ItemCatalog* items = nullptr,
                      const mechanics::OverruleSet& overrule = {}, bool ownConstitution = true);
 // Spends one hit die without healing, for a player who applies the healing from physical dice.

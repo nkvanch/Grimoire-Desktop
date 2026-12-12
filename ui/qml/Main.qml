@@ -104,8 +104,8 @@ Window {
         PointHandler { acceptedButtons: Qt.AllButtons; onActiveChanged: if (active) window.lastPointerPress = Date.now() }
     }
 
-    // the sections, in the order of the rail
-    readonly property var sectionNames: ["Home", "Characters", "Builder", "Campaigns", "Homebrew", "Library", "Live play"]
+    // the sections, in the order of the rail, then About and Settings (numbered below)
+    readonly property var sectionNames: ["Home", "Characters", "Builder", "Campaigns", "Homebrew", "Library", "Live play", "About", "Settings"]
     readonly property int home: 0
     readonly property int characters: 1
     readonly property int builder: 2
@@ -124,12 +124,12 @@ Window {
         // asked for from the start: a file on the command line, or a screenshot of the sheet
         if (debugOpen.length > 0 || debugPage === "sheet" || startupCharacter.toString().length > 0) viewingSheet = true
         // the welcome (D5) is for a first launch: not seen yet, nothing kept, and not started to open something
-        else if (!appSettings.welcomeDone && debugPage.length === 0 && sheet.viewModel.storedCharacters().length === 0) welcomeDialog.openWelcome()
+        else if (!appSettings.welcomeDone && debugPage.length === 0 && sheet.viewModel.kept.storedCharacters().length === 0) welcomeDialog.openWelcome()
     }
     WelcomeDialog {
         id: welcomeDialog
         onSampleRequested: {
-            const why = sheet.viewModel.createSampleCharacter()
+            const why = sheet.viewModel.creation.createSampleCharacter()
             if (why.length > 0) { error = why; return }
             finish()
             window.showSheet()
@@ -180,9 +180,11 @@ Window {
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.space5
             Rectangle { width: 16; height: 16; radius: Theme.radiusSm; color: Theme.gold; anchors.verticalCenter: parent.verticalCenter }
-            Text { text: "Grimoire"; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody; anchors.verticalCenter: parent.verticalCenter }
+            Text { textFormat: Text.PlainText; text: "Grimoire"; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody; anchors.verticalCenter: parent.verticalCenter }
         }
         Text {
+            textFormat: Text.PlainText
+            objectName: "sectionTitle"
             anchors.centerIn: parent
             text: window.sectionNames[rail.current]
             color: Theme.dim
@@ -360,7 +362,7 @@ Window {
                     sheet.receiveCreated(type, id)
                 } else {
                     rail.current = window.builder
-                    builderPage.receiveCreated(type, id)
+                    builderPage.flow.receiveCreated(type, id)
                 }
             }
         }

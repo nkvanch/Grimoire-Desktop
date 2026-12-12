@@ -22,13 +22,6 @@ bool flagOf(const OrderedJson& o, const char* key) {
     return false;
 }
 
-const OrderedJson& arrayIn(const OrderedJson& o, const char* key) {
-    static const OrderedJson none = OrderedJson::array();
-    if (!o.is_object()) return none;
-    const auto it = o.find(key);
-    return it != o.end() && it->is_array() ? *it : none;
-}
-
 bool registryHas(const std::vector<dnd5e::VocabularyEntry>& registry, const std::string& id) {
     for (const auto& e : registry)
         if (e.id == id) return true;
@@ -54,7 +47,7 @@ std::vector<RequiredPack> mergeRequiredPacks(const std::vector<RequiredPack>& ba
 
 std::vector<RequiredPack> storedRequiredPacks(const OrderedJson& entity) {
     std::vector<RequiredPack> out;
-    for (const auto& r : arrayIn(entity, "requiredPacks")) {
+    for (const auto& r : arrayOrEmpty(entity, "requiredPacks")) {
         if (!textMember(r, "id").empty()) out.push_back({textMember(r, "id"), textMember(r, "minVersion")});
     }
     return out;
@@ -66,7 +59,7 @@ std::vector<RequiredPack> requiredPacksFor(const OrderedJson& entity, const Item
     std::string own = textMember(entity, "rulesetId");
     if (own.empty()) own = dnd5e::defaultRulesetId();
     std::vector<ContentRef> refs = contentReferencesOf(entity);
-    for (const auto& f : arrayIn(entity, "features")) {
+    for (const auto& f : arrayOrEmpty(entity, "features")) {
         const OrderedJson& source = f.is_object() && f.contains("source") ? f["source"] : OrderedJson::object();
         if (textMember(source, "kind") == "feat" && !textMember(source, "refId").empty()) refs.push_back({"feat", textMember(source, "refId")});
     }
@@ -186,7 +179,7 @@ std::vector<Issue> validateCharacter(const OrderedJson& entity, const ItemCatalo
     {
         // each class entry with its subclass: report the subclass only when its class is there
         std::vector<std::pair<std::string, std::string>> held;
-        const OrderedJson& classes = arrayIn(identity, "classes");
+        const OrderedJson& classes = arrayOrEmpty(identity, "classes");
         if (!classes.empty()) {
             for (const auto& c : classes) held.push_back({textMember(c, "classId"), textMember(c, "subclassId")});
         } else if (!textMember(identity, "classId").empty()) {
@@ -212,12 +205,12 @@ std::vector<Issue> validateCharacter(const OrderedJson& entity, const ItemCatalo
 
     // answered choices that point at content or a skill that is no longer there
     const dnd5e::Vocabulary vocabulary = dnd5e::dnd5eVocabulary(catalog);
-    for (const auto& choice : arrayIn(entity, "choices")) {
+    for (const auto& choice : arrayOrEmpty(entity, "choices")) {
         if (!choice.is_object() || !flagOf(choice, "resolved")) continue;
         const OrderedJson& definition = choice.contains("definition") ? choice["definition"] : OrderedJson::object();
         const std::string kind = textMember(definition, "kind");
         const std::string source = "choices[\"" + textMember(choice, "id") + "\"]";
-        for (const auto& s : arrayIn(choice, "selections")) {
+        for (const auto& s : arrayOrEmpty(choice, "selections")) {
             if (!s.is_string()) continue;
             const std::string sel = s.get<std::string>();
             if (kind == "feat" || kind == "spell") {
@@ -251,7 +244,7 @@ std::vector<Issue> validateCharacter(const OrderedJson& entity, const ItemCatalo
     static const std::set<std::string> supported = {
         "skill",     "spell", "subclass", "infusion", "feature_pool", "asi", "feat", "equipment", "spellcasting_ability",
         "expertise", "tool",  "language", "allocate"};
-    for (const auto& choice : arrayIn(entity, "choices")) {
+    for (const auto& choice : arrayOrEmpty(entity, "choices")) {
         if (!choice.is_object() || flagOf(choice, "resolved")) continue;
         const OrderedJson& definition = choice.contains("definition") ? choice["definition"] : OrderedJson::object();
         const std::string kind = textMember(definition, "kind");

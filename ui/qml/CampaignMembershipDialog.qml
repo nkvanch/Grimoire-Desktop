@@ -32,7 +32,7 @@ C.Popup {
     contentItem: ColumnLayout {
         objectName: "campaignMembershipDialog"
         spacing: Theme.space5
-        Text { text: "Campaigns"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
+        Text { textFormat: Text.PlainText; text: "Campaigns"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
         Label {
             text: root.rows.length === 0 ? "There are no campaigns yet. Make one on the Campaigns page, then choose the parties here."
                                          : "Choose the campaigns " + root.characterName + " plays in."

@@ -11,13 +11,6 @@ namespace grimoire {
 
 namespace {
 
-const OrderedJson& arrayOf(const OrderedJson& o, const char* key) {
-    static const OrderedJson empty = OrderedJson::array();
-    if (!o.is_object()) return empty;
-    const auto it = o.find(key);
-    return it != o.end() && it->is_array() ? *it : empty;
-}
-
 bool isObjectAt(const OrderedJson& o, const char* key) {
     if (!o.is_object()) return false;
     const auto it = o.find(key);
@@ -40,7 +33,7 @@ void queue(OrderedJson& entity, const OrderedJson& choice, int atLevel, const Gr
 
 // every skill a feature grants via a grant_proficiency "add" effect targeting "skill:<id>"
 void collectGrantedSkills(const OrderedJson& feature, std::set<std::string>& out) {
-    for (const auto& effect : arrayOf(feature, "effects")) {
+    for (const auto& effect : arrayOrEmpty(feature, "effects")) {
         if (textMember(effect, "type") != "grant_proficiency" || textMember(effect, "operation") != "add") continue;
         const std::string target = textMember(effect, "target");
         if (target.rfind("skill:", 0) != 0) continue;
@@ -61,10 +54,10 @@ void applyOriginFeat(OrderedJson& entity, const OrderedJson& background, const O
     applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", active(feature)}}, 0, "", nullptr, &catalog);
 
     const GrantSource source{"background", bgId, ""};
-    for (const auto& r : arrayOf(*feat, "resources")) {
+    for (const auto& r : arrayOrEmpty(*feat, "resources")) {
         applyGrant(entity, OrderedJson{{"kind", "resource"}, {"value", r}}, 0, "", &source, &catalog);
     }
-    for (const auto& choice : arrayOf(*feat, "pendingChoices")) {
+    for (const auto& choice : arrayOrEmpty(*feat, "pendingChoices")) {
         OrderedJson copy = choice;
         copy["id"] = "background_choice_origin_" + featId + "_" + textMember(choice, "id");
         queue(entity, copy, 0, &source);
@@ -110,13 +103,13 @@ void applyBackgroundGrants(OrderedJson& entity, const OrderedJson& background, c
                            std::optional<int> maxAbilityScore, const ItemCatalog& catalog) {
     const std::string bgId = textMember(background, "id");
     const GrantSource backgroundSource{"background", bgId, ""};
-    for (const auto& choice : arrayOf(background, "pendingChoices")) queue(entity, choice, 0, &backgroundSource);
-    for (const auto& feature : arrayOf(background, "features")) {
+    for (const auto& choice : arrayOrEmpty(background, "pendingChoices")) queue(entity, choice, 0, &backgroundSource);
+    for (const auto& feature : arrayOrEmpty(background, "features")) {
         applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", active(feature)}}, 0, "", nullptr, &catalog);
     }
     applyOriginFeat(entity, background, originFeat, catalog);
     applyFlexibleAsi(entity, background, flexAsiPicks, maxAbilityScore, catalog);
-    for (const auto& feature : arrayOf(background, "features")) {
+    for (const auto& feature : arrayOrEmpty(background, "features")) {
         std::set<std::string> skills;
         collectGrantedSkills(feature, skills);
         for (const auto& skill : skills) {
@@ -127,7 +120,7 @@ void applyBackgroundGrants(OrderedJson& entity, const OrderedJson& background, c
 
 std::vector<std::string> backgroundSkillRetrainSuggestions(const OrderedJson& entity) {
     std::set<std::string> fromBackground, fromElsewhere;
-    for (const auto& f : arrayOf(entity, "features")) {
+    for (const auto& f : arrayOrEmpty(entity, "features")) {
         if (f.contains("isActive") && f["isActive"].is_boolean() && !f["isActive"].get<bool>()) continue;
         const bool isBackground = isObjectAt(f, "source") && textMember(f["source"], "kind") == "background";
         std::set<std::string>& bucket = isBackground ? fromBackground : fromElsewhere;
@@ -136,7 +129,7 @@ std::vector<std::string> backgroundSkillRetrainSuggestions(const OrderedJson& en
     // a skill_proficiency/skill_expertise entitlement not sourced to the background also keeps a skill trained
     // independent of any feature -- a class skill pick (core/ruleset/dnd5e/rules/Choices.cpp's resolveChoice "skill" branch grants
     // exactly this entitlement kind, not a bare flag) or a previously-kept retrain override (see swapBackground below)
-    for (const auto& e : arrayOf(entity, "entitlements")) {
+    for (const auto& e : arrayOrEmpty(entity, "entitlements")) {
         const std::string kind = textMember(e, "kind");
         if (kind != "skill_proficiency" && kind != "skill_expertise") continue;
         if (textMember(e, "sourceKind") == "background") continue;
@@ -197,7 +190,7 @@ BackgroundSwapResult swapBackground(CharacterDocument& character, const std::str
             if (entity["skills"]["skills"].contains(skill)) entity["skills"]["skills"][skill]["trained"] = false;
         } else if (override_ != skillRetrainOverrides.end() && override_->second) {
             bool alreadyGranted = false;
-            for (const auto& e : arrayOf(entity, "entitlements")) {
+            for (const auto& e : arrayOrEmpty(entity, "entitlements")) {
                 if (textMember(e, "kind") == "skill_proficiency" && textMember(e, "key") == skill) {
                     alreadyGranted = true;
                     break;

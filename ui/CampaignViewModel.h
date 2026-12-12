@@ -23,6 +23,10 @@ class CampaignViewModel : public QObject {
     Q_PROPERTY(QVariantList campaigns READ campaigns NOTIFY changed)     // [{id, name, summary}]
     Q_PROPERTY(QVariantMap selected READ selected NOTIFY changed)        // the picked one in full, or {}
     Q_PROPERTY(QString selectedId READ selectedId WRITE setSelectedId NOTIFY changed)
+    // The picked campaign's two texts that are typed in place, with a signal of their own: a key press saves and must not rebuild `selected`
+    // (every list on the page would be made again under the typing), yet the box has to show the saved text when it loses the focus.
+    Q_PROPERTY(QString selectedDescription READ selectedDescription NOTIFY textsChanged)
+    Q_PROPERTY(QString selectedNotes READ selectedNotes NOTIFY textsChanged)
     Q_PROPERTY(QString message READ message NOTIFY changed)
     // Home's card (D1): the campaign marked active, else the most recently changed one; {} when there is none.
     // {id, name, marked, activeQuests, partyCount, lastEntry}
@@ -35,6 +39,8 @@ public:
     QVariantList campaigns() const { return campaigns_; }
     QVariantMap selected() const { return selected_; }
     QString selectedId() const { return selectedId_; }
+    QString selectedDescription() const;
+    QString selectedNotes() const;
     void setSelectedId(const QString& id);
     QString message() const { return message_; }
     QVariantMap activeCampaign() const;
@@ -67,7 +73,9 @@ public:
     Q_INVOKABLE bool hasExportedPrep(const QString& id) const;
     // the campaign's DM device (decision 2): a campaign made here starts with this device; the room page writes the one the host seats as DM
     Q_INVOKABLE QString dmDeviceOf(const QString& id) const;
-    Q_INVOKABLE void setDmDevice(const QString& id, const QString& deviceId);
+    Q_INVOKABLE QString dmDeviceKeyOf(const QString& id) const;
+    // the device the host seated as DM, and its key (empty: it gave none), kept with the campaign for the proof next time
+    Q_INVOKABLE void setDmDevice(const QString& id, const QString& deviceId, const QString& deviceKey = QString());
     // the room-link policy blob (G23), written through from either CampaignsPage.qml or RoomTools.qml
     Q_INVOKABLE void setRules(const QString& id, const QVariantMap& rules);
 
@@ -103,12 +111,15 @@ public:
 
     // puts the fight in progress aside in the campaign
     Q_INVOKABLE void saveCurrentEncounter(const QString& id, const QString& name);
+    // the Live play page has a fight with someone in it (running another replaces it: the page asks first)
+    Q_INVOKABLE bool fightInProgress() const;
     Q_INVOKABLE void deleteEncounter(const QString& id, const QString& encounterId);
     // makes a fight the one in progress, with the party in it (a new fight when `encounterId` is empty); the live play page reads it
     Q_INVOKABLE void runEncounter(const QString& id, const QString& encounterId);
 
 signals:
     void changed();
+    void textsChanged();   // after `changed` too
     void encounterStarted();   // the window should show live play
 
 private:

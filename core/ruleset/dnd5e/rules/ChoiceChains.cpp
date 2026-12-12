@@ -9,14 +9,8 @@ namespace grimoire {
 
 namespace {
 
-const OrderedJson* arrayOf(const OrderedJson& o, const char* key) {
-    if (!o.is_object()) return nullptr;
-    const auto it = o.find(key);
-    return it != o.end() && it->is_array() ? &*it : nullptr;
-}
-
 bool chained(const OrderedJson& definition) {
-    const OrderedJson* list = arrayOf(definition, "unlockedBy");
+    const OrderedJson* list = arrayMember(definition, "unlockedBy");
     return list && !list->empty();
 }
 
@@ -27,12 +21,12 @@ std::string optionOf(const std::string& selection) {
 }
 
 bool answered(const OrderedJson& entity, const std::string& choiceId, const std::string& optionId) {
-    const OrderedJson* list = arrayOf(entity, "choices");
+    const OrderedJson* list = arrayMember(entity, "choices");
     if (!list) return false;
     for (const auto& record : *list) {
         if (!record.is_object() || !flagMember(record, "resolved", false)) continue;
         if (textMember(record["definition"], "id") != choiceId) continue;
-        const OrderedJson* selections = arrayOf(record, "selections");
+        const OrderedJson* selections = arrayMember(record, "selections");
         if (!selections) continue;
         for (const auto& s : *selections) {
             if (s.is_string() && optionOf(s.get<std::string>()) == optionId) return true;
@@ -42,7 +36,7 @@ bool answered(const OrderedJson& entity, const std::string& choiceId, const std:
 }
 
 bool open(const OrderedJson& entity, const OrderedJson& definition) {
-    const OrderedJson* list = arrayOf(definition, "unlockedBy");
+    const OrderedJson* list = arrayMember(definition, "unlockedBy");
     if (!list || list->empty()) return true;
     for (const auto& u : *list) {
         if (answered(entity, textMember(u, "choiceId"), textMember(u, "optionId"))) return true;
@@ -54,8 +48,8 @@ bool open(const OrderedJson& entity, const OrderedJson& definition) {
 std::vector<std::string> featuresGivenBy(const OrderedJson& record) {
     std::vector<std::string> ids;
     const OrderedJson& definition = record["definition"];
-    const OrderedJson* pool = arrayOf(definition, "pool");
-    const OrderedJson* selections = arrayOf(record, "selections");
+    const OrderedJson* pool = arrayMember(definition, "pool");
+    const OrderedJson* selections = arrayMember(record, "selections");
     if (!pool || !selections) return ids;
     for (const auto& s : *selections) {
         if (!s.is_string()) continue;

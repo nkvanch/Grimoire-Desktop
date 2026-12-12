@@ -17,13 +17,6 @@ namespace grimoire {
 
 namespace {
 
-const OrderedJson& at(const OrderedJson& o, const char* key) {
-    static const OrderedJson none = OrderedJson::object();
-    if (!o.is_object()) return none;
-    const auto it = o.find(key);
-    return it != o.end() ? *it : none;
-}
-
 std::string signedText(int n) { return n >= 0 ? "+" + std::to_string(n) : std::to_string(n); }
 
 struct AbilityRow {
@@ -88,9 +81,9 @@ struct SkillView {
     bool trained = false, expert = false;
 };
 SkillView skillView(const NativeDerived& nd, const OrderedJson& entity, const std::string& id, int pb, const std::function<int(const std::string&)>& modifier) {
-    const OrderedJson& check = at(nd.skillChecks, id.c_str());
-    const OrderedJson& flags = at(nd.skillFlags, id.c_str());
-    const OrderedJson& own = at(at(at(entity, "skills"), "skills"), id.c_str());
+    const OrderedJson& check = memberOrNull(nd.skillChecks, id.c_str());
+    const OrderedJson& flags = memberOrNull(nd.skillFlags, id.c_str());
+    const OrderedJson& own = memberOrNull(memberOrNull(memberOrNull(entity, "skills"), "skills"), id.c_str());
     SkillView v;
     v.trained = flagOf(flags, "trained") || flagOf(own, "trained");
     v.expert = flagOf(flags, "expertise") || flagOf(own, "expertise");
@@ -102,7 +95,7 @@ SkillView skillView(const NativeDerived& nd, const OrderedJson& entity, const st
 }
 
 int saveOf(const NativeDerived& nd, const std::string& ability, bool trained, int pb, const std::function<int(const std::string&)>& modifier) {
-    const OrderedJson& saves = at(nd.derived, "savingThrows");
+    const OrderedJson& saves = memberOrNull(nd.derived, "savingThrows");
     const auto it = saves.find(ability);
     if (it != saves.end() && it->is_number()) return static_cast<int>(it->get<double>());
     return modifier(ability) + (trained ? pb : 0);
@@ -113,8 +106,8 @@ int saveOf(const NativeDerived& nd, const std::string& ability, bool trained, in
 std::string characterMarkdown(const CharacterDocument& character, const ItemCatalog& catalog) {
     const OrderedJson& entity = character.entity();
     const NativeDerived nd = recomputeDerived(character, &catalog);
-    const OrderedJson& identity = at(entity, "identity");
-    const OrderedJson& resources = at(entity, "resources");
+    const OrderedJson& identity = memberOrNull(entity, "identity");
+    const OrderedJson& resources = memberOrNull(entity, "resources");
     std::string ruleset = textMember(entity, "rulesetId");
     if (ruleset.empty()) ruleset = dnd5e::defaultRulesetId();
 
@@ -128,7 +121,7 @@ std::string characterMarkdown(const CharacterDocument& character, const ItemCata
     auto score = [&](const std::string& ability) { return intMember(nd.abilityScores, ability.c_str(), 10); };
     auto modifier = [&](const std::string& ability) { return static_cast<int>(std::floor((score(ability) - 10) / 2.0)); };
     std::set<std::string> savingThrows;
-    for (const auto& s : at(at(entity, "proficiencies"), "savingThrows"))
+    for (const auto& s : memberOrNull(memberOrNull(entity, "proficiencies"), "savingThrows"))
         if (s.is_string()) savingThrows.insert(s.get<std::string>());
 
     std::string out;
@@ -140,7 +133,7 @@ std::string characterMarkdown(const CharacterDocument& character, const ItemCata
          (backgroundName.empty() ? "" : " \xE2\x80\x94 " + backgroundName) +
          (textMember(identity, "alignment").empty() ? "" : " \xE2\x80\x94 " + textMember(identity, "alignment")) + "*");
     line();
-    const OrderedJson& hp = at(resources, "hp");
+    const OrderedJson& hp = memberOrNull(resources, "hp");
     line("**AC** " + std::to_string(intMember(nd.derived, "ac")) + "  \xC2\xB7  **HP** " + std::to_string(intMember(hp, "current")) + "/" +
          std::to_string(intMember(hp, "maximum")) + "  \xC2\xB7  **Speed** " + std::to_string(intMember(nd.derived, "speed")) +
          " ft  \xC2\xB7  **Prof. Bonus** " + signedText(pb));
@@ -160,7 +153,7 @@ std::string characterMarkdown(const CharacterDocument& character, const ItemCata
     line();
     line("## Skills");
     line();
-    for (const auto& [id, s] : at(at(entity, "skills"), "skills").items()) {
+    for (const auto& [id, s] : memberOrNull(memberOrNull(entity, "skills"), "skills").items()) {
         (void)s;
         const SkillView v = skillView(nd, entity, id, pb, modifier);
         line(std::string("- ") +
@@ -173,9 +166,9 @@ std::string characterMarkdown(const CharacterDocument& character, const ItemCata
     line("## Equipment");
     line();
     bool any = false;
-    const OrderedJson& inventory = at(entity, "inventory");
+    const OrderedJson& inventory = memberOrNull(entity, "inventory");
     for (const char* list : {"equipped", "carried"}) {
-        for (const auto& inst : at(inventory, list)) {
+        for (const auto& inst : memberOrNull(inventory, list)) {
             const std::string itemId = textMember(inst, "itemId");
             const int quantity = intMember(inst, "quantity", 1);
             line("- " + nameOr(catalog.find(itemId), itemId) + (quantity > 1 ? " \xC3\x97" + std::to_string(quantity) : ""));
@@ -183,7 +176,7 @@ std::string characterMarkdown(const CharacterDocument& character, const ItemCata
         }
     }
     if (!any) line("_None._");
-    const OrderedJson& currency = at(inventory, "currency");
+    const OrderedJson& currency = memberOrNull(inventory, "currency");
     if (currency.is_object() && !currency.empty()) {
         line();
         line("**Currency:** " + std::to_string(intMember(currency, "pp")) + "pp " + std::to_string(intMember(currency, "gp")) + "gp " +
@@ -194,7 +187,7 @@ std::string characterMarkdown(const CharacterDocument& character, const ItemCata
     line("## Features & Traits");
     line();
     any = false;
-    for (const auto& f : at(entity, "features")) {
+    for (const auto& f : memberOrNull(entity, "features")) {
         if (!f.is_object()) continue;
         const bool passive = flagOf(f, "passive");
         if (!passive && f.contains("activation") && !f["activation"].is_null()) continue;
@@ -202,15 +195,15 @@ std::string characterMarkdown(const CharacterDocument& character, const ItemCata
         any = true;
     }
     if (!any) line("_None._");
-    const OrderedJson& spellcasting = at(entity, "spellcasting");
+    const OrderedJson& spellcasting = memberOrNull(entity, "spellcasting");
     if (spellcasting.is_object() && !spellcasting.empty()) {
         line();
         line("## Spellcasting");
         line();
-        for (const auto& id : at(spellcasting, "cantrips")) {
+        for (const auto& id : memberOrNull(spellcasting, "cantrips")) {
             if (id.is_string()) line("- " + nameOr(catalog.findSpell(id.get<std::string>(), ruleset), id.get<std::string>()) + " *(cantrip)*");
         }
-        const OrderedJson& known = at(spellcasting, "known").empty() ? at(spellcasting, "prepared") : at(spellcasting, "known");
+        const OrderedJson& known = memberOrNull(spellcasting, "known").empty() ? memberOrNull(spellcasting, "prepared") : memberOrNull(spellcasting, "known");
         for (const auto& id : known) {
             if (id.is_string()) line("- " + nameOr(catalog.findSpell(id.get<std::string>(), ruleset), id.get<std::string>()));
         }
@@ -330,11 +323,62 @@ std::string stripMarkdown(const std::string& markdown) {
 
 std::string characterText(const CharacterDocument& character, const ItemCatalog& catalog) { return stripMarkdown(characterMarkdown(character, catalog)); }
 
+namespace {
+
+// the spellcasting box: the ability, save DC and attack, and the cantrips and spells by name; null for a character that casts nothing
+void addCastingModel(OrderedJson& model, const OrderedJson& entity, const NativeDerived& nd, const ItemCatalog& catalog, const std::string& ruleset) {
+    const OrderedJson& spellcasting = memberOrNull(entity, "spellcasting");
+    if (spellcasting.is_object() && !spellcasting.empty()) {
+        OrderedJson casting = OrderedJson::object();
+        casting["ability"] = textMember(spellcasting, "ability");
+        casting["dc"] =
+            nd.derived.contains("spellSaveDC") && nd.derived["spellSaveDC"].is_number() ? std::to_string(intMember(nd.derived, "spellSaveDC")) : std::string();
+        casting["attack"] = nd.derived.contains("spellAttackBonus") && nd.derived["spellAttackBonus"].is_number()
+                                ? signedText(intMember(nd.derived, "spellAttackBonus"))
+                                : std::string();
+        OrderedJson cantrips = OrderedJson::array(), spells = OrderedJson::array();
+        for (const auto& id : memberOrNull(spellcasting, "cantrips"))
+            if (id.is_string()) cantrips.push_back(nameOr(catalog.findSpell(id.get<std::string>(), ruleset), id.get<std::string>()));
+        std::set<std::string> seen;   // known and prepared together, each once
+        for (const char* list : {"known", "prepared"}) {
+            for (const auto& id : memberOrNull(spellcasting, list)) {
+                if (id.is_string() && seen.insert(id.get<std::string>()).second)
+                    spells.push_back(nameOr(catalog.findSpell(id.get<std::string>(), ruleset), id.get<std::string>()));
+            }
+        }
+        casting["cantrips"] = cantrips;
+        casting["spells"] = spells;
+        model["casting"] = casting;
+    } else {
+        model["casting"] = nullptr;
+    }
+}
+
+// what was written on the sheet: the notes member (the phone's) and the exploration notes the desktop keeps
+void addNotesModel(OrderedJson& model, const OrderedJson& entity) {
+    std::string notes = entity.contains("notes") && entity["notes"].is_string() ? entity["notes"].get<std::string>() : std::string();
+    const ExplorationNotes written = explorationNotesOf(entity);
+    auto addNote = [&](const std::string& label, const std::string& text) {
+        if (text.empty()) return;
+        notes += (notes.empty() ? "" : "\n") + label + text;
+    };
+    addNote("", written.scratch);
+    for (const auto& [label, list] : std::vector<std::pair<std::string, std::vector<std::string>>>{
+             {"Objectives: ", written.objectives}, {"People: ", written.npcs}, {"Clues: ", written.clues}, {"Places: ", written.locations}}) {
+        std::string joined;
+        for (const auto& item : list) joined += (joined.empty() ? "" : "; ") + item;
+        addNote(label, joined);
+    }
+    model["notes"] = notes;
+}
+
+}   // namespace
+
 OrderedJson characterSheetModel(const CharacterDocument& character, const ItemCatalog& catalog) {
     const OrderedJson& entity = character.entity();
     const NativeDerived nd = recomputeDerived(character, &catalog);
-    const OrderedJson& identity = at(entity, "identity");
-    const OrderedJson& resources = at(entity, "resources");
+    const OrderedJson& identity = memberOrNull(entity, "identity");
+    const OrderedJson& resources = memberOrNull(entity, "resources");
     std::string ruleset = textMember(entity, "rulesetId");
     if (ruleset.empty()) ruleset = dnd5e::defaultRulesetId();
     const int pb = intMember(nd.derived, "proficiencyBonus", 2);
@@ -345,7 +389,7 @@ OrderedJson characterSheetModel(const CharacterDocument& character, const ItemCa
         return t;
     };
     std::set<std::string> savingThrows;
-    for (const auto& s : at(at(entity, "proficiencies"), "savingThrows"))
+    for (const auto& s : memberOrNull(memberOrNull(entity, "proficiencies"), "savingThrows"))
         if (s.is_string()) savingThrows.insert(s.get<std::string>());
 
     OrderedJson model = OrderedJson::object();
@@ -383,11 +427,11 @@ OrderedJson characterSheetModel(const CharacterDocument& character, const ItemCa
     model["ac"] = intMember(nd.derived, "ac");
     model["initiative"] = signedText(intMember(nd.derived, "initiative"));
     model["speed"] = intMember(nd.derived, "speed");
-    model["hpMax"] = intMember(at(resources, "hp"), "maximum");
+    model["hpMax"] = intMember(memberOrNull(resources, "hp"), "maximum");
     {
         // the character's own hit dice: one pool, or one per class
-        const OrderedJson& hd = at(resources, "hitDice");
-        const OrderedJson& pools = at(hd, "pools");
+        const OrderedJson& hd = memberOrNull(resources, "hitDice");
+        const OrderedJson& pools = memberOrNull(hd, "pools");
         std::string dice;
         if (pools.is_array() && !pools.empty()) {
             for (const auto& pool : pools)
@@ -398,7 +442,7 @@ OrderedJson characterSheetModel(const CharacterDocument& character, const ItemCa
         model["hitDice"] = dice;
     }
     OrderedJson attacks = OrderedJson::array();
-    for (const auto& a : at(nd.derived, "attackBonuses")) {
+    for (const auto& a : memberOrNull(nd.derived, "attackBonuses")) {
         const int bonus = intMember(a, "damageBonus");
         const std::string type = textMember(a, "type");
         const std::string kind = type == "ranged" ? "Ranged" : type == "spell" ? "Spell" : "Melee";
@@ -412,78 +456,40 @@ OrderedJson characterSheetModel(const CharacterDocument& character, const ItemCa
                                       {"kind", kind}});
     }
     model["attacks"] = attacks;
-    const OrderedJson& spellcasting = at(entity, "spellcasting");
-    if (spellcasting.is_object() && !spellcasting.empty()) {
-        OrderedJson casting = OrderedJson::object();
-        casting["ability"] = textMember(spellcasting, "ability");
-        casting["dc"] =
-            nd.derived.contains("spellSaveDC") && nd.derived["spellSaveDC"].is_number() ? std::to_string(intMember(nd.derived, "spellSaveDC")) : std::string();
-        casting["attack"] = nd.derived.contains("spellAttackBonus") && nd.derived["spellAttackBonus"].is_number()
-                                ? signedText(intMember(nd.derived, "spellAttackBonus"))
-                                : std::string();
-        OrderedJson cantrips = OrderedJson::array(), spells = OrderedJson::array();
-        for (const auto& id : at(spellcasting, "cantrips"))
-            if (id.is_string()) cantrips.push_back(nameOr(catalog.findSpell(id.get<std::string>(), ruleset), id.get<std::string>()));
-        std::set<std::string> seen;   // known and prepared together, each once
-        for (const char* list : {"known", "prepared"}) {
-            for (const auto& id : at(spellcasting, list)) {
-                if (id.is_string() && seen.insert(id.get<std::string>()).second)
-                    spells.push_back(nameOr(catalog.findSpell(id.get<std::string>(), ruleset), id.get<std::string>()));
-            }
-        }
-        casting["cantrips"] = cantrips;
-        casting["spells"] = spells;
-        model["casting"] = casting;
-    } else {
-        model["casting"] = nullptr;
-    }
+    addCastingModel(model, entity, nd, catalog, ruleset);
     OrderedJson features = OrderedJson::array();
-    for (const auto& f : at(entity, "features")) {
+    for (const auto& f : memberOrNull(entity, "features")) {
         if (!f.is_object() || textMember(f, "name").empty()) continue;
         if (!flagOf(f, "passive") && f.contains("activation") && !f["activation"].is_null()) continue;   // played from the app, not read off the sheet
         features.push_back(OrderedJson{{"name", textMember(f, "name")}, {"text", textMember(f, "description")}});
     }
     model["features"] = features;
     OrderedJson items = OrderedJson::array();
-    const OrderedJson& inventory = at(entity, "inventory");
+    const OrderedJson& inventory = memberOrNull(entity, "inventory");
     for (const char* list : {"equipped", "carried"}) {
-        for (const auto& inst : at(inventory, list)) {
+        for (const auto& inst : memberOrNull(inventory, list)) {
             const std::string itemId = textMember(inst, "itemId");
             items.push_back(OrderedJson{{"name", nameOr(catalog.find(itemId), itemId)}, {"qty", intMember(inst, "quantity", 1)}});
         }
     }
     model["items"] = items;
-    const OrderedJson& currency = at(inventory, "currency");
+    const OrderedJson& currency = memberOrNull(inventory, "currency");
     model["coins"] = OrderedJson{{"pp", intMember(currency, "pp")},
                                  {"gp", intMember(currency, "gp")},
                                  {"ep", intMember(currency, "ep")},
                                  {"sp", intMember(currency, "sp")},
                                  {"cp", intMember(currency, "cp")}};
     OrderedJson profs = OrderedJson::array();
-    const OrderedJson& proficiencies = at(entity, "proficiencies");
+    const OrderedJson& proficiencies = memberOrNull(entity, "proficiencies");
     for (const auto& [label, key] :
          std::vector<std::pair<const char*, const char*>>{{"Armor", "armor"}, {"Weapons", "weapons"}, {"Tools", "tools"}, {"Languages", "languages"}}) {
         std::string text;
-        for (const auto& v : at(proficiencies, key))
+        for (const auto& v : memberOrNull(proficiencies, key))
             if (v.is_string()) text += (text.empty() ? "" : ", ") + words(v.get<std::string>());
         if (!text.empty()) profs.push_back(OrderedJson{{"label", label}, {"text", text}});
     }
     model["profs"] = profs;
-    // what was written on the sheet: the notes member (the phone's) and the exploration notes the desktop keeps
-    std::string notes = entity.contains("notes") && entity["notes"].is_string() ? entity["notes"].get<std::string>() : std::string();
-    const ExplorationNotes written = explorationNotesOf(entity);
-    auto addNote = [&](const std::string& label, const std::string& text) {
-        if (text.empty()) return;
-        notes += (notes.empty() ? "" : "\n") + label + text;
-    };
-    addNote("", written.scratch);
-    for (const auto& [label, list] : std::vector<std::pair<std::string, std::vector<std::string>>>{
-             {"Objectives: ", written.objectives}, {"People: ", written.npcs}, {"Clues: ", written.clues}, {"Places: ", written.locations}}) {
-        std::string joined;
-        for (const auto& item : list) joined += (joined.empty() ? "" : "; ") + item;
-        addNote(label, joined);
-    }
-    model["notes"] = notes;
+    addNotesModel(model, entity);
     return model;
 }
 

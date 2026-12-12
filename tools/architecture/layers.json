@@ -49,8 +49,8 @@
   "contentIds": {
     "comment": "ARCHITECTURE_RULES A-18: the rules name no content. A string literal in core/ruleset that is the id of a record of the shipped packs (or of a subrace or subclass inside one) is a violation; what the rules must know about content is declared by the ruleset (Dnd5eRulesets.cpp, read through Dnd5eFacts). notIds are ids that are also ordinary words the code uses for something else, each with what it is.",
     "packs": ["content/packs/grimoire.srd.5.1.json", "content/packs/grimoire.srd.5.2.1.json"],
-    "recordKinds": ["classes", "subclasses", "races", "subraces", "feats", "backgrounds", "items", "spells", "monsters"],
-    "nestedKinds": ["subraces", "subclasses"],
+    "recordKinds": ["classes", "subclasses", "races", "subraces", "feats", "backgrounds", "items", "spells", "monsters", "conditions", "features"],
+    "nestedKinds": ["subraces", "subclasses", "features"],
     "files": "core/ruleset/*",
     "except": ["core/ruleset/dnd5e/Dnd5eRulesets.cpp", "core/ruleset/dnd5e/rules/SampleCharacter.cpp"],
     "notIds": {
@@ -64,13 +64,7 @@
       "darkvision": "a sense",
       "spellbook": "a spell learning policy",
       "staff": "an item category",
-      "shield": "an item property",
-      "hammer": "a word matched in an item's name (weapon fallbacks; backlog: the armour table and weapon words are matched by name)",
-      "breastplate": "a word matched in an item's name (the armour table; same backlog item)",
-      "splint": "a word matched in an item's name (the armour table; same backlog item)",
-      "net": "a word matched in an item's name (a weapon that is its own base; same backlog item)",
-      "scimitar": "a word matched in an item's name (a sword heading's bases; same backlog item)",
-      "rapier": "a word matched in an item's name (a sword heading's bases; same backlog item)"
+      "shield": "an item property"
     }
   },
   "kernelForbiddenTerms": {
@@ -134,14 +128,20 @@
         "why": "core already owns the ability modifier (abilityModifier); a view model calls it" },
       { "id": "debug-switch-read-directly", "files": "ui/*.cpp", "regex": "qEnvironmentVariable\\w*\\(\\s*\"GRIMOIRE_DEBUG_",
         "why": "CODING_RULES D-07: a GRIMOIRE_DEBUG_* switch is read only through debugEnv(), which gives nothing in the program built for people" },
-      { "id": "typed-json-read-that-throws", "files": "core/*", "regex": "\\.value\\(\\s*\"\\w+\",\\s*(?:std::string\\(|true\\s*\\)|false\\s*\\)|-?\\d)",
-        "why": "CODING_RULES D-02: nlohmann's value(key, default) throws when the member has another type; data from outside is read with textMember, intMember, numberMember or flagMember (core/io/JsonMembers.h)" },
-      { "id": "private-copy-of-a-json-reader", "files": "core/*.cpp", "regex": "\\b(?:textOf|strOf|strAt|stringOf|intOf|intAt|numOf)\\s*\\(\\s*const OrderedJson&\\s*\\w+,\\s*const char\\*",
+      { "id": "typed-json-read-that-throws", "files": "*", "regex": "(?:\\.|->)value\\(\\s*\"\\w+\",\\s*(?:std::string\\(|(?:true|false|-?\\d[\\w.]*)\\s*\\)(?!\\s*\\.(?:to[A-Z]|value\\b)))",
+        "why": "CODING_RULES D-02: nlohmann's value(key, default) throws when the member has another type; data from outside is read with textMember, intMember, longMember, numberMember or flagMember (core/io/JsonMembers.h)" },
+      { "id": "private-copy-of-a-json-reader", "files": "core/*.cpp", "regex": "\\b(?:textOf|strOf|strAt|stringOf|intOf|intAt|numOf)\\s*\\(\\s*const OrderedJson&\\s*\\w+,\\s*const char\\*|\\bconst OrderedJson\\s*[&*]\\s*\\w+\\s*\\(\\s*const OrderedJson&\\s*\\w+\\s*,\\s*const char\\*\\s*\\w+\\s*\\)\\s*\\{",
         "why": "CODING_RULES D-03: the readers of a JSON member are in core/io/JsonMembers.h, once; a file does not write its own" },
+      { "id": "json-text-read-without-depth-limit", "files": "*", "except": "core/io/JsonParse.h", "regex": "(?:OrderedJson|json)::parse\\((?!\\s*R\")",
+        "why": "CODING_RULES D-09: JSON text is read with parseJson or tryParseJson (core/io/JsonParse.h), which refuse text nested too deep; OrderedJson::parse is only for text written in the source" },
       { "id": "file-or-socket-outside-storage", "files": "core/*", "except": "core/storage/*", "regex": "#[ \\t]*include[ \\t]*<(?:fstream|filesystem|sqlite3\\.h|winsock2?\\.h|sys/socket\\.h)>|\\bstd::[io]?fstream\\b|\\bstd::filesystem\\b|\\bfopen\\s*\\(",
         "why": "ARCHITECTURE_RULES A-16 (contract ARCH-003): the engine is given its data and returns a result; in core/ only core/storage opens a file, and nothing opens a socket or a database" },
       { "id": "file-written-without-qsavefile", "files": "ui/*.cpp", "regex": "\\bQFile\\s+(\\w+)\\b[^;]*;[^}]{0,300}?\\b\\1\\.open\\(\\s*QIODevice::WriteOnly",
-        "why": "CODING_RULES E-05: a file is written whole or not at all; a plain QFile leaves a cut-off file under the real name, QSaveFile puts it in place only on commit()" }
+        "why": "CODING_RULES E-05: a file is written whole or not at all; a plain QFile leaves a cut-off file under the real name, QSaveFile puts it in place only on commit()" },
+      { "id": "settings-opened-by-name", "files": "ui/*", "regex": "QSettings\\s*\\w*\\s*\\(\\s*QStringLiteral\\(\\s*\"Grimoire\"",
+        "why": "QSettings(organization, application) always opens the platform's own store (the registry on Windows), whatever default a test run sets: a test would read and write the person's real settings. QSettings() opens the app's (it names itself Grimoire) in the default format, which is a test run's own folder in tests." },
+      { "id": "text-format-not-set", "files": "ui/qml/*", "regex": "(?<![\\w.])Text\\s*\\{(?![^{}]*\\btextFormat\\s*:)",
+        "why": "Audit of 2026-12-07, finding 13: a Text left on its automatic format shows text that looks like HTML as HTML, and pack names and nicknames come from other people (an <img> tag makes every app in the room fetch an address). Set textFormat: Text.PlainText, or Text.StyledText where the text is built here and escaped (CharacterViewModel::highlightRules)." }
     ]
   },
   "operationIds": {

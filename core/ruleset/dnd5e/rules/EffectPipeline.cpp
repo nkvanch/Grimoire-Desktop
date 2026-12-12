@@ -25,14 +25,8 @@ constexpr std::array<const char*, 6> kAbilities = {"str", "dex", "con", "int", "
 
 // ── small JSON helpers (the document is JSON; missing members behave like JavaScript's undefined) ──────────────────────────
 
-const OrderedJson* member(const OrderedJson& obj, const char* key) {
-    if (!obj.is_object()) return nullptr;
-    auto it = obj.find(key);
-    return it == obj.end() ? nullptr : &*it;
-}
-
 std::optional<double> numberOf(const OrderedJson& obj, const char* key) {
-    const OrderedJson* m = member(obj, key);
+    const OrderedJson* m = anyMember(obj, key);
     if (m && m->is_number()) return m->get<double>();
     return std::nullopt;
 }
@@ -44,14 +38,6 @@ const OrderedJson& emptyObject() {
 const OrderedJson& emptyArray() {
     static const OrderedJson v = OrderedJson::array();
     return v;
-}
-const OrderedJson& arrayOf(const OrderedJson& obj, const char* key) {
-    const OrderedJson* m = member(obj, key);
-    return (m && m->is_array()) ? *m : emptyArray();
-}
-const OrderedJson& objectOf(const OrderedJson& obj, const char* key) {
-    const OrderedJson* m = member(obj, key);
-    return (m && m->is_object()) ? *m : emptyObject();
 }
 
 bool isAbility(const std::string& s) {
@@ -122,7 +108,7 @@ using Stats = std::map<std::string, double>;
 
 Stats statsOf(const OrderedJson& entity) {
     Stats out;
-    const OrderedJson& stats = objectOf(entity, "stats");
+    const OrderedJson& stats = objectOrEmpty(entity, "stats");
     for (const char* a : kAbilities) out[a] = numberOf(stats, a).value_or(10);
     return out;
 }
@@ -150,7 +136,7 @@ Stats applyAbilitySubstitutions(const Stats& stats, const Effects& effects, cons
         const std::string from = textMember(fx, "substituteFrom"), to = textMember(fx, "substituteTo");
         if (from.empty() || to.empty() || !isAbility(from) || !isAbility(to)) continue;
         bool forKind = false;
-        for (const auto& k : arrayOf(fx, "substituteFor")) forKind = forKind || (k.is_string() && k.get<std::string>() == kind);
+        for (const auto& k : arrayOrEmpty(fx, "substituteFor")) forKind = forKind || (k.is_string() && k.get<std::string>() == kind);
         if (!forKind) continue;
         if (stats.at(to) > out.at(from)) out[from] = stats.at(to);
     }
@@ -178,8 +164,8 @@ std::optional<AcCandidate> selectBestAcFormula(const Effects& all, const Stats& 
         const double baseValue = ae.value().value_or(0);
         double abilityBonus = 0;
         std::vector<std::pair<std::string, double>> parts;
-        const OrderedJson& caps = objectOf(ae.effect, "formulaAbilityCap");
-        for (const auto& item : arrayOf(ae.effect, "formulaAbilities")) {
+        const OrderedJson& caps = objectOrEmpty(ae.effect, "formulaAbilityCap");
+        for (const auto& item : arrayOrEmpty(ae.effect, "formulaAbilities")) {
             if (!item.is_string()) continue;
             const std::string ab = item.get<std::string>();
             if (!isAbility(ab)) continue;
@@ -207,6 +193,7 @@ const OrderedJson* resolveItem(const ItemCatalog* catalog, const std::string& id
 
 WornGear wornGearOf(const OrderedJson& equipped, const ItemCatalog* catalog) {
     WornGear worn;
+    const dnd5e::Vocabulary vocabulary = catalog ? dnd5e::dnd5eVocabulary(*catalog) : dnd5e::bookVocabulary();   // a pack's armor types too
     auto rank = [](ArmorWeight w) { return static_cast<int>(w); };
     for (const auto& inst : equipped) {
         const OrderedJson* def = resolveItem(catalog, textMember(inst, "itemId"));
@@ -214,7 +201,7 @@ WornGear wornGearOf(const OrderedJson& equipped, const ItemCatalog* catalog) {
         bool shield = false;
         if (def) {
             const ItemEntry entry = itemEntryOf(*def);
-            weight = armorWeightOf(entry);
+            weight = armorWeightOf(entry, &vocabulary);
             shield = isShield(entry);
         } else {
             const std::string w = textMember(inst, "armorWeight");   // the facts hydrated onto the instance when it was equipped
@@ -234,9 +221,9 @@ WornGear wornGearOf(const OrderedJson& equipped, const ItemCatalog* catalog) {
 // and characters keep their own copy. shortcut: a homebrew class feature named "Archery" counts too; upgrade if one ever means otherwise.
 bool hasFightingStyle(const OrderedJson& entity, const std::string& style) {
     static const std::regex prefix(R"(^fighting style:\s*)", std::regex::icase);
-    for (const auto& f : arrayOf(entity, "features")) {
-        if (const OrderedJson* active = member(f, "isActive"); active && active->is_boolean() && !active->get<bool>()) continue;
-        const std::string kind = textMember(objectOf(f, "source"), "kind");
+    for (const auto& f : arrayOrEmpty(entity, "features")) {
+        if (const OrderedJson* active = anyMember(f, "isActive"); active && active->is_boolean() && !active->get<bool>()) continue;
+        const std::string kind = textMember(objectOrEmpty(f, "source"), "kind");
         if (kind != "class" && kind != "subclass" && kind != "feat") continue;
         std::string name = std::regex_replace(textMember(f, "name"), prefix, "");
         while (!name.empty() && name.back() == ' ') name.pop_back();
@@ -251,13 +238,13 @@ bool hasFightingStyle(const OrderedJson& entity, const std::string& style) {
 bool situationalHolds(const OrderedJson& situational, const OrderedJson& answers, const WornGear& worn) {
     const std::string id = textMember(situational, "id");
     if (dnd5e::isArmouredDefenceStyle(id)) return worn.armor != ArmorWeight::None;   // Defense: any armor, a shield alone is not armor
-    const OrderedJson* answer = member(answers, id.c_str());
+    const OrderedJson* answer = anyMember(answers, id.c_str());
     return answer && answer->is_boolean() && answer->get<bool>();
 }
 
 bool conditionActive(const std::string& condition, const OrderedJson& entity, const std::set<std::string>& activeConditionIds, const WornGear& worn) {
-    const OrderedJson& flags = objectOf(objectOf(entity, "conditionMonitor"), "flags");
-    if (const OrderedJson* f = member(flags, condition.c_str()); f && f->is_boolean() && f->get<bool>()) return true;
+    const OrderedJson& flags = objectOrEmpty(objectOrEmpty(entity, "conditionMonitor"), "flags");
+    if (const OrderedJson* f = anyMember(flags, condition.c_str()); f && f->is_boolean() && f->get<bool>()) return true;
     if (activeConditionIds.count(condition)) return true;
     if (condition.rfind("worn:", 0) == 0) {
         const std::string what = condition.substr(5);
@@ -270,7 +257,7 @@ bool conditionActive(const std::string& condition, const OrderedJson& entity, co
     static const std::regex re(R"(^resource:([A-Za-z0-9_]+)(<=|>=|==|<|>)(-?\d+)$)");
     std::smatch m;
     if (!std::regex_match(condition, m, re)) return false;
-    for (const auto& pool : arrayOf(objectOf(entity, "resources"), "custom")) {
+    for (const auto& pool : arrayOrEmpty(objectOrEmpty(entity, "resources"), "custom")) {
         if (textMember(pool, "id") != m[1].str()) continue;
         const double current = numberOf(pool, "current").value_or(0);
         const double n = std::stod(m[3].str());
@@ -285,11 +272,11 @@ bool conditionActive(const std::string& condition, const OrderedJson& entity, co
 }
 
 bool doesSuppressTarget(const OrderedJson& entity, const std::string& suppressorId, const std::string& target) {
-    for (const auto& f : arrayOf(entity, "features")) {
+    for (const auto& f : arrayOrEmpty(entity, "features")) {
         if (textMember(f, "id") != suppressorId) continue;
-        for (const auto& e : arrayOf(f, "effects")) {
+        for (const auto& e : arrayOrEmpty(f, "effects")) {
             if (textMember(e, "type") != "suppress_condition_effects") continue;
-            const OrderedJson* v = member(e, "value");
+            const OrderedJson* v = anyMember(e, "value");
             if (!v || !v->is_array()) continue;
             for (const auto& t : *v) {
                 if (t.is_string() && t.get<std::string>() == target) return true;
@@ -302,7 +289,7 @@ bool doesSuppressTarget(const OrderedJson& entity, const std::string& suppressor
 
 bool featureSuspended(const OrderedJson& entity, const std::string& featureId) {
     const double turn = numberOf(entity, "turnCounter").value_or(0);
-    for (const auto& s : arrayOf(entity, "suspensions")) {
+    for (const auto& s : arrayOrEmpty(entity, "suspensions")) {
         if (textMember(s, "featureId") == featureId && numberOf(s, "until").value_or(0) > turn) return true;
     }
     return false;
@@ -312,18 +299,18 @@ bool featureSuspended(const OrderedJson& entity, const std::string& featureId) {
 std::vector<const OrderedJson*> effectiveItemFeatures(const OrderedJson& instance, const OrderedJson* definition) {
     std::vector<const OrderedJson*> out;
     if (!definition) {
-        for (const auto& f : arrayOf(instance, "features")) out.push_back(&f);
+        for (const auto& f : arrayOrEmpty(instance, "features")) out.push_back(&f);
         return out;
     }
     std::set<std::string> definitionIds;
-    for (const auto& f : arrayOf(*definition, "features")) {
+    for (const auto& f : arrayOrEmpty(*definition, "features")) {
         out.push_back(&f);
         definitionIds.insert(textMember(f, "id"));
     }
     const std::string infused = textMember(instance, "infusedWith");
     if (!infused.empty()) {
         const std::string infusionId = "infusion_" + infused;
-        for (const auto& f : arrayOf(instance, "features")) {
+        for (const auto& f : arrayOrEmpty(instance, "features")) {
             if (textMember(f, "id") == infusionId && !definitionIds.count(infusionId)) out.push_back(&f);
         }
     }
@@ -337,35 +324,35 @@ bool itemMechanicallyActive(const OrderedJson& instance, const OrderedJson* defi
 
 Effects collectAllEffects(const OrderedJson& entity, std::vector<std::string>& unsupported, const ItemCatalog* catalog) {
     Effects effects;
-    const OrderedJson& equippedItems = arrayOf(objectOf(entity, "inventory"), "equipped");
+    const OrderedJson& equippedItems = arrayOrEmpty(objectOrEmpty(entity, "inventory"), "equipped");
     const WornGear worn = wornGearOf(equippedItems, catalog);
     std::set<std::string> activeConditionIds;
-    for (const auto& c : arrayOf(entity, "conditions")) activeConditionIds.insert(textMember(c, "id"));
-    const double level = numberOf(objectOf(entity, "identity"), "level").value_or(1);   // as recomputeDerived, which calls this, reads it
-    const OrderedJson& answers = objectOf(entity, "situationalAnswers");
+    for (const auto& c : arrayOrEmpty(entity, "conditions")) activeConditionIds.insert(textMember(c, "id"));
+    const double level = numberOf(objectOrEmpty(entity, "identity"), "level").value_or(1);   // as recomputeDerived, which calls this, reads it
+    const OrderedJson& answers = objectOrEmpty(entity, "situationalAnswers");
 
-    for (const auto& fi : arrayOf(entity, "features")) {
+    for (const auto& fi : arrayOrEmpty(entity, "features")) {
         if (!truthyMember(fi, "isActive")) continue;
         const std::string id = textMember(fi, "id");
         if (featureSuspended(entity, id)) continue;
-        const OrderedJson& source = objectOf(fi, "source");
-        const OrderedJson* lvl = member(fi, "level");
+        const OrderedJson& source = objectOrEmpty(fi, "source");
+        const OrderedJson* lvl = anyMember(fi, "level");
         if (textMember(source, "kind") == "race" && lvl && lvl->is_number() && lvl->get<double>() > level) continue;
 
         for (const auto& effect : effectsInForce(fi, entity, id)) {   // its own, then its active mode's (FeatureModes)
             if (truthyMember(effect, "minLevel") && level < numberOf(effect, "minLevel").value_or(0)) continue;
-            const OrderedJson* cond = member(effect, "condition");
+            const OrderedJson* cond = anyMember(effect, "condition");
             if (cond && !cond->is_null()) {
                 if (!cond->is_string() || !conditionActive(cond->get<std::string>(), entity, activeConditionIds, worn)) continue;
             }
-            if (const OrderedJson* sit = member(effect, "situational"); sit && !sit->is_null() && truthyMember(effect, "situational")) {
+            if (const OrderedJson* sit = anyMember(effect, "situational"); sit && !sit->is_null() && truthyMember(effect, "situational")) {
                 if (!situationalHolds(*sit, answers, worn)) continue;
             }
             if (textMember(source, "kind") == "condition") {
                 const std::string ref = textMember(source, "refId");
-                for (const auto& cond2 : arrayOf(entity, "conditions")) {
+                for (const auto& cond2 : arrayOrEmpty(entity, "conditions")) {
                     if (textMember(cond2, "id") != ref) continue;
-                    const OrderedJson& suppressedBy = arrayOf(cond2, "suppressedBy");
+                    const OrderedJson& suppressedBy = arrayOrEmpty(cond2, "suppressedBy");
                     bool suppressed = false;
                     for (const auto& s : suppressedBy) {
                         if (s.is_string() && doesSuppressTarget(entity, s.get<std::string>(), textMember(effect, "target"))) suppressed = true;
@@ -387,9 +374,9 @@ Effects collectAllEffects(const OrderedJson& entity, std::vector<std::string>& u
         }
     }
 
-    for (const auto& aura : arrayOf(entity, "receivedAuras")) {
-        for (const auto& effect : arrayOf(aura, "effects")) {
-            const OrderedJson* cond = member(effect, "condition");
+    for (const auto& aura : arrayOrEmpty(entity, "receivedAuras")) {
+        for (const auto& effect : arrayOrEmpty(aura, "effects")) {
+            const OrderedJson* cond = anyMember(effect, "condition");
             if (cond && !cond->is_null()) {
                 if (!cond->is_string() || !conditionActive(cond->get<std::string>(), entity, activeConditionIds, worn)) continue;
             }
@@ -407,11 +394,12 @@ Effects collectAllEffects(const OrderedJson& entity, std::vector<std::string>& u
         unsupported.push_back("equipped items: no item catalog is loaded, so they are read from the details saved on the character");
     }
     bool anyArmorOrShield = false;
+    const dnd5e::Vocabulary vocabulary = catalog ? dnd5e::dnd5eVocabulary(*catalog) : dnd5e::bookVocabulary();   // a pack's armor types too
     for (const auto& inst : equippedItems) {
         const OrderedJson* def = resolveItem(catalog, textMember(inst, "itemId"));
         if (def) {
             const ItemEntry entry = itemEntryOf(*def);
-            anyArmorOrShield = anyArmorOrShield || armorWeightOf(entry) != ArmorWeight::None || isShield(entry);
+            anyArmorOrShield = anyArmorOrShield || armorWeightOf(entry, &vocabulary) != ArmorWeight::None || isShield(entry);
         } else {
             anyArmorOrShield = anyArmorOrShield || truthyMember(inst, "wearsArmorOrShield");
         }
@@ -422,18 +410,18 @@ Effects collectAllEffects(const OrderedJson& entity, std::vector<std::string>& u
         if (!itemMechanicallyActive(inst, def)) continue;
         for (const OrderedJson* fi : effectiveItemFeatures(inst, def)) {
             for (const auto& effect : effectsInForce(*fi, entity, modeKey(textMember(*fi, "id"), textMember(inst, "id")))) {   // each owned copy its own mode
-                const OrderedJson* cond = member(effect, "condition");
+                const OrderedJson* cond = anyMember(effect, "condition");
                 if (cond && !cond->is_null()) {
                     if (!cond->is_string() || !conditionActive(cond->get<std::string>(), entity, activeConditionIds, worn)) continue;
                 }
                 if (truthyMember(effect, "requiresNoArmorOrShield") && anyArmorOrShield) continue;
-                if (const OrderedJson* sit = member(effect, "situational"); sit && !sit->is_null() && truthyMember(effect, "situational")) {
+                if (const OrderedJson* sit = anyMember(effect, "situational"); sit && !sit->is_null() && truthyMember(effect, "situational")) {
                     if (!situationalHolds(*sit, answers, worn)) continue;
                 }
                 Fx fx;
                 fx.effect = effect;
                 fx.sourceName = textMember(*fi, "name");
-                fx.sourceId = member(inst, "id") && member(inst, "id")->is_string() ? textMember(inst, "id") : itemId;
+                fx.sourceId = anyMember(inst, "id") && anyMember(inst, "id")->is_string() ? textMember(inst, "id") : itemId;
                 fx.sourceKind = "item";
                 effects.push_back(std::move(fx));
             }
@@ -443,24 +431,24 @@ Effects collectAllEffects(const OrderedJson& entity, std::vector<std::string>& u
         // that adds to AC must not take the armor's own class away (the phone app passes the copy's features and loses it; found 2026-11-18)
         std::optional<OrderedJson> stated;
         if (def) {
-            const OrderedJson* bonus = member(inst, "magicBonus");
-            stated =
-                statedArmorAc(*def, textMember(inst, "baseArmor"),
-                              bonus && bonus->is_number_integer() ? std::optional<int>(bonus->get<int>()) : std::nullopt);   // the owner's pick on the copy
-        } else if (const OrderedJson* kept = member(inst, "statedAc"); kept && kept->is_object()) {
+            const OrderedJson* bonus = anyMember(inst, "magicBonus");
+            stated = statedArmorAc(*def, textMember(inst, "baseArmor"),
+                                   bonus && bonus->is_number_integer() ? std::optional<int>(bonus->get<int>()) : std::nullopt,   // the owner's pick on the copy
+                                   &vocabulary);
+        } else if (const OrderedJson* kept = anyMember(inst, "statedAc"); kept && kept->is_object()) {
             stated = *kept;
         }
         if (stated) {
             Fx fx;
             fx.effect = *stated;
             fx.sourceName = def ? textMember(*def, "name") : itemId;
-            fx.sourceId = member(inst, "id") && member(inst, "id")->is_string() ? textMember(inst, "id") : itemId;
+            fx.sourceId = anyMember(inst, "id") && anyMember(inst, "id")->is_string() ? textMember(inst, "id") : itemId;
             fx.sourceKind = "item";
             effects.push_back(std::move(fx));
         }
     }
     // a Wild Shape form's own typed defenses, only while it is worn
-    const OrderedJson* ws = member(entity, "wildShapeState");
+    const OrderedJson* ws = anyMember(entity, "wildShapeState");
     if (ws && ws->is_object() && truthyMember(*ws, "active")) {
         const OrderedJson* form = activeFormOf(entity, catalog);
         if (!form) {
@@ -468,7 +456,7 @@ Effects collectAllEffects(const OrderedJson& entity, std::vector<std::string>& u
         } else {
             for (const auto& [key, operation] : std::vector<std::pair<const char*, const char*>>{
                      {"damageResistances", "resistance"}, {"damageImmunities", "immunity"}, {"damageVulnerabilities", "vulnerability"}}) {
-                for (const auto& t : arrayOf(*form, key)) {
+                for (const auto& t : arrayOrEmpty(*form, key)) {
                     if (!t.is_string()) continue;
                     Fx fx;
                     fx.effect = OrderedJson{
@@ -559,9 +547,9 @@ void deriveHitDieTier(DerivedRun& r, NativeDerived& out) {
     const int tier = std::max(0, static_cast<int>(std::trunc(resolveForTarget("hit_die_tier", all))));
     double tierBonus = 0;
     if (tier > 0) {
-        const OrderedJson& hitDice = objectOf(objectOf(entity, "resources"), "hitDice");
+        const OrderedJson& hitDice = objectOrEmpty(objectOrEmpty(entity, "resources"), "hitDice");
         std::vector<std::pair<double, double>> pools;   // die, total
-        if (const OrderedJson* p = member(hitDice, "pools"); p && p->is_array()) {
+        if (const OrderedJson* p = anyMember(hitDice, "pools"); p && p->is_array()) {
             for (const auto& pool : *p) pools.emplace_back(numberOf(pool, "die").value_or(0), numberOf(pool, "total").value_or(0));
         } else if (numberOf(hitDice, "total").value_or(0) > 0) {
             pools.emplace_back(numberOf(hitDice, "die").value_or(0), numberOf(hitDice, "total").value_or(0));
@@ -589,17 +577,17 @@ void settleAbilityScores(DerivedRun& r) {
     Effects& all = r.all;
     Stats& effective = r.effective;
     effective = applyStatModifiers(statsOf(entity), all);
-    if (const OrderedJson* ws = member(entity, "wildShapeState"); ws && ws->is_object() && truthyMember(*ws, "active"))
+    if (const OrderedJson* ws = anyMember(entity, "wildShapeState"); ws && ws->is_object() && truthyMember(*ws, "active"))
         r.beastForm = activeFormOf(entity, items);
     if (r.beastForm) {
-        const OrderedJson& bs = objectOf(*r.beastForm, "stats");
+        const OrderedJson& bs = objectOrEmpty(*r.beastForm, "stats");
         for (const char* ab : {"str", "dex", "con"}) {
             if (const auto v = numberOf(bs, ab)) effective[ab] = *v;
         }
     }
     auto activeOverrides = [&](const char* key) {
         std::vector<const OrderedJson*> list;
-        for (const auto& o : arrayOf(entity, key)) {
+        for (const auto& o : arrayOrEmpty(entity, key)) {
             if (truthyMember(o, "active")) list.push_back(&o);
         }
         return list;
@@ -627,7 +615,7 @@ Proficiencies deriveProficiencies(DerivedRun& r, NativeDerived& out) {
     const double level = r.level;
     Effects& all = r.all;
     std::set<std::string> trained, expertise;
-    for (const auto& e : arrayOf(entity, "entitlements")) {
+    for (const auto& e : arrayOrEmpty(entity, "entitlements")) {
         const double minLevel = numberOf(e, "minLevel").value_or(0);
         if (minLevel != 0 && level < minLevel) continue;
         const std::string kind = textMember(e, "kind");
@@ -635,7 +623,7 @@ Proficiencies deriveProficiencies(DerivedRun& r, NativeDerived& out) {
         else if (kind == "skill_expertise") expertise.insert(textMember(e, "key"));
     }
     auto isExpertiseIfProficient = [](const Fx& ae) {
-        const OrderedJson* v = member(ae.effect, "value");
+        const OrderedJson* v = anyMember(ae.effect, "value");
         return v && v->is_string() && v->get<std::string>() == "expertise_if_proficient";
     };
     for (const Fx& ae : all) {
@@ -660,13 +648,20 @@ Proficiencies deriveProficiencies(DerivedRun& r, NativeDerived& out) {
     }
 
     std::map<std::string, SkillEntry> skills;
-    for (const auto& [name, entry] : objectOf(objectOf(entity, "skills"), "skills").items()) {
+    for (const auto& [name, entry] : objectOrEmpty(objectOrEmpty(entity, "skills"), "skills").items()) {
         SkillEntry s;
         s.ability = textMember(entry, "ability");
         s.trained = trained.count(name) || expertise.count(name);
         s.expertise = expertise.count(name) > 0;
         s.bonus = numberOf(entry, "bonus").value_or(0);
         skills[name] = s;
+    }
+    // a granted skill the character has no entry for yet: a pack's, given its entry here with its ability (the phone app's derivedStats)
+    if (r.items) {
+        for (const auto& entry : dnd5e::dnd5eVocabulary(*r.items).skills) {
+            if (skills.count(entry.id) || !(trained.count(entry.id) || expertise.count(entry.id))) continue;
+            skills[entry.id] = SkillEntry{entry.ability, true, expertise.count(entry.id) > 0, 0};
+        }
     }
 
     // proficiency lists the recompute rebuilds: entitlements first (exact duplicates dropped), then grant_proficiency effects
@@ -678,7 +673,7 @@ Proficiencies deriveProficiencies(DerivedRun& r, NativeDerived& out) {
         list.push_back(value);
     };
     std::vector<std::string> entArmor, entWeapons, entTools, entLanguages, entSpells, entCantrips;
-    for (const auto& e : arrayOf(entity, "entitlements")) {
+    for (const auto& e : arrayOrEmpty(entity, "entitlements")) {
         const double minLevel = numberOf(e, "minLevel").value_or(0);
         if (minLevel != 0 && level < minLevel) continue;
         const std::string kind = textMember(e, "kind"), key = textMember(e, "key");
@@ -726,11 +721,43 @@ Proficiencies deriveProficiencies(DerivedRun& r, NativeDerived& out) {
     return {std::move(skills), std::move(grantedWeapons)};
 }
 
+struct HalfBonus {
+    int value = 0;
+    std::string featureName;
+};
+
+// What a feature the editions declare as giving half proficiency (Jack of All Trades, Remarkable Athlete: no effect of their own, so known by id,
+// as the phone's HALF_PROFICIENCY, its audit of 2026-12-08, 9) adds to a check with `ability` that uses no proficiency: the largest (they do not
+// add up), none without one.
+HalfBonus halfProficiency(const OrderedJson& entity, double pb, const std::string& ability, bool initiative) {
+    HalfBonus best;
+    for (const auto& f : arrayOrEmpty(entity, "features")) {
+        const std::string id = textMember(f, "id");
+        const auto h = dnd5e::declaredHalfProficiency(id);
+        if (!h || !truthyMember(f, "isActive") || featureSuspended(entity, id)) continue;
+        if ((initiative && !h->initiative) || (!h->abilities.empty() && std::find(h->abilities.begin(), h->abilities.end(), ability) == h->abilities.end()))
+            continue;
+        const int value = static_cast<int>(h->roundUp ? std::ceil(pb / 2) : std::floor(pb / 2));
+        if (value > best.value) best = {value, textMember(f, "name")};
+    }
+    return best;
+}
+
+// half proficiency on initiative, unless an effect already adds the whole bonus to it
+HalfBonus initiativeHalfProficiency(const OrderedJson& entity, double pb, const Effects& all) {
+    for (const Fx& ae : all) {
+        if (ae.target() == "initiative" && truthyMember(ae.effect, "addProficiencyBonus")) return {};
+    }
+    return halfProficiency(entity, pb, "dex", true);
+}
+
 double skillBonus(const DerivedRun& r, const Skills& skills, const Stats& stats, const std::string& skill) {
     auto it = skills.find(skill);
     if (it == skills.end()) return 0.0;
     const SkillEntry& s = it->second;
-    const double base = mod(stats.count(s.ability) ? stats.at(s.ability) : 10) + r.pb * (s.expertise ? 2 : s.trained ? 1 : 0) + s.bonus;
+    const int multiplier = s.expertise ? 2 : s.trained ? 1 : 0;
+    const double half = multiplier == 0 ? halfProficiency(r.entity, r.pb, s.ability, false).value : 0;
+    const double base = mod(stats.count(s.ability) ? stats.at(s.ability) : 10) + r.pb * multiplier + half + s.bonus;
     double extra = 0;
     for (const Fx& ae : r.all) {
         if (ae.type() == "stat_modifier" && ae.target() == "skill." + skill && ae.operation() == "add" && ae.value()) extra += *ae.value();
@@ -746,7 +773,7 @@ double deriveArmorClass(DerivedRun& r, NativeDerived& out) {
     const OrderedJson* beastForm = r.beastForm;
     const double dexMod = mod(effective["dex"]);
     const auto formula = beastForm ? std::nullopt : selectBestAcFormula(all, effective);
-    const double resourceAc = numberOf(objectOf(entity, "resources"), "ac").value_or(0);
+    const double resourceAc = numberOf(objectOrEmpty(entity, "resources"), "ac").value_or(0);
     const double formAc = beastForm ? numberOf(*beastForm, "ac").value_or(10) : 0;
     const double baseAc = beastForm ? formAc : formula ? formula->total : (resourceAc > 0 ? resourceAc : 10 + dexMod);
     Effects acEffects, acTargets;
@@ -792,7 +819,8 @@ double deriveInitiative(DerivedRun& r) {
     for (const Fx& ae : all) {
         if (ae.target() == "initiative") initiativeTargets.push_back(ae);
     }
-    return applyScale(mod(effective["dex"]) + resolveForTarget("initiative", all), resolveScaleFactor(initiativeTargets));
+    return applyScale(mod(effective["dex"]) + resolveForTarget("initiative", all) + initiativeHalfProficiency(r.entity, r.pb, all).value,
+                      resolveScaleFactor(initiativeTargets));
 }
 
 struct Speed {
@@ -817,7 +845,7 @@ Speed deriveSpeed(DerivedRun& r) {
         }
     }
     const double speedResolved = resolveForTarget("speed", all);
-    const double baseSpeed = numberOf(objectOf(entity, "resources"), "speed").value_or(30);
+    const double baseSpeed = numberOf(objectOrEmpty(entity, "resources"), "speed").value_or(30);
     double beastSpeedBonus = 0;
     if (beastForm) {
         Effects bonuses;
@@ -830,7 +858,8 @@ Speed deriveSpeed(DerivedRun& r) {
                                    : hasSetSpeed ? speedResolved
                                                  : baseSpeed + speedResolved;
     const bool cumulativeExhaustion = dnd5e::editionRule(textMember(entity, "rulesetId"), "exhaustionCostsSpeed");
-    const double exhaustionPenalty = cumulativeExhaustion ? 5 * std::max(0.0, numberOf(objectOf(entity, "conditionMonitor"), "exhaustion").value_or(0)) : 0;
+    const double exhaustionPenalty =
+        cumulativeExhaustion ? 5 * std::max(0.0, numberOf(objectOrEmpty(entity, "conditionMonitor"), "exhaustion").value_or(0)) : 0;
     const double finalSpeed = zeroSpeed ? 0 : std::max(0.0, applyScale(calculatedSpeed, resolveScaleFactor(speedEffects)) - exhaustionPenalty);
     return {finalSpeed, zeroSpeed};
 }
@@ -852,7 +881,7 @@ OrderedJson deriveSenses(DerivedRun& r) {
         if (t.empty()) continue;
         const double range = numberOf(ae.effect, "senseRange").value_or(0);
         auto it = std::find_if(senses.begin(), senses.end(), [&](const Sense& s) { return s.type == t; });
-        const OrderedJson* senseNote = member(ae.effect, "senseNote");
+        const OrderedJson* senseNote = anyMember(ae.effect, "senseNote");
         Sense s{t, range, senseNote ? *senseNote : OrderedJson()};
         if (it == senses.end()) senses.push_back(s);
         else if (range > it->range) *it = s;
@@ -860,7 +889,7 @@ OrderedJson deriveSenses(DerivedRun& r) {
     std::stable_sort(senses.begin(), senses.end(), [](const Sense& a, const Sense& b) { return a.range > b.range; });
     OrderedJson sensesJson = OrderedJson::array();
     if (beastForm) {
-        const OrderedJson& own = arrayOf(*beastForm, "senses");
+        const OrderedJson& own = arrayOrEmpty(*beastForm, "senses");
         for (const auto& s : own) sensesJson.push_back(s);
     }
     for (const Sense& s : senses) {
@@ -940,7 +969,7 @@ OrderedJson deriveSavingThrows(DerivedRun& r) {
     Stats& effective = r.effective;
     const Stats saveStats = applyAbilitySubstitutions(effective, all, "saving_throws");
     std::set<std::string> saveProficiencies;
-    for (const auto& p : arrayOf(objectOf(entity, "proficiencies"), "savingThrows")) {
+    for (const auto& p : arrayOrEmpty(objectOrEmpty(entity, "proficiencies"), "savingThrows")) {
         if (p.is_string()) saveProficiencies.insert(p.get<std::string>());
     }
     OrderedJson savingThrows = OrderedJson::object();
@@ -954,11 +983,11 @@ OrderedJson deriveSavingThrows(DerivedRun& r) {
 // the unarmed strike: a monk's martial arts die and the better of Strength and Dexterity
 OrderedJson unarmedStrike(DerivedRun& r, double strMod, double dexModW) {
     const OrderedJson& entity = r.entity;
-    const OrderedJson& identity = objectOf(r.entity, "identity");
+    const OrderedJson& identity = objectOrEmpty(r.entity, "identity");
     const double level = r.level;
     const double pb = r.pb;
     auto classLevel = [&](const std::string& classId) {
-        for (const auto& c : arrayOf(identity, "classes")) {
+        for (const auto& c : arrayOrEmpty(identity, "classes")) {
             if (dnd5e::baseRecordId(textMember(c, "classId")) == classId) return numberOf(c, "level").value_or(level);   // either edition's class
         }
         return level;
@@ -966,7 +995,7 @@ OrderedJson unarmedStrike(DerivedRun& r, double strMod, double dexModW) {
     auto dieSize = [](const std::string& die) { return die.size() > 2 ? std::atoi(die.c_str() + die.find('d') + 1) : 0; };
     // a declared Martial Arts feature's die at its class's level; with two, the larger die
     std::string martialDie;
-    for (const auto& f : arrayOf(entity, "features")) {
+    for (const auto& f : arrayOrEmpty(entity, "features")) {
         if (const auto m = dnd5e::declaredMartialArts(textMember(f, "id"))) {
             const std::string die = dnd5e::martialArtsDie(*m, static_cast<int>(classLevel(m->classId)));
             if (dieSize(die) > dieSize(martialDie)) martialDie = die;
@@ -1014,7 +1043,7 @@ std::optional<std::pair<OrderedJson, Held>> weaponAttackOf(DerivedRun& r, const 
     // the item's own features, plus those of its base weapon when it only describes a special property
     std::vector<const OrderedJson*> feats = effectiveItemFeatures(inst, def);
     auto hasDamage = [](const OrderedJson* f) {
-        for (const auto& a : arrayOf(*f, "abilityEffects")) {
+        for (const auto& a : arrayOrEmpty(*f, "abilityEffects")) {
             if (textMember(a, "type") == "damage") return true;
         }
         return false;
@@ -1025,20 +1054,22 @@ std::optional<std::pair<OrderedJson, Held>> weaponAttackOf(DerivedRun& r, const 
     // and its proficiency are the attack's (itemMechanics.ts withChosenBaseWeapon)
     const std::string chosenBaseId = textMember(inst, "baseWeapon");
     const OrderedJson* chosenBase = chosenBaseId.empty() ? nullptr : items->find(chosenBaseId);
-    if (!ownDamage && (isWeapon(entry) || chosenBase)) {
-        const std::string baseId = chosenBase ? chosenBaseId : baseWeaponIdFromName(def->value("name", std::string()));
-        const OrderedJson* base = chosenBase ? chosenBase : (!baseId.empty() && baseId != def->value("id", std::string())) ? items->find(baseId) : nullptr;
+    // one whose name names a pack weapon ("Katana +1") is that weapon (the phone's baseWeaponIdFromName)
+    const auto named = chosenBase ? std::optional<PackWeapon>() : packWeaponInName(textMember(*def, "name"), *items, textMember(entity, "rulesetId"));
+    if (!ownDamage && (isWeapon(entry) || chosenBase || named)) {
+        const std::string baseId = chosenBase ? chosenBaseId : named ? textMember(*named->item, "id") : baseWeaponIdFromName(textMember(*def, "name"));
+        const OrderedJson* base = chosenBase ? chosenBase : (!baseId.empty() && baseId != textMember(*def, "id")) ? items->find(baseId) : nullptr;
         if (base) {
-            for (const auto& f : arrayOf(*base, "features")) {
+            for (const auto& f : arrayOrEmpty(*base, "features")) {
                 if (hasDamage(&f)) feats.push_back(&f);
             }
         }
     }
 
-    std::string dice, damageType, featureName = def->value("name", std::string());
+    std::string dice, damageType, featureName = textMember(*def, "name");
     bool found = false;
     for (const OrderedJson* f : feats) {
-        for (const auto& a : arrayOf(*f, "abilityEffects")) {
+        for (const auto& a : arrayOrEmpty(*f, "abilityEffects")) {
             if (textMember(a, "type") != "damage") continue;
             dice = textMember(a, "dice");
             damageType = textMember(a, "damageType");
@@ -1056,9 +1087,9 @@ std::optional<std::pair<OrderedJson, Held>> weaponAttackOf(DerivedRun& r, const 
 
     bool finesse = false, ranged = false, twoHanded = false, versatile = false, light = false;
     std::vector<OrderedJson> properties;
-    for (const auto& p : arrayOf(*def, "properties")) properties.push_back(p);
+    for (const auto& p : arrayOrEmpty(*def, "properties")) properties.push_back(p);
     if (chosenBase)
-        for (const auto& p : arrayOf(*chosenBase, "properties")) properties.push_back(p);
+        for (const auto& p : arrayOrEmpty(*chosenBase, "properties")) properties.push_back(p);
     for (const auto& p : properties) {
         if (!p.is_string()) continue;
         const std::string lp = lowerCase(p.get<std::string>());
@@ -1082,8 +1113,8 @@ std::optional<std::pair<OrderedJson, Held>> weaponAttackOf(DerivedRun& r, const 
     }
 
     // a magic bonus written into the name, the feature name or a property: +1, +2, +3
-    std::string hay = def->value("name", std::string()) + " " + featureName;
-    for (const auto& p : arrayOf(*def, "properties")) {
+    std::string hay = textMember(*def, "name") + " " + featureName;
+    for (const auto& p : arrayOrEmpty(*def, "properties")) {
         if (p.is_string()) hay += " " + p.get<std::string>();
     }
     double magic = 0;
@@ -1093,16 +1124,20 @@ std::optional<std::pair<OrderedJson, Held>> weaponAttackOf(DerivedRun& r, const 
         if (std::regex_search(hay, m, plus)) magic = std::stod(m[1].str());
     }
     // the bonus the owner chose for a record that covers several ("Weapon, +1, +2, or +3")
-    if (const OrderedJson* chosen = member(inst, "magicBonus"); chosen && chosen->is_number_integer()) magic = chosen->get<double>();
+    if (const OrderedJson* chosen = anyMember(inst, "magicBonus"); chosen && chosen->is_number_integer()) magic = chosen->get<double>();
 
-    const OrderedJson& asWeapon = chosenBase ? *chosenBase : *def;   // what it is for proficiency: the chosen base, else itself
+    const OrderedJson& asWeapon = chosenBase ? *chosenBase : named ? *named->item : *def;   // for proficiency: its base, else itself
     const std::string defName = lowerCase(textMember(asWeapon, "name"));
     const bool isMartial = isMartialWeapon(ItemEntry{textMember(asWeapon, "name"), itemEntryOf(asWeapon).properties, true, ""});
-    const bool proficient = weaponProficiencies.count(defName) || weaponProficiencies.count(isMartial ? "martial" : "simple");
+    // the books' weapon its name names ("Longsword +1", no base chosen) counts too, as on the phone (isProficientWithWeapon)
+    std::string nameBase = chosenBase || named ? std::string() : baseWeaponIdFromName(textMember(*def, "name"));
+    std::replace(nameBase.begin(), nameBase.end(), '_', ' ');
+    const bool proficient = weaponProficiencies.count(defName) || weaponProficiencies.count(isMartial ? "martial" : "simple") ||
+                            (!nameBase.empty() && weaponProficiencies.count(nameBase));
     // worn magic ammunition of a kind this weapon fires adds its bonus, the best of them (weaponAttackBonuses.ts ammunitionBonus)
     double ammo = 0;
     if (ranged) {
-        for (const auto& worn : arrayOf(objectOf(entity, "inventory"), "equipped")) {
+        for (const auto& worn : arrayOrEmpty(objectOrEmpty(entity, "inventory"), "equipped")) {
             const std::string kind = textMember(worn, "ammoKind");
             if (kind.empty()) continue;
             bool fires = false;
@@ -1110,9 +1145,9 @@ std::optional<std::pair<OrderedJson, Held>> weaponAttackOf(DerivedRun& r, const 
             const OrderedJson* ammoDef = items->find(textMember(worn, "itemId"));
             if (!fires || !itemMechanicallyActive(worn, ammoDef)) continue;
             double b = 0;
-            if (const OrderedJson* chosen = member(worn, "magicBonus"); chosen && chosen->is_number_integer()) b = chosen->get<double>();
+            if (const OrderedJson* chosen = anyMember(worn, "magicBonus"); chosen && chosen->is_number_integer()) b = chosen->get<double>();
             else if (ammoDef) {
-                const std::string ammoName = ammoDef->value("name", std::string());
+                const std::string ammoName = textMember(*ammoDef, "name");
                 std::smatch m;
                 if (std::regex_search(ammoName, m, plus)) b = std::stod(m[1].str());
             }
@@ -1122,8 +1157,8 @@ std::optional<std::pair<OrderedJson, Held>> weaponAttackOf(DerivedRun& r, const 
 
     OrderedJson attack = OrderedJson::object();
     attack["id"] = itemId;
-    if (const OrderedJson* iid = member(inst, "id"); iid && iid->is_string()) attack["instanceId"] = *iid;
-    attack["name"] = chosenBase ? def->value("name", std::string()) + " (" + textMember(*chosenBase, "name") + ")" : def->value("name", std::string());
+    if (const OrderedJson* iid = anyMember(inst, "id"); iid && iid->is_string()) attack["instanceId"] = *iid;
+    attack["name"] = chosenBase ? textMember(*def, "name") + " (" + textMember(*chosenBase, "name") + ")" : textMember(*def, "name");
     attack["bonus"] = numberJson((proficient ? pb : 0) + weaponMod + magic + ammo + overlayBonus + (archery && ranged ? 2 : 0));
     attack["type"] = ranged ? "ranged" : "melee";
     attack["ability"] = ability;
@@ -1146,7 +1181,7 @@ OrderedJson deriveWeaponAttacks(DerivedRun& r, const std::vector<std::string>& g
     std::vector<Held> held;
     std::set<std::string> weaponProficiencies;
     for (const auto& w : grantedWeapons) weaponProficiencies.insert(lowerCase(w));
-    for (const auto& inst : arrayOf(objectOf(entity, "inventory"), "equipped")) {
+    for (const auto& inst : arrayOrEmpty(objectOrEmpty(entity, "inventory"), "equipped")) {
         auto found = weaponAttackOf(r, inst, weaponProficiencies, strMod, dexModW, archery);
         if (!found) continue;
         auto& [attack, how] = *found;
@@ -1157,11 +1192,11 @@ OrderedJson deriveWeaponAttacks(DerivedRun& r, const std::vector<std::string>& g
     // Great Weapon Fighting: a melee weapon held in two hands (two-handed, or versatile with no shield and no other weapon) rolls a 1 or 2 on
     // a damage die again once (2014) or counts it as a 3 (2024). The app rolls no dice: the attack carries the rule for its card to state.
     if (hasFightingStyle(entity, "great weapon fighting")) {
-        const bool shield = wornGearOf(arrayOf(objectOf(entity, "inventory"), "equipped"), items).shield;
+        const bool shield = wornGearOf(arrayOrEmpty(objectOrEmpty(entity, "inventory"), "equipped"), items).shield;
         std::string rule = dnd5e::editionRuleText(textMember(entity, "rulesetId"), "greatWeaponFighting");
         if (rule.empty())
             rule = dnd5e::editionRuleText(dnd5e::defaultRulesetId(), "greatWeaponFighting");   // an edition that does not say: the default edition rules
-        for (size_t i = 0; i < attackBonuses.size(); ++i) {
+        for (size_t i = 0; i < attackBonuses.size() && !rule.empty(); ++i) {   // neither says: no rule to write
             const bool twoHands = held[i].twoHanded || (held[i].versatile && attackBonuses.size() == 1 && !shield);
             if (textMember(attackBonuses[i], "type") == "melee" && twoHands) attackBonuses[i]["damageDieRule"] = rule;
         }
@@ -1221,7 +1256,7 @@ SpellNumbers deriveSpellNumbers(DerivedRun& r) {
     const double pb = r.pb;
     Effects& all = r.all;
     Stats& effective = r.effective;
-    const OrderedJson* sc = member(entity, "spellcasting");
+    const OrderedJson* sc = anyMember(entity, "spellcasting");
     const bool hasSpellcasting = sc && sc->is_object();
     OrderedJson spellSaveDC = nullptr, spellAttackBonus = nullptr, kiSaveDC = nullptr;
     if (hasSpellcasting) {
@@ -1230,7 +1265,7 @@ SpellNumbers deriveSpellNumbers(DerivedRun& r) {
         spellSaveDC = numberJson(8 + pb + abMod + resolveForTarget("spell_save_dc", all) + resolveForTarget("spellSaveDC", all));
         spellAttackBonus = numberJson(pb + abMod + resolveForTarget("spell_attack_bonus", all) + resolveForTarget("spellAttackBonus", all));
     }
-    for (const auto& f : arrayOf(entity, "features")) {
+    for (const auto& f : arrayOrEmpty(entity, "features")) {
         if (const auto m = dnd5e::declaredMartialArts(textMember(f, "id")); m && m->kiSaveDC) {
             kiSaveDC = numberJson(8 + pb + mod(effective.at("wis")) + resolveForTarget("ki_save_dc", all));
             break;
@@ -1249,7 +1284,8 @@ void deriveSkillChecks(const DerivedRun& r, const Skills& skills, const Stats& c
         OrderedJson sources = OrderedJson::array();
         for (const auto& a : advantageStates) {
             const std::string target = textMember(a, "target");
-            if (target != "skill:" + name && target != "ability_check:" + entry.ability) continue;
+            // "ability checks": every check, as the packs write a condition's (Poisoned); attack rows have no advantage state to give it
+            if (target != "skill:" + name && target != "ability_check:" + entry.ability && target != "ability checks") continue;
             adv = adv || textMember(a, "state") == "advantage";
             dis = dis || textMember(a, "state") == "disadvantage";
             sources.push_back(target);
@@ -1271,7 +1307,7 @@ void deriveSkillChecks(const DerivedRun& r, const Skills& skills, const Stats& c
 NativeDerived recomputeDerived(const CharacterDocument& character, const ItemCatalog* items) {
     NativeDerived out;
     const OrderedJson& entity = character.entity();
-    const double level = numberOf(objectOf(entity, "identity"), "level").value_or(1);
+    const double level = numberOf(objectOrEmpty(entity, "identity"), "level").value_or(1);
     const double pb = proficiencyBonusForLevel(static_cast<int>(level));
     DerivedRun r{entity, items, level, pb, foldKnownBonuses(collectAllEffects(entity, out.unsupported, items), level, pb), {}, nullptr, {}};
 
@@ -1466,7 +1502,7 @@ std::optional<std::vector<ValuePart>> explainStat(const CharacterDocument& chara
 
     if (isAbility(stat)) {
         std::vector<ValuePart> parts;
-        parts.push_back({"Base", static_cast<int>(numberOf(objectOf(entity, "stats"), stat.c_str()).value_or(10))});
+        parts.push_back({"Base", static_cast<int>(numberOf(objectOrEmpty(entity, "stats"), stat.c_str()).value_or(10))});
         for (auto& p : resolveTargetBreakdown(stat, effects)) parts.push_back(p);
         return parts;
     }
@@ -1477,7 +1513,7 @@ std::optional<std::vector<ValuePart>> explainStat(const CharacterDocument& chara
         std::vector<ValuePart> parts;
         parts.push_back(abilityPart(ability));
         bool proficient = false;
-        for (const auto& p : arrayOf(objectOf(entity, "proficiencies"), "savingThrows")) {
+        for (const auto& p : arrayOrEmpty(objectOrEmpty(entity, "proficiencies"), "savingThrows")) {
             if (p.is_string() && p.get<std::string>() == ability) proficient = true;
         }
         if (proficient) parts.push_back({"Proficiency bonus", pb});
@@ -1489,6 +1525,11 @@ std::optional<std::vector<ValuePart>> explainStat(const CharacterDocument& chara
         std::vector<ValuePart> parts;
         parts.push_back(abilityPart("dex"));
         for (auto& p : resolveTargetBreakdown("initiative", effects)) parts.push_back(p);
+        bool wholeBonus = false;
+        for (const auto& e : effects)
+            wholeBonus = wholeBonus || (textMember(e.effect, "target") == "initiative" && truthyMember(e.effect, "addProficiencyBonus"));
+        if (const HalfBonus half = wholeBonus ? HalfBonus{} : halfProficiency(entity, pb, "dex", true); half.value)
+            parts.push_back({half.featureName + " (half proficiency)", half.value});
         return parts;
     }
 
@@ -1508,7 +1549,7 @@ std::optional<std::vector<ValuePart>> explainStat(const CharacterDocument& chara
     }
 
     if (stat == "spellSaveDC" || stat == "spellAttackBonus") {
-        const OrderedJson* sc = member(entity, "spellcasting");
+        const OrderedJson* sc = anyMember(entity, "spellcasting");
         if (!sc || !sc->is_object()) return std::nullopt;
         const std::string ability = textMember(*sc, "ability");
         std::vector<ValuePart> parts;
@@ -1534,10 +1575,10 @@ std::optional<std::vector<ValuePart>> explainStat(const CharacterDocument& chara
             if (textMember(e.effect, "target") == "speed" && textMember(e.effect, "operation") == "set") setOutright = true;
         }
         std::vector<ValuePart> parts;
-        if (!setOutright) parts.push_back({"Base", static_cast<int>(numberOf(objectOf(entity, "resources"), "speed").value_or(30))});
+        if (!setOutright) parts.push_back({"Base", static_cast<int>(numberOf(objectOrEmpty(entity, "resources"), "speed").value_or(30))});
         for (auto& p : resolveTargetBreakdown("speed", effects)) parts.push_back(p);
         if (dnd5e::editionRule(textMember(entity, "rulesetId"), "exhaustionCostsSpeed")) {
-            const int exhaustion = static_cast<int>(numberOf(objectOf(entity, "conditionMonitor"), "exhaustion").value_or(0));
+            const int exhaustion = static_cast<int>(numberOf(objectOrEmpty(entity, "conditionMonitor"), "exhaustion").value_or(0));
             if (exhaustion > 0) parts.push_back({"Exhaustion " + std::to_string(exhaustion), -5 * exhaustion});
         }
         int sum = 0;
@@ -1548,7 +1589,7 @@ std::optional<std::vector<ValuePart>> explainStat(const CharacterDocument& chara
 
     if (stat == "kiSaveDC") {
         bool hasMartialArts = false;
-        for (const auto& f : arrayOf(entity, "features")) {
+        for (const auto& f : arrayOrEmpty(entity, "features")) {
             if (const auto m = dnd5e::declaredMartialArts(textMember(f, "id")); m && m->kiSaveDC) hasMartialArts = true;
         }
         if (!hasMartialArts) return std::nullopt;
@@ -1574,6 +1615,8 @@ std::optional<std::vector<ValuePart>> explainStat(const CharacterDocument& chara
         if (isAbility(ability)) parts.push_back(abilityPart(ability));
         if (expertise) parts.push_back({"Proficiency bonus (expertise)", pb * 2});
         else if (trained) parts.push_back({"Proficiency bonus", pb});
+        else if (const HalfBonus half = halfProficiency(entity, pb, ability, false); half.value)
+            parts.push_back({half.featureName + " (half proficiency)", half.value});
         for (auto& p : resolveTargetBreakdown("skill." + stat, effects)) parts.push_back(p);
         return parts;
     }

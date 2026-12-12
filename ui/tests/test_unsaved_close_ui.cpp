@@ -52,3 +52,33 @@ TEST_CASE("closing the window with no homebrew open, or one unchanged, does not 
     pump(250);
     CHECK_FALSE(app.window->isVisible());
 }
+
+// Audit of 2026-12-07, finding 15: opening another record put it in the place of a changed draft, unasked.
+TEST_CASE("opening another homebrew record over a changed draft asks first", "[app][homebrew][discard]") {
+    App app(QUrl(), QStringLiteral("homebrew"));
+    QQuickItem* page = newItemDraft(app);
+    REQUIRE(QMetaObject::invokeMethod(page, "setField", Q_ARG(QVariant, QStringLiteral("name")), Q_ARG(QVariant, QStringLiteral("Sword of Tests"))));
+    pump(300);
+    REQUIRE(page->property("unsaved").toBool());
+    auto draftName = [&] { return page->property("draft").toMap().value("name").toString(); };
+
+    REQUIRE(QMetaObject::invokeMethod(page, "startNew", Q_ARG(QVariant, QStringLiteral("feat"))));
+    pump(250);
+    REQUIRE(app.shown(QStringLiteral("askQuestion")));
+    app.click(app.wait(QStringLiteral("askKeep")));
+    pump(250);
+    CHECK(draftName() == QStringLiteral("Sword of Tests"));   // kept
+    CHECK(page->property("editType").toString() == QStringLiteral("item"));
+
+    REQUIRE(QMetaObject::invokeMethod(page, "startNew", Q_ARG(QVariant, QStringLiteral("feat"))));
+    pump(250);
+    app.click(app.wait(QStringLiteral("askGo")));
+    pump(300);
+    CHECK(page->property("editType").toString() == QStringLiteral("feat"));
+    CHECK_FALSE(page->property("unsaved").toBool());
+
+    REQUIRE(QMetaObject::invokeMethod(page, "startNew", Q_ARG(QVariant, QStringLiteral("item"))));   // an unchanged draft: no question
+    pump(250);
+    CHECK_FALSE(app.shown(QStringLiteral("askQuestion")));
+    CHECK(page->property("editType").toString() == QStringLiteral("item"));
+}

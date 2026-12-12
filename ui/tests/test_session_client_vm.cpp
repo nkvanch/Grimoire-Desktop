@@ -112,7 +112,7 @@ TEST_CASE("attaching a character and accepting a DM's change request actually up
     room.host().registerLocalHost("dm", "DM", {"dm"});
 
     CharacterViewModel character;
-    REQUIRE(character.createNew(characterSpec()).isEmpty());
+    REQUIRE(character.creation()->createNew(characterSpec()).isEmpty());
     const int hpBefore = character.hp();
     REQUIRE(hpBefore > 5);   // so a -5 request is a real, visible change, not clamped away
 
@@ -153,7 +153,7 @@ TEST_CASE("attaching a character and accepting a DM's change request actually up
     // a repeated drain hands out nothing more -- it was already taken once
     CHECK(client.takeAcceptedRequests().isEmpty());
 
-    const QVariantMap applied = character.applyRequestedChanges(accepted[0].toMap().value("changes").toList());
+    const QVariantMap applied = character.play()->applyRequestedChanges(accepted[0].toMap().value("changes").toList());
     CHECK(applied.value("ok").toBool());
     CHECK(character.hp() == hpBefore - 5);
 
@@ -323,14 +323,14 @@ TEST_CASE("a join over a real socket is sealed and the room's key is remembered,
     } disconnector;
     const QString address = QStringLiteral("127.0.0.1");
     const QString keyName = QStringLiteral("session/roomKey/%1:%2").arg(address).arg(room.port());
-    QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).remove(keyName);
+    QSettings().remove(keyName);
 
     // the first join: sealed, nothing asked, and the room's key kept
     client.connectToRoom(address, room.port(), QStringLiteral("Quillfeather the Patient"));
     REQUIRE(waitUntil([&] { return client.connected(); }));
     CHECK(client.protectedConnection());
     CHECK(client.error().isEmpty());
-    CHECK(QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).value(keyName).toString().toStdString() == room.host().roomPublicKey());
+    CHECK(QSettings().value(keyName).toString().toStdString() == room.host().roomPublicKey());
     client.disconnectFromRoom();
     REQUIRE(waitUntil([&] { return !client.connected(); }));
     for (int i = 0; i < 20; ++i) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
@@ -343,7 +343,7 @@ TEST_CASE("a join over a real socket is sealed and the room's key is remembered,
     for (int i = 0; i < 20; ++i) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
 
     // a remembered key that is not this room's: refused, with the reason, and not retried behind the person's back
-    QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).setValue(keyName, QStringLiteral("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="));
+    QSettings().setValue(keyName, QStringLiteral("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="));
     client.connectToRoom(address, room.port(), QStringLiteral("Quillfeather the Patient"));
     REQUIRE(waitUntil([&] { return client.roomKeyChanged(); }));
     CHECK_FALSE(client.connected());
@@ -358,12 +358,12 @@ TEST_CASE("a join over a real socket is sealed and the room's key is remembered,
     REQUIRE(waitUntil([&] { return client.connected(); }));
     CHECK(client.protectedConnection());
     CHECK_FALSE(client.roomKeyChanged());
-    CHECK(QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).value(keyName).toString().toStdString() == room.host().roomPublicKey());
+    CHECK(QSettings().value(keyName).toString().toStdString() == room.host().roomPublicKey());
 
     client.disconnectFromRoom();
     REQUIRE(waitUntil([&] { return !client.connected(); }));
     for (int i = 0; i < 20; ++i) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
-    QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).remove(keyName);
+    QSettings().remove(keyName);
 }
 
 TEST_CASE("a room that needs a packet this app cannot read says which, in the window's status, and the app does not keep trying",
@@ -383,6 +383,13 @@ TEST_CASE("a room that needs a packet this app cannot read says which, in the wi
     REQUIRE(refused);
     CHECK(client.status().contains(QStringLiteral("Update the app")));
     CHECK_FALSE(client.connected());
+    // past the first two retries (1 s, 2 s): the refusal is still what it says, not the closed socket, and it never joined again (backlog 2/01)
+    QElapsedTimer waited;
+    waited.start();
+    while (waited.elapsed() < 3500) QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    INFO("later status: " << client.status().toStdString());
+    CHECK(client.status().contains(QStringLiteral("\"event\" packets")));
+    CHECK(room.connectionsMade() == 1);
     // stop the retries and let every socket on both ends be destroyed while the room is still alive, as the other tests do
     client.disconnectFromRoom();
     for (int i = 0; i < 40; ++i) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
@@ -439,7 +446,7 @@ TEST_CASE("a joiner that only joins protected rooms refuses a room that does not
         }
     } restore;
     const QString address = QStringLiteral("127.0.0.1");
-    QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).remove(QStringLiteral("session/roomKey/%1:%2").arg(address).arg(room.port()));
+    QSettings().remove(QStringLiteral("session/roomKey/%1:%2").arg(address).arg(room.port()));
 
     client.setOnlyProtected(true);
     client.connectToRoom(address, room.port(), QStringLiteral("Quillfeather the Patient"));
@@ -474,7 +481,7 @@ TEST_CASE("after leaving a room and joining it again the person's new actions ar
         ~Disconnector() { SessionClientService::instance().disconnectFromRoom(); }
     } disconnector;
     const QString address = QStringLiteral("127.0.0.1");
-    QSettings settings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire"));
+    QSettings settings;
     const QString opsKey = QStringLiteral("session/ops/%1:%2/s-faults").arg(address).arg(room.port());
     settings.remove(opsKey);
     const auto leave = [&] {
@@ -522,4 +529,159 @@ TEST_CASE("a test room destroyed while a player is still connected does not brin
     }   // the room goes now, its socket still open
     for (int i = 0; i < 20; ++i) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
     CHECK(waitUntil([&] { return player.state() == QAbstractSocket::UnconnectedState; }));
+}
+
+// Backlog: a DM in someone else's room trusted that room for the receiver's key. The key a device was first sealed to is kept (trust on first
+// use, per participant id); when the room later names another key for that device, the send is refused with the reason, until the DM accepts
+// the new key on purpose (the device was set up again). A dishonest host could otherwise put its own key there and read the prep.
+TEST_CASE("a DM in another device's room does not seal a prep to a device key that changed", "[ui][session][prep][decision3]") {
+    SessionHost::Options o;
+    o.sessionId = "s";
+    TestRoom room(std::move(o));
+    room.host().registerLocalHost("dm", "Host", {});   // the room's host, who seats this app as the DM
+    QSettings().remove(QStringLiteral("session/deviceKey/pat"));
+    auto& client = SessionClientService::instance();
+    struct Disconnector {
+        ~Disconnector() {
+            SessionClientService::instance().disconnectFromRoom();
+            QSettings().remove(QStringLiteral("session/deviceKey/pat"));
+        }
+    } disconnector;
+    client.connectToRoom(QStringLiteral("127.0.0.1"), room.port(), QStringLiteral("Morgan"));
+    auto holdsDm = [&] {
+        for (const QVariant& p : client.participants())
+            if (p.toMap().value("self").toBool() && p.toMap().value("dm").toBool()) return true;
+        return false;
+    };
+    REQUIRE(waitUntil([&] { return client.connected(); }));
+    QString me;
+    for (const QVariant& p : client.participants())
+        if (p.toMap().value("self").toBool()) me = p.toMap().value("id").toString();
+    REQUIRE_FALSE(me.isEmpty());
+    room.runDmOp(OrderedJson{{"kind", "host.assign_capabilities"}, {"participantId", me.toStdString()}, {"capabilities", {"player", "dm"}}});
+    REQUIRE(waitUntil([&] { return holdsDm(); }));
+
+    // another device, "pat", joins plainly with a device key, and later comes back with another one (its token proves it is pat)
+    QByteArray token;
+    auto join = [&](char keyByte) {
+        auto socket = std::make_unique<QTcpSocket>();
+        socket->connectToHost(QHostAddress::LocalHost, static_cast<quint16>(room.port()));
+        REQUIRE(socket->waitForConnected(2000));
+        const QByteArray key = QByteArray(32, keyByte).toBase64();
+        const QByteArray tokenJson = token.isEmpty() ? QByteArrayLiteral("null") : QByteArrayLiteral("\"") + token + QByteArrayLiteral("\"");
+        socket->write(QByteArrayLiteral("{\"type\":\"hello\",\"participantId\":\"pat\",\"token\":") + tokenJson +
+                      QByteArrayLiteral(",\"nickname\":\"Pat\",\"requestedCapabilities\":[\"player\"],\"devicePublicKey\":\"") + key +
+                      QByteArrayLiteral("\"}\n"));
+        QByteArray heard;
+        REQUIRE(waitUntil([&] {
+            heard += socket->readAll();
+            return heard.contains("\"welcome\"");
+        }));
+        const QJsonObject welcome = QJsonDocument::fromJson(heard.left(heard.indexOf('\n'))).object();
+        token = welcome.value("token").toString().toUtf8();
+        return socket;
+    };
+    const QString prep = QStringLiteral(R"({"format":"grimoire-session-prep","version":1})");
+    auto first = join('a');
+    REQUIRE(waitUntil([&] { return client.sendPrep(QStringLiteral("pat"), prep).isEmpty(); }));   // first use: this key is kept
+
+    first->abort();
+    auto second = join('b');
+    QString refused;
+    REQUIRE(waitUntil([&] {
+        refused = client.sendPrep(QStringLiteral("pat"), prep);
+        return !refused.isEmpty();
+    }));
+    CHECK(refused.contains(QStringLiteral("key")));
+    // the DM says the device was set up again: the new key is kept, and the prep goes
+    client.trustNewDeviceKey(QStringLiteral("pat"));
+    CHECK(client.sendPrep(QStringLiteral("pat"), prep).isEmpty());
+    second->abort();
+}
+
+// ── found in the phone session's cross-platform test (Grimoire log, step 190): a room that ends, a room that closes ──
+
+TEST_CASE("a joined app says when the host ends the session, and neither rejoins nor takes over once the room closes", "[ui][session][ended]") {
+    SessionHost::Options o;
+    o.sessionId = "s";
+    TestRoom room(std::move(o));
+    room.host().registerLocalHost("dm", "DM", {"dm"});
+    auto& client = SessionClientService::instance();
+    struct Disconnector {
+        ~Disconnector() { SessionClientService::instance().disconnectFromRoom(); }
+    } disconnector;
+    client.connectToRoom(QStringLiteral("127.0.0.1"), room.port(), QStringLiteral("Pat"));
+    REQUIRE(waitUntil([&] { return client.connected(); }));
+
+    room.runDmOp(OrderedJson{{"kind", "host.end_session"}});
+    const QString ended = QStringLiteral("The host ended the session.");
+    INFO("status: " << client.status().toStdString());
+    REQUIRE(waitUntil([&] { return client.status() == ended; }));
+
+    room.close();   // as the phone does after ending: its room goes away
+    REQUIRE(waitUntil([&] { return !client.connected(); }));
+    QElapsedTimer waited;
+    waited.start();
+    while (waited.elapsed() < 3500) QCoreApplication::processEvents(QEventLoop::AllEvents, 20);   // past the first two retries (1 s, 2 s)
+    INFO("later status: " << client.status().toStdString() << " | error: " << client.error().toStdString());
+    CHECK(client.status() == ended);
+    CHECK(client.error() == ended);
+    CHECK(room.connectionsMade() == 1);   // it never tried the room again
+    client.disconnectFromRoom();
+    for (int i = 0; i < 40; ++i) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+}
+
+TEST_CASE("a room that closes without ending is said in plain words, not the socket's", "[ui][session][ended]") {
+    SessionHost::Options o;
+    o.sessionId = "s";
+    o.graceSeconds = 60;   // a joined app made co-host takes a room over 5 s after it closes (decision 2): kept out of the way here
+    TestRoom room(std::move(o));
+    room.host().registerLocalHost("dm", "DM", {"dm"});
+    auto& client = SessionClientService::instance();
+    struct Disconnector {
+        ~Disconnector() { SessionClientService::instance().disconnectFromRoom(); }
+    } disconnector;
+    client.connectToRoom(QStringLiteral("127.0.0.1"), room.port(), QStringLiteral("Pat"));
+    REQUIRE(waitUntil([&] { return client.connected(); }));
+
+    const int port = room.port();   // the server forgets its port once closed
+    room.close();
+    REQUIRE(waitUntil([&] { return !client.connected() && !client.error().isEmpty(); }));
+    INFO("error: " << client.error().toStdString());
+    CHECK(client.error() == QStringLiteral("The room closed the connection. Trying again…"));
+    // the next try finds nothing listening: said plainly too, and tried again (Windows takes about 4 s to refuse a connection)
+    REQUIRE(waitUntil([&] { return client.error() != QStringLiteral("The room closed the connection. Trying again…"); }, 15000));
+    CHECK(client.error() == QStringLiteral("Nothing answers at the room's address: it may have closed. Trying again…"));
+    // a first join that finds nothing says so, and promises nothing: the person may have typed another room's code
+    client.disconnectFromRoom();
+    for (int i = 0; i < 20; ++i) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    client.connectToRoom(QStringLiteral("127.0.0.1"), port, QStringLiteral("Pat"));
+    REQUIRE(waitUntil([&] { return !client.error().isEmpty(); }, 15000));
+    CHECK(client.error() == QStringLiteral("Nothing answers at the room's address: it may have closed."));
+    client.disconnectFromRoom();
+    for (int i = 0; i < 40; ++i) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+}
+
+// found 2026-12-06 (backlog 2/01): a try that failed was never followed by another, so a room that came back a few seconds later was never
+// joined again
+TEST_CASE("a joined app keeps trying while its room is gone, and is back in by itself when it returns", "[ui][session][reconnect]") {
+    SessionHost::Options o;
+    o.sessionId = "s";
+    o.graceSeconds = 60;   // as above: the room comes back before anyone takes it over
+    TestRoom room(std::move(o));
+    room.host().registerLocalHost("dm", "DM", {"dm"});
+    auto& client = SessionClientService::instance();
+    struct Disconnector {
+        ~Disconnector() { SessionClientService::instance().disconnectFromRoom(); }
+    } disconnector;
+    client.connectToRoom(QStringLiteral("127.0.0.1"), room.port(), QStringLiteral("Pat"));
+    REQUIRE(waitUntil([&] { return client.connected(); }));
+
+    const int port = room.port();
+    room.close();
+    // the first try after the close has found nothing before the room comes back
+    REQUIRE(waitUntil([&] { return client.error().startsWith(QStringLiteral("Nothing answers")); }, 15000));
+    REQUIRE(room.listenAgain(port));
+    CHECK(waitUntil([&] { return client.connected(); }, 30000));
+    CHECK(room.connectionsMade() == 2);   // and no stray one: a failed try is closed, not left to Windows to keep trying
 }

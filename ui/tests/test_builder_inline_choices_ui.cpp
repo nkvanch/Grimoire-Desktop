@@ -25,16 +25,20 @@ bool inside(QQuickItem* item, QQuickItem* outer) {
 struct Builder {
     App app{QUrl(), QStringLiteral("builder")};
     QQuickItem* page = nullptr;
-    Builder() { page = app.wait("builderPage"); }
+    QObject* flow = nullptr;
+    Builder() {
+        page = app.wait("builderPage");
+        flow = builderFlow(page);
+    }
     // a character ready to be made, taken to the named step (which makes the draft the choices are on)
     void openStep(const char* classId, int level, const char* step) {
-        page->setProperty("raceId", "human");
-        page->setProperty("backgroundId", "acolyte");
-        REQUIRE(QMetaObject::invokeMethod(page, "pickClass", Q_ARG(QVariant, QString::fromLatin1(classId))));
-        page->setProperty("level", level);
-        page->setProperty("charName", "Inline");
+        flow->setProperty("raceId", "human");
+        flow->setProperty("backgroundId", "acolyte");
+        REQUIRE(QMetaObject::invokeMethod(flow, "pickClass", Q_ARG(QVariant, QString::fromLatin1(classId))));
+        flow->setProperty("level", level);
+        flow->setProperty("charName", "Inline");
         pump(200);
-        REQUIRE(QMetaObject::invokeMethod(page, "goTo", Q_ARG(QVariant, QString::fromLatin1(step))));
+        REQUIRE(QMetaObject::invokeMethod(flow, "goTo", Q_ARG(QVariant, QString::fromLatin1(step))));
         pump(300);
     }
     // the first row of the step that is not yet chosen
@@ -43,7 +47,7 @@ struct Builder {
     QQuickItem* chooseButtonOf(const char* kind) {
         auto* character = qobject_cast<CharacterViewModel*>(page->property("character").value<QObject*>());
         REQUIRE(character != nullptr);
-        for (const QVariant& row : character->pendingChoices()) {
+        for (const QVariant& row : character->progression()->pendingChoices()) {
             const QVariantMap c = row.toMap();
             if (c.value("kind").toString() != QString::fromLatin1(kind)) continue;
             QQuickItem* rowItem = app.find(QStringLiteral("choiceRow_") + c.value("id").toString());
@@ -85,7 +89,7 @@ TEST_CASE("a skill choice is made in the step, with the count still to choose", 
 TEST_CASE("confirming an in-place choice settles it and closes the options", "[app][builder][cre-04]") {
     Builder b;
     b.openStep("fighter", 1, "skills");
-    const int doneBefore = b.page->property("progress").toMap().value("skills").toMap().value("done").toInt();
+    const int doneBefore = b.flow->property("progress").toMap().value("skills").toMap().value("done").toInt();
     b.app.click(b.chooseButtonOf("skill"));
     b.app.wait(QStringLiteral("choiceOptions"));
     b.app.clickIn(QStringLiteral("choiceOptions"), QStringLiteral("Athletics"));
@@ -93,20 +97,20 @@ TEST_CASE("confirming an in-place choice settles it and closes the options", "[a
     b.app.click(QStringLiteral("choiceConfirm"));
     pump(300);
     CHECK_FALSE(b.app.shown(QStringLiteral("choiceOptions")));
-    CHECK(b.page->property("progress").toMap().value("skills").toMap().value("done").toInt() == doneBefore + 1);   // progress counts choices, not picks
+    CHECK(b.flow->property("progress").toMap().value("skills").toMap().value("done").toInt() == doneBefore + 1);   // progress counts choices, not picks
 }
 
 TEST_CASE("cancelling an in-place choice closes it and chooses nothing", "[app][builder][cre-04]") {
     Builder b;
     b.openStep("fighter", 1, "skills");
-    const int doneBefore = b.page->property("progress").toMap().value("skills").toMap().value("done").toInt();
+    const int doneBefore = b.flow->property("progress").toMap().value("skills").toMap().value("done").toInt();
     b.app.click(b.chooseButtonOf("skill"));
     b.app.wait(QStringLiteral("choiceOptions"));
     b.app.clickIn(QStringLiteral("choiceOptions"), QStringLiteral("Athletics"));
     b.app.clickText(QStringLiteral("Cancel"));
     pump(200);
     CHECK_FALSE(b.app.shown(QStringLiteral("choiceOptions")));
-    CHECK(b.page->property("progress").toMap().value("skills").toMap().value("done").toInt() == doneBefore);
+    CHECK(b.flow->property("progress").toMap().value("skills").toMap().value("done").toInt() == doneBefore);
 }
 
 TEST_CASE("only one choice is open in the step at a time", "[app][builder][cre-04]") {
@@ -114,7 +118,7 @@ TEST_CASE("only one choice is open in the step at a time", "[app][builder][cre-0
     b.openStep("fighter", 1, "equipment");
     b.app.click(b.firstChooseButton());
     b.app.wait(QStringLiteral("choiceOptions"));
-    const QString first = b.page->property("openChoiceId").toString();
+    const QString first = b.flow->property("openChoiceId").toString();
     CHECK_FALSE(first.isEmpty());
     // choosing on another row opens that one and closes the first
     QList<QQuickItem*> buttons;
@@ -125,7 +129,7 @@ TEST_CASE("only one choice is open in the step at a time", "[app][builder][cre-0
     walk(b.app.window->contentItem());
     REQUIRE(buttons.size() >= 1);
     b.app.click(buttons.last());
-    const QString second = b.page->property("openChoiceId").toString();
+    const QString second = b.flow->property("openChoiceId").toString();
     if (buttons.size() > 1) CHECK(second != first);
     int panels = 0;
     std::function<void(QQuickItem*)> count = [&](QQuickItem* item) {
@@ -296,7 +300,7 @@ TEST_CASE("confirming an in-place choice leaves nothing open in the step and rai
     Builder b;
     b.openStep("fighter", 1, "skills");
     b.app.click(b.chooseButtonOf("skill"));
-    REQUIRE(b.page->property("openChoiceId").toString().length() > 0);   // it is open
+    REQUIRE(b.flow->property("openChoiceId").toString().length() > 0);   // it is open
     b.app.wait(QStringLiteral("choiceOptions"));
     b.app.clickIn(QStringLiteral("choiceOptions"), QStringLiteral("Athletics"));
     b.app.clickIn(QStringLiteral("choiceOptions"), QStringLiteral("Perception"));
@@ -304,7 +308,7 @@ TEST_CASE("confirming an in-place choice leaves nothing open in the step and rai
     b.app.click(QStringLiteral("choiceConfirm"));
     pump(300);
 
-    CHECK(b.page->property("openChoiceId").toString().isEmpty());   // the panel said it was finished
+    CHECK(b.flow->property("openChoiceId").toString().isEmpty());   // the panel said it was finished
     for (const QString& m : messages) {
         INFO(m.toStdString());
         CHECK_FALSE(m.contains(QStringLiteral("is not a function")));
@@ -347,7 +351,7 @@ TEST_CASE("the skills step adds another language, which the character then speak
     auto* character = qobject_cast<CharacterViewModel*>(b.page->property("character").value<QObject*>());
     REQUIRE(character != nullptr);
     bool offered = false;
-    for (const QVariant& l : character->languagesToAdd()) offered = offered || l.toMap().value("id").toString() == QStringLiteral("draconic");
+    for (const QVariant& l : character->edits()->languagesToAdd()) offered = offered || l.toMap().value("id").toString() == QStringLiteral("draconic");
     CHECK_FALSE(offered);
 }
 
@@ -366,7 +370,7 @@ TEST_CASE("the same tool cannot be added twice, and changing the class says the 
     pump(150);
 
     CHECK_FALSE(b.app.shown(QStringLiteral("extrasClearedNote")));
-    REQUIRE(QMetaObject::invokeMethod(b.page, "pickClass", Q_ARG(QVariant, QStringLiteral("rogue"))));   // starts the character again
+    REQUIRE(QMetaObject::invokeMethod(b.flow, "pickClass", Q_ARG(QVariant, QStringLiteral("rogue"))));   // starts the character again
     pump(300);
     CHECK(b.app.shown(QStringLiteral("extrasClearedNote")));
 }
@@ -383,18 +387,18 @@ TEST_CASE("a character made for a campaign is shown what its package rules refus
         REQUIRE(campaigns != nullptr);
         const QString campaign = campaigns->createCampaign(QStringLiteral("Strict table"));
         campaigns->setRules(campaign, QVariantMap{{"bannedPackIds", QStringList{"pkg_arcana"}}});
-        b.page->setProperty("campaignId", campaign);
+        b.flow->setProperty("campaignId", campaign);
         b.openStep("wizard", 1, "spells");
         // the spell choice that offers Magic Missile (a wizard has cantrips first), opened, and the list searched (rows off the screen are not built)
         auto* character = qobject_cast<CharacterViewModel*>(b.page->property("character").value<QObject*>());
         REQUIRE(character != nullptr);
         QString choiceId;
-        for (const auto& c : character->pendingChoices()) {
+        for (const auto& c : character->progression()->pendingChoices()) {
             for (const auto& o : c.toMap().value("options").toList())
                 if (o.toMap().value("id").toString() == QStringLiteral("magic_missile")) choiceId = c.toMap().value("id").toString();
         }
         REQUIRE_FALSE(choiceId.isEmpty());
-        REQUIRE(QMetaObject::invokeMethod(b.page, "openChoice", Q_ARG(QVariant, choiceId)));   // what the row's Choose button does
+        REQUIRE(QMetaObject::invokeMethod(b.flow, "openChoice", Q_ARG(QVariant, choiceId)));   // what the row's Choose button does
         pump(300);
         QQuickItem* search = b.app.wait(QStringLiteral("spellSearch"));   // a spell choice's own search (the list builds only the rows on screen)
         b.app.click(search);

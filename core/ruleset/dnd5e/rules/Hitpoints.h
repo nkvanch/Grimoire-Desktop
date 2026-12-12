@@ -23,14 +23,14 @@ struct HpChange {
 // `deathSavesPersist` is the campaign's house rule (EffectiveRules): a drop to 0 then keeps the failures already counted instead of
 // starting the count again (successes always start again, and healing still clears both, as combat.ts does).
 // `reductionFirst`: a flat reduction is taken before resistance or vulnerability, as the SRD orders it; false is the order before revision 2 of the
-// operation and the phone app's (halved first, then reduced).
+// operation (halved first, then reduced).
 HpChange applyDamage(CharacterDocument& character, int amount, const std::string& damageType = {}, const ItemCatalog* items = nullptr,
                      bool deathSavesPersist = false, bool reductionFirst = true);
 
 // Damage to a character in a Wild Shape form (combat.ts applyWildShapeDamage): defenses once, temporary hit points, then the form's own
 // pool; what is left over reverts the form and lands on the character as ordinary damage. `nonmagicalAttack` is the table's answer for
 // a form that resists nonmagical weapon damage. Does nothing when the character is not transformed.
-// `reductionFirst` as for applyDamage; false is also no reduction at all in a form (revision 1, the phone app).
+// `reductionFirst` as for applyDamage; false is also no reduction at all in a form (revision 1).
 HpChange applyWildShapeDamage(CharacterDocument& character, int amount, const std::string& damageType, bool nonmagicalAttack, const ItemCatalog* items,
                               bool deathSavesPersist = false, bool reductionFirst = true);
 

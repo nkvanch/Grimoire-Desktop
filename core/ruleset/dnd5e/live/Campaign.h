@@ -64,6 +64,9 @@ struct Campaign {
     // the device of this campaign's DM (the phone's field and meaning, decision 2): a room linked to the campaign seats it as DM when it joins.
     // Empty: none known. Written only when set.
     std::string dmDeviceId;
+    // that device's key (base64), as its hello gave it when the host seated it: a room seats the device on proof of it (CONTRACTS.md "The
+    // campaign's DM device"). Empty: none known. Written only when set.
+    std::string dmDeviceKey;
     std::vector<Quest> quests;
     std::vector<SessionLogEntry> sessionLog;
     int64_t updatedAt = 0;
@@ -102,7 +105,8 @@ public:
     bool setRules(const std::string& id, const OrderedJson& rules, int64_t now);
     // Locks the campaign to a ruleset at a revision; an empty id removes the lock. False for an unknown campaign.
     bool setRulesetLock(const std::string& id, const std::string& rulesetId, const std::string& revision, int64_t now);
-    bool setDmDevice(const std::string& id, const std::string& deviceId, int64_t now);   // false for an unknown campaign
+    // the device and its key (empty: it gave none), both replaced; false for an unknown campaign
+    bool setDmDevice(const std::string& id, const std::string& deviceId, const std::string& deviceKey, int64_t now);
 
     // quests (G23)
     std::string addQuest(const std::string& id, const std::string& title, int64_t now);   // "" for an unknown campaign

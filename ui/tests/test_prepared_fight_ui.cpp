@@ -4,6 +4,8 @@
 #include "ui/CampaignViewModel.h"
 #include "ui/LiveSession.h"
 #include "core/io/CharacterDocument.h"
+#include "core/io/JsonParse.h"
+#include "core/io/JsonMembers.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -60,4 +62,80 @@ TEST_CASE("the Campaigns page prepares a fight from the library and runs it", "[
     CHECK(countShown("fightRun") == 2);
     CHECK(countShown("fightEdit") == 1);
     CHECK(countShown("fightExport") == 1);
+}
+
+// Audit of 2026-12-07, finding 15: "Run" put a prepared fight in the place of the one in progress, and the deletes of a prepared fight, a quest and a
+// log entry took one click, with no way back. Each asks now; Cancel keeps everything.
+TEST_CASE("the Campaigns page asks before it replaces a fight in progress or deletes a fight, a quest or a log entry", "[app][prepared-fight][discard]") {
+    App app(QUrl(), QStringLiteral("campaigns"));
+    auto* campaigns = qobject_cast<CampaignViewModel*>(app.wait(QStringLiteral("campaignsPage"))->property("viewModel").value<QObject*>());
+    REQUIRE(campaigns != nullptr);
+    const QString id = campaigns->createCampaign(QStringLiteral("The Ash Road"));
+    campaigns->setSelectedId(id);
+    QVariantMap goblins;
+    goblins.insert("monsterId", "goblin");
+    goblins.insert("count", 2);
+    REQUIRE_FALSE(campaigns->prepareEncounter(id, QStringLiteral("Ambush"), QString(), QVariantList{goblins}).isEmpty());
+    campaigns->addQuest(id, QStringLiteral("Find the bell"));
+    campaigns->addSessionLogEntry(id, QStringLiteral("note"), QStringLiteral("The bridge is out"));
+    emit LiveSession::instance().encounterReplaced(QStringLiteral(R"({"name":"","combatants":[]})"));   // an earlier case may have left a fight in progress
+    pump(300);
+    auto goblinsInTracker = [] {
+        int n = 0;
+        const grimoire::OrderedJson fight = grimoire::tryParseJson(LiveSession::instance().current().toStdString());
+        for (const auto& c : grimoire::arrayOrEmpty(fight, "combatants")) n += grimoire::textMember(c, "refId") == "goblin" ? 1 : 0;
+        return n;
+    };
+
+    app.click(app.wait(QStringLiteral("fightRun")));   // nothing in progress: it runs, unasked
+    pump(400);
+    CHECK_FALSE(app.shown(QStringLiteral("askQuestion")));
+    REQUIRE(goblinsInTracker() == 2);
+    emit LiveSession::instance().encounterReplaced(QStringLiteral(R"({"name":"Other","combatants":[{"id":"c1","name":"Ogre","refId":"ogre"}]})"));
+    pump(300);
+    app.click(QStringLiteral("navCampaigns"));
+    pump(300);
+    app.click(app.wait(QStringLiteral("fightRun")));   // a fight in progress: asked
+    pump(250);
+    REQUIRE(app.shown(QStringLiteral("askQuestion")));
+    app.click(app.wait(QStringLiteral("askKeep")));
+    pump(250);
+    CHECK(goblinsInTracker() == 0);   // the fight in progress stays
+    app.click(app.wait(QStringLiteral("fightRun")));
+    pump(250);
+    app.click(app.wait(QStringLiteral("askGo")));
+    pump(400);
+    CHECK(goblinsInTracker() == 2);
+    app.click(QStringLiteral("navCampaigns"));
+    pump(300);
+
+    auto count = [&](const char* list) { return campaigns->selected().value(QLatin1String(list)).toList().size(); };
+    const qsizetype fights = count("encounters");
+    app.click(app.wait(QStringLiteral("fightDelete")));
+    pump(250);
+    REQUIRE(app.shown(QStringLiteral("askQuestion")));
+    app.click(app.wait(QStringLiteral("askKeep")));
+    pump(250);
+    CHECK(count("encounters") == fights);
+    app.click(app.wait(QStringLiteral("fightDelete")));
+    pump(250);
+    app.click(app.wait(QStringLiteral("askGo")));
+    pump(300);
+    CHECK(count("encounters") == fights - 1);
+
+    for (const char* remove : {"questRemove", "logRemove"}) {
+        const char* list = QLatin1String(remove) == QLatin1String("questRemove") ? "quests" : "sessionLog";
+        REQUIRE(count(list) == 1);
+        app.click(app.wait(QLatin1String(remove)));
+        pump(250);
+        REQUIRE(app.shown(QStringLiteral("askQuestion")));
+        app.click(app.wait(QStringLiteral("askKeep")));
+        pump(250);
+        CHECK(count(list) == 1);
+        app.click(app.wait(QLatin1String(remove)));
+        pump(250);
+        app.click(app.wait(QStringLiteral("askGo")));
+        pump(300);
+        CHECK(count(list) == 0);
+    }
 }

@@ -113,7 +113,7 @@ Item {
               RowLayout {
                 Layout.alignment: Qt.AlignVCenter
                 spacing: Theme.space8
-                Text { text: "Library"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineLarge; font.weight: Font.DemiBold }
+                Text { textFormat: Text.PlainText; text: "Library"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineLarge; font.weight: Font.DemiBold }
                 Chips {
                     Layout.leftMargin: Theme.space6
                     pills: true
@@ -195,7 +195,7 @@ Item {
                         anchors.leftMargin: Theme.space14
                         anchors.rightMargin: Theme.space11
                         spacing: Theme.space7
-                        Text { Layout.preferredWidth: list.width < 620 ? 84 : 128; text: row.modelData.a; color: page.colorA(row.modelData); font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
+                        Text { textFormat: Text.PlainText; Layout.preferredWidth: list.width < 620 ? 84 : 128; text: row.modelData.a; color: page.colorA(row.modelData); font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
                         Image {
                             objectName: "libraryRowPicture"
                             visible: (row.modelData.imageUri || "").length > 0
@@ -205,10 +205,11 @@ Item {
                             fillMode: Image.PreserveAspectCrop
                             Accessible.ignored: true   // the name beside it says what it is
                         }
-                        Text { Layout.fillWidth: true; text: row.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
-                        Text { visible: list.width >= 520; Layout.preferredWidth: 150; text: row.modelData.b; color: page.colorB(row.modelData); font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
-                        Text { visible: list.width >= 720; Layout.preferredWidth: 120; text: row.modelData.c; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
+                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: row.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
+                        Text { textFormat: Text.PlainText; visible: list.width >= 520; Layout.preferredWidth: 150; text: row.modelData.b; color: page.colorB(row.modelData); font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
+                        Text { textFormat: Text.PlainText; visible: list.width >= 720; Layout.preferredWidth: 120; text: row.modelData.c; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
                         Text {
+                            textFormat: Text.PlainText
                             text: row.modelData.favorite ? "★" : "☆"
                             color: row.modelData.favorite ? Theme.gold : Theme.dim
                             font.pixelSize: Theme.fontTitleSmall
@@ -230,7 +231,7 @@ Item {
                             radius: Theme.radiusFull
                             color: row.modelData.homebrew ? Qt.rgba(Theme.homebrew.r, Theme.homebrew.g, Theme.homebrew.b, 0.14) : Theme.surfaceHigh
                             border.color: row.modelData.homebrew ? Theme.homebrew : Theme.border
-                            Text { id: sourceText; anchors.centerIn: parent; text: row.modelData.source; color: row.modelData.homebrew ? Theme.homebrew : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
+                            Text { textFormat: Text.PlainText; id: sourceText; anchors.centerIn: parent; text: row.modelData.source; color: row.modelData.homebrew ? Theme.homebrew : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                         }
                     }
                     Tappable { id: rowArea; objectName: "libraryRowTap"; anchors.fill: parent; hoverEnabled: true; reachedByArrows: true; activeFocusOnTab: row.rowIndex === Math.min(page.keyRow, list.count - 1); name: row.modelData.name; checkable: true; checked: page.selectedId === row.modelData.id; onClicked: { page.selectedId = row.modelData.id; page.keyRow = row.rowIndex }

@@ -171,7 +171,7 @@ CharacterViewModel* builderViewModelOf(App& app) {
 }
 
 bool skillWaiting(CharacterViewModel* vm) {
-    for (const QVariant& c : vm->pendingChoices()) {
+    for (const QVariant& c : vm->progression()->pendingChoices()) {
         if (c.toMap().value("kind").toString() == QStringLiteral("skill")) return true;
     }
     return false;
@@ -209,9 +209,9 @@ TEST_CASE("a table set to warn shows the loss, and accepts the smaller pick", "[
     draft.insert("name", "Warn");
     draft.insert("baseRulesetId", "dnd5e-2014");
     draft.insert("customRules", rules);
-    const QVariantMap saved = vm->saveRuleProfile(QString(), draft);
+    const QVariantMap saved = vm->rules()->saveRuleProfile(QString(), draft);
     REQUIRE(saved.value("ok").toBool());
-    vm->selectRuleProfile(saved.value("id").toString());
+    vm->rules()->selectRuleProfile(saved.value("id").toString());
     REQUIRE(skillWaiting(vm));
 
     app.click(chooseButtonFor(app, QStringLiteral("Pick your class skills")));
@@ -242,9 +242,9 @@ TEST_CASE("the sheet's rest buttons carry the length of this table's rests", "[a
     draft.insert("name", "Slow");
     draft.insert("baseRulesetId", "dnd5e-2014");
     draft.insert("customRules", rules);
-    const QVariantMap saved = vm->saveRuleProfile(QString(), draft);
+    const QVariantMap saved = vm->rules()->saveRuleProfile(QString(), draft);
     REQUIRE(saved.value("ok").toBool());
-    vm->selectRuleProfile(saved.value("id").toString());
+    vm->rules()->selectRuleProfile(saved.value("id").toString());
     pump(200);
     CHECK(app.findText(QStringLiteral("Short rest (10 min)")) != nullptr);
     CHECK(app.findText(QStringLiteral("Long rest (24 hours)")) != nullptr);
@@ -265,9 +265,9 @@ TEST_CASE("the sheet's Free Edit button follows the table's lock", "[app][effect
     draft.insert("name", "Locked");
     draft.insert("baseRulesetId", "dnd5e-2014");
     draft.insert("customRules", rules);
-    const QVariantMap saved = vm->saveRuleProfile(QString(), draft);
+    const QVariantMap saved = vm->rules()->saveRuleProfile(QString(), draft);
     REQUIRE(saved.value("ok").toBool());
-    vm->selectRuleProfile(saved.value("id").toString());
+    vm->rules()->selectRuleProfile(saved.value("id").toString());
     pump(200);
     button = app.findText(QString::fromUtf8("Free Edit\xE2\x80\xA6"));
     REQUIRE(button != nullptr);
@@ -278,7 +278,7 @@ TEST_CASE("the sheet's Free Edit button follows the table's lock", "[app][effect
     pump(200);
     CHECK(app.findText(QStringLiteral("Apply")) == nullptr);
 
-    vm->selectRuleProfile(QString());
+    vm->rules()->selectRuleProfile(QString());
     pump(200);
     button = app.findText(QString::fromUtf8("Free Edit\xE2\x80\xA6"));
     REQUIRE(button != nullptr);
@@ -299,9 +299,9 @@ TEST_CASE("the attacks card tells the table's flanking rule", "[app][effectiveru
     draft.insert("name", "Flank");
     draft.insert("baseRulesetId", "dnd5e-2014");
     draft.insert("customRules", rules);
-    const QVariantMap saved = vm->saveRuleProfile(QString(), draft);
+    const QVariantMap saved = vm->rules()->saveRuleProfile(QString(), draft);
     REQUIRE(saved.value("ok").toBool());
-    vm->selectRuleProfile(saved.value("id").toString());
+    vm->rules()->selectRuleProfile(saved.value("id").toString());
     pump(200);
     CHECK(app.findText(QStringLiteral("Flanking: advantage on melee attacks (table rule)")) != nullptr);
 }
@@ -325,7 +325,7 @@ TEST_CASE("the sheet says when the character's house rules are no longer saved",
     REQUIRE(warning != nullptr);   // visible on the sheet, not hidden in a dialog
 
     // choosing the device default clears it
-    builderViewModelOf(app)->selectRuleProfile(QString());
+    builderViewModelOf(app)->rules()->selectRuleProfile(QString());
     pump(200);
     CHECK(labelStartingWith(app, QStringLiteral("Rules: The house rules")) == nullptr);
 }
@@ -343,13 +343,13 @@ TEST_CASE("the sheet shows the table's reminder rules", "[app][ruleprofiles][mig
     draft.insert("name", "Reminders");
     draft.insert("baseRulesetId", "dnd5e-2014");
     draft.insert("customRules", rules);
-    const QVariantMap saved = vm->saveRuleProfile(QString(), draft);
+    const QVariantMap saved = vm->rules()->saveRuleProfile(QString(), draft);
     REQUIRE(saved.value("ok").toBool());
-    vm->selectRuleProfile(saved.value("id").toString());
+    vm->rules()->selectRuleProfile(saved.value("id").toString());
     pump(200);
     CHECK(labelStartingWith(app, QStringLiteral("Table rule: rituals do not use a slot")) != nullptr);
 
-    vm->selectRuleProfile(QString());
+    vm->rules()->selectRuleProfile(QString());
     pump(200);
     CHECK(labelStartingWith(app, QStringLiteral("Table rule:")) == nullptr);
 }
@@ -370,7 +370,7 @@ TEST_CASE("the sheet says when the character was resolved with other versions", 
     App app(QUrl::fromLocalFile(out.fileName()));
     pump(200);
     REQUIRE(labelStartingWith(app, QStringLiteral("Versions: pack:grimoire.srd.5.1")) != nullptr);
-    builderViewModelOf(app)->pinToInstalled();
+    builderViewModelOf(app)->versions()->pinToInstalled();
     pump(200);
     CHECK(labelStartingWith(app, QStringLiteral("Versions:")) == nullptr);
 }
@@ -391,21 +391,21 @@ TEST_CASE("the person reviews the installed versions in the window, approves the
     App app(QUrl::fromLocalFile(out.fileName()));
     pump(200);
     CharacterViewModel* vm = builderViewModelOf(app);
-    REQUIRE(vm->versionNotice().contains(QStringLiteral("grimoire.srd.5.1")));
+    REQUIRE(vm->versions()->versionNotice().contains(QStringLiteral("grimoire.srd.5.1")));
     app.click(QStringLiteral("reviewVersions"));
     pump(200);
     QQuickItem* note = app.wait(QStringLiteral("previewNote"));
     CHECK(app.text(QStringLiteral("previewNote")).contains(QStringLiteral("grimoire.srd.5.1")));
     CHECK_FALSE(app.shown(QStringLiteral("previewRefusal")));
-    CHECK(vm->versionNotice().contains(QStringLiteral("grimoire.srd.5.1")));   // looked at, nothing done yet
+    CHECK(vm->versions()->versionNotice().contains(QStringLiteral("grimoire.srd.5.1")));   // looked at, nothing done yet
     (void)note;
     app.click(QStringLiteral("previewConfirm"));
     pump(200);
-    CHECK(vm->versionNotice().isEmpty());
+    CHECK(vm->versions()->versionNotice().isEmpty());
     REQUIRE(vm->canUndo());
     vm->undo();
     pump(200);
-    CHECK(vm->versionNotice().contains(QStringLiteral("grimoire.srd.5.1")));
+    CHECK(vm->versions()->versionNotice().contains(QStringLiteral("grimoire.srd.5.1")));
 }
 
 // pinned to revision 99 of apply_damage: one a newer build made. An older revision cannot be the case any more: it is moved up to the current
@@ -428,13 +428,13 @@ TEST_CASE("the sheet says why an automatic step cannot run for a character pinne
     pump(200);
     CharacterViewModel* vm = builderViewModelOf(app);
     const int hp = vm->hp();
-    vm->damage(3, QString());
+    vm->play()->damage(3, QString());
     pump(200);
     CHECK(vm->hp() == hp);   // refused: the character is as it was
     CHECK(labelStartingWith(app, QStringLiteral("This step is automatic and cannot run")) != nullptr);
 
     // the sheet can still be played by hand: a temporary-hit-point step at a revision that runs
-    vm->addTempHp(4);
+    vm->play()->addTempHp(4);
     pump(200);
     CHECK(vm->tempHp() == 4);
 }
@@ -460,12 +460,12 @@ TEST_CASE("the sheet says which pinned content is unavailable, refuses only the 
 
     CharacterViewModel* vm = builderViewModelOf(app);
     const int hp = vm->hp();
-    vm->damage(3, QString());
+    vm->play()->damage(3, QString());
     pump(200);
     CHECK(vm->hp() == hp);   // the damage step reads what is worn, and what is worn cannot be had exactly
     CHECK(labelStartingWith(app, QStringLiteral("This step is automatic and cannot run")) != nullptr);
 
-    vm->addTempHp(4);        // temporary hit points read no content
+    vm->play()->addTempHp(4);        // temporary hit points read no content
     pump(200);
     CHECK(vm->tempHp() == 4);
 }

@@ -37,13 +37,6 @@ std::string capitalised(std::string s) {
     return s;
 }
 
-const OrderedJson& arrayAt(const OrderedJson& o, const char* key) {
-    static const OrderedJson none = OrderedJson::array();
-    if (!o.is_object()) return none;
-    auto it = o.find(key);
-    return it != o.end() && it->is_array() ? *it : none;
-}
-
 // a JavaScript-style number: 12, 2.5; "—" when the value is null or absent
 std::string numberText(const OrderedJson* v) {
     if (!v || !v->is_number()) return "\xE2\x80\x94";
@@ -55,14 +48,8 @@ std::string numberText(const OrderedJson* v) {
     return s;
 }
 
-const OrderedJson* member(const OrderedJson& o, const char* key) {
-    if (!o.is_object()) return nullptr;
-    auto it = o.find(key);
-    return it == o.end() ? nullptr : &*it;
-}
-
 double numberOr(const OrderedJson& o, const char* key, double fallback) {
-    const OrderedJson* v = member(o, key);
+    const OrderedJson* v = anyMember(o, key);
     return v && v->is_number() ? v->get<double>() : fallback;
 }
 
@@ -82,27 +69,27 @@ std::map<std::string, std::string> factsOf(const CharacterDocument& character, c
         }
     }
     const OrderedJson& entity = character.entity();
-    const OrderedJson* derived = member(entity, "derived");
+    const OrderedJson* derived = anyMember(entity, "derived");
     if (derived) {
-        for (const auto& s : arrayAt(*derived, "senses")) {
-            out["sense:" + textMember(s, "type")] = capitalised(textMember(s, "type")) + ": " + numberText(member(s, "range")) + " ft";
+        for (const auto& s : arrayOrEmpty(*derived, "senses")) {
+            out["sense:" + textMember(s, "type")] = capitalised(textMember(s, "type")) + ": " + numberText(anyMember(s, "range")) + " ft";
         }
-        if (const OrderedJson* movement = member(*derived, "movement"); movement && movement->is_object()) {
+        if (const OrderedJson* movement = anyMember(*derived, "movement"); movement && movement->is_object()) {
             for (auto it = movement->begin(); it != movement->end(); ++it) {
                 if (it->is_number() && it->get<double>() != 0) out["move:" + it.key()] = capitalised(it.key()) + " speed: " + numberText(&*it) + " ft";
             }
         }
-        for (const auto& a : arrayAt(*derived, "advantageStates")) {
+        for (const auto& a : arrayOrEmpty(*derived, "advantageStates")) {
             out["adv:" + textMember(a, "state") + ":" + textMember(a, "target")] = capitalised(textMember(a, "state")) + ": " + textMember(a, "target");
         }
     }
-    if (const OrderedJson* p = member(entity, "proficiencies")) {
+    if (const OrderedJson* p = anyMember(entity, "proficiencies")) {
         const std::pair<const char*, const char*> lists[] = {
             {"tools", "Tool proficiency"}, {"weapons", "Weapon proficiency"}, {"armor", "Armor proficiency"}, {"languages", "Language"}};
         const char* const keys[] = {"tool", "weapon", "armor", "lang"};
         int i = 0;
         for (const auto& [list, label] : lists) {
-            for (const auto& v : arrayAt(*p, list)) {
+            for (const auto& v : arrayOrEmpty(*p, list)) {
                 if (v.is_string()) out[std::string(keys[i]) + ":" + lower(v.get<std::string>())] = std::string(label) + ": " + v.get<std::string>();
             }
             ++i;
@@ -111,8 +98,8 @@ std::map<std::string, std::string> factsOf(const CharacterDocument& character, c
     return out;
 }
 
-std::string skillLabel(const std::string& id) {
-    for (const auto& e : dnd5e::bookVocabulary().skills) {
+std::string skillLabel(const std::string& id, const dnd5e::Vocabulary& vocabulary) {
+    for (const auto& e : vocabulary.skills) {
         if (e.id == id) return e.name;
     }
     return id;
@@ -122,14 +109,15 @@ std::string skillLabel(const std::string& id) {
 // attacks, then what the class and race tests add: new features, new pools, slots)
 std::vector<std::string> summaryRows(const CharacterDocument& before, const CharacterDocument& after, const ItemCatalog& catalog) {
     std::vector<std::string> rows;
+    const dnd5e::Vocabulary vocabulary = dnd5e::dnd5eVocabulary(catalog);   // a pack's skills by their names
     const NativeDerived b = recomputeDerived(before, &catalog);
     const NativeDerived a = recomputeDerived(after, &catalog);
     const OrderedJson& be = before.entity();
     const OrderedJson& ae = after.entity();
 
     for (const char* ab : kAbilities) {
-        const OrderedJson* bv = member(b.abilityScores, ab);
-        const OrderedJson* av = member(a.abilityScores, ab);
+        const OrderedJson* bv = anyMember(b.abilityScores, ab);
+        const OrderedJson* av = anyMember(a.abilityScores, ab);
         if (!bv || !av) continue;
         if (numberText(bv) != numberText(av)) rows.push_back(upper(ab) + ": " + numberText(bv) + " \xE2\x86\x92 " + numberText(av));
     }
@@ -147,26 +135,26 @@ std::vector<std::string> summaryRows(const CharacterDocument& before, const Char
     const OrderedJson& bd = be.at("derived");
     const OrderedJson& ad = ae.at("derived");
     for (const auto& [key, label] : kDerived) {
-        const OrderedJson* bv = member(bd, key);
-        const OrderedJson* av = member(ad, key);
+        const OrderedJson* bv = anyMember(bd, key);
+        const OrderedJson* av = anyMember(ad, key);
         const std::string bt = numberText(bv), at = numberText(av);
         if (bt != at) rows.push_back(std::string(label) + ": " + bt + " \xE2\x86\x92 " + at);
     }
 
-    const OrderedJson* bs = member(be.at("skills"), "skills");
-    const OrderedJson* as = member(ae.at("skills"), "skills");
+    const OrderedJson* bs = anyMember(be.at("skills"), "skills");
+    const OrderedJson* as = anyMember(ae.at("skills"), "skills");
     if (bs && as && as->is_object()) {
         for (auto it = as->begin(); it != as->end(); ++it) {
-            const OrderedJson* was = member(*bs, it.key().c_str());
-            const bool bTrained = was && was->value("trained", false), bExpert = was && was->value("expertise", false);
-            if (!bTrained && it->value("trained", false)) rows.push_back(skillLabel(it.key()) + ": proficient");
-            else if (!bExpert && it->value("expertise", false)) rows.push_back(skillLabel(it.key()) + ": expertise");
+            const OrderedJson* was = anyMember(*bs, it.key().c_str());
+            const bool bTrained = was && flagMember(*was, "trained", false), bExpert = was && flagMember(*was, "expertise", false);
+            if (!bTrained && flagMember(*it, "trained", false)) rows.push_back(skillLabel(it.key(), vocabulary) + ": proficient");
+            else if (!bExpert && flagMember(*it, "expertise", false)) rows.push_back(skillLabel(it.key(), vocabulary) + ": expertise");
         }
     }
 
     auto savesOf = [](const OrderedJson& entity) {
         std::set<std::string> out;
-        for (const auto& s : arrayAt(entity.at("proficiencies"), "savingThrows")) {
+        for (const auto& s : arrayOrEmpty(entity.at("proficiencies"), "savingThrows")) {
             if (s.is_string()) out.insert(s.get<std::string>());
         }
         return out;
@@ -185,29 +173,30 @@ std::vector<std::string> summaryRows(const CharacterDocument& before, const Char
     }
 
     std::set<std::string> beforeAttacks;
-    for (const auto& atk : arrayAt(bd, "attackBonuses")) beforeAttacks.insert(textMember(atk, "id"));
-    for (const auto& atk : arrayAt(ad, "attackBonuses")) {
+    for (const auto& atk : arrayOrEmpty(bd, "attackBonuses")) beforeAttacks.insert(textMember(atk, "id"));
+    for (const auto& atk : arrayOrEmpty(ad, "attackBonuses")) {
         if (beforeAttacks.count(textMember(atk, "id"))) continue;
-        rows.push_back("New attack: " + textMember(atk, "name") + " (+" + numberText(member(atk, "bonus")) + " to hit, " + textMember(atk, "damageDice") + "+" +
-                       numberText(member(atk, "damageBonus")) + " " + textMember(atk, "damageType") + ")");
+        rows.push_back("New attack: " + textMember(atk, "name") + " (+" + numberText(anyMember(atk, "bonus")) + " to hit, " + textMember(atk, "damageDice") +
+                       "+" + numberText(anyMember(atk, "damageBonus")) + " " + textMember(atk, "damageType") + ")");
     }
 
     std::set<std::string> beforeFeatures;
-    for (const auto& f : arrayAt(be, "features")) beforeFeatures.insert(textMember(f, "id"));
-    for (const auto& f : arrayAt(ae, "features")) {
+    for (const auto& f : arrayOrEmpty(be, "features")) beforeFeatures.insert(textMember(f, "id"));
+    for (const auto& f : arrayOrEmpty(ae, "features")) {
         if (!beforeFeatures.count(textMember(f, "id"))) rows.push_back("New feature: " + textMember(f, "name"));
     }
     std::set<std::string> beforePools;
-    for (const auto& r : arrayAt(be.at("resources"), "custom")) beforePools.insert(textMember(r, "id"));
-    for (const auto& r : arrayAt(ae.at("resources"), "custom")) {
-        if (!beforePools.count(textMember(r, "id"))) rows.push_back("New resource: " + textMember(r, "name") + " (" + numberText(member(r, "maximum")) + ")");
+    for (const auto& r : arrayOrEmpty(be.at("resources"), "custom")) beforePools.insert(textMember(r, "id"));
+    for (const auto& r : arrayOrEmpty(ae.at("resources"), "custom")) {
+        if (!beforePools.count(textMember(r, "id")))
+            rows.push_back("New resource: " + textMember(r, "name") + " (" + numberText(anyMember(r, "maximum")) + ")");
     }
 
-    if (const OrderedJson* sc = member(ae, "spellcasting"); sc && sc->is_object()) {
-        if (const OrderedJson* slots = member(*sc, "slots"); slots && slots->is_object()) {
+    if (const OrderedJson* sc = anyMember(ae, "spellcasting"); sc && sc->is_object()) {
+        if (const OrderedJson* slots = anyMember(*sc, "slots"); slots && slots->is_object()) {
             for (int tier = 1; tier <= 9; ++tier) {
-                const OrderedJson* t = member(*slots, std::to_string(tier).c_str());
-                if (t && numberOr(*t, "total", 0) > 0) rows.push_back("Level " + std::to_string(tier) + " slots (max): " + numberText(member(*t, "total")));
+                const OrderedJson* t = anyMember(*slots, std::to_string(tier).c_str());
+                if (t && numberOr(*t, "total", 0) > 0) rows.push_back("Level " + std::to_string(tier) + " slots (max): " + numberText(anyMember(*t, "total")));
             }
         }
     }
@@ -222,11 +211,30 @@ void applyAll(CharacterDocument& character, const OrderedJson& entries, const st
     for (const auto& entry : entries) {
         const int level = static_cast<int>(numberOr(entry, "level", 1));
         if (upToLevel > 0 && level > upToLevel) continue;
-        for (const auto& grant : arrayAt(entry, "grants")) applyLevelGrant(entity, grant, level, classId, nullptr, &catalog, previewIds);
+        for (const auto& grant : arrayOrEmpty(entry, "grants")) applyLevelGrant(entity, grant, level, classId, nullptr, &catalog, previewIds);
     }
 }
 
 } // namespace
+
+namespace {
+
+// every member of `from` that `into` lacks, at every depth of objects both have; nothing `into` has is changed
+void addMissing(OrderedJson& into, const OrderedJson& from) {
+    for (const auto& [key, value] : from.items()) {
+        if (!into.contains(key)) into[key] = value;
+        else if (into[key].is_object() && value.is_object()) addMissing(into[key], value);
+    }
+}
+
+} // namespace
+
+void completeCharacterShape(OrderedJson& entity) {
+    if (!entity.is_object()) return;
+    OrderedJson shape = scratchCharacter()["entity"];
+    shape.erase("id");
+    addMissing(entity, shape);
+}
 
 OrderedJson scratchCharacter() {
     static const char* kSkills[][2] = {
@@ -296,6 +304,84 @@ OrderedJson scratchCharacter() {
     return envelope;
 }
 
+namespace {
+
+// what the spawned monster came out as, row by row, with the spawned character itself
+void previewMonster(PreviewResult& result, const OrderedJson& record, const ItemCatalog& catalogIn) {
+    const CharacterDocument spawned = spawnMonster(record, &catalogIn, "homebrew-test");
+    const OrderedJson& e = spawned.entity();
+    auto numberText2 = [](const OrderedJson& o, const char* key) {
+        const auto it = o.find(key);
+        return it != o.end() && it->is_number() ? std::to_string(static_cast<long long>(it->get<double>())) : std::string("0");
+    };
+    result.rows.push_back("AC: " + numberText2(e["derived"], "ac"));
+    result.rows.push_back("HP: " + numberText2(e["resources"]["hp"], "maximum"));
+    result.rows.push_back("Speed: " + numberText2(e["derived"], "speed") + " ft");
+    result.rows.push_back("Passive Perception: " + numberText2(e["derived"], "passivePerception"));
+    result.rows.push_back("Passive Investigation: " + numberText2(e["derived"], "passiveInvestigation"));
+    result.rows.push_back("Passive Insight: " + numberText2(e["derived"], "passiveInsight"));
+    for (const auto& ab : e["proficiencies"]["savingThrows"]) {
+        if (!ab.is_string()) continue;
+        const std::string key = ab.get<std::string>();
+        const int bonus = e["derived"]["savingThrows"].contains(key) ? e["derived"]["savingThrows"][key].get<int>() : 0;
+        std::string upper = key;
+        for (auto& c : upper) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        result.rows.push_back(upper + " save: " + (bonus >= 0 ? "+" : "") + std::to_string(bonus));
+    }
+    std::set<std::string> seen;
+    for (const ActiveEffectView& view : activeEffectsOfEntity(e, &catalogIn)) {
+        const std::string kind = textMember(view.effect, "type");
+        if (kind != "grant_resistance" && kind != "grant_immunity") continue;
+        const std::string line = std::string(kind == "grant_immunity" ? "Immunity" : "Resistance") + ": " + textMember(view.effect, "target");
+        if (seen.insert(line).second) result.rows.push_back(line);
+    }
+    for (const auto& r : arrayOrEmpty(e["resources"], "custom")) {
+        result.rows.push_back("Resource: " + textMember(r, "name") + " (" + numberText(anyMember(r, "maximum")) + ")");
+    }
+    result.after = e;
+    result.ok = true;
+}
+
+// a class under test: its levels up to `level` (0: every authored level) applied, its starting equipment and saving throws listed, what is left out said
+void applyClassForTest(PreviewResult& result, CharacterDocument& after, const OrderedJson& record, const std::string& id, const ItemCatalog& catalog,
+                       int level) {
+    const OrderedJson progression = classProgression(record);
+    applyAll(after, arrayOrEmpty(progression, "entries"), id, catalog, level);
+    const OrderedJson& equipment = arrayOrEmpty(record, "startingEquipment");
+    if (!equipment.empty()) {
+        std::string names;
+        for (const auto& e : equipment) {
+            if (!e.is_string()) continue;
+            const OrderedJson* def = catalog.find(e.get<std::string>());
+            if (!names.empty()) names += ", ";
+            names += def ? textMember(*def, "name") : e.get<std::string>();
+        }
+        result.rows.push_back("Starting equipment: " + names);
+    }
+    // a class's saving throws are given when it is taken first, not by a level's grants, so the grants above do not show them
+    const OrderedJson& saves = arrayOrEmpty(record, "savingThrows");
+    if (!saves.empty()) {
+        std::string list;
+        for (const auto& a : saves) {
+            if (!a.is_string()) continue;
+            if (!list.empty()) list += ", ";
+            list += upper(a.get<std::string>());
+        }
+        result.rows.push_back("Saving throw proficiencies: " + list);
+    }
+    if (arrayOrEmpty(record, "spellcastingAbilityOptions").size() >= 2) {
+        result.notes.push_back("This class lets the player choose a spellcasting ability when they take it; spell slots are not shown here because that "
+                               "choice is not made in this test.");
+    }
+    if (level == 0)
+        result.notes.push_back("Shown combined across all authored levels (1-20) at once; this is not what a level 1 character of this class would have yet.");
+    else
+        result.notes.push_back("Levels 1 to " + std::to_string(level) + " of this class, on a level " + std::to_string(level) +
+                               " character. Choices the player makes along the way are not in this test.");
+}
+
+}   // namespace
+
 PreviewResult previewHomebrew(const std::string& type, const OrderedJson& record, const ItemCatalog& catalogIn, int level) {
     PreviewResult result;
     if (!record.is_object()) {
@@ -306,38 +392,7 @@ PreviewResult previewHomebrew(const std::string& type, const OrderedJson& record
 
     // a monster is its own character: spawned, and what it came out as is listed (monsterFactory spawnMonster, buildMonsterSummaryRows)
     if (type == "monster") {
-        const CharacterDocument spawned = spawnMonster(record, &catalogIn, "homebrew-test");
-        const OrderedJson& e = spawned.entity();
-        auto numberText2 = [](const OrderedJson& o, const char* key) {
-            const auto it = o.find(key);
-            return it != o.end() && it->is_number() ? std::to_string(static_cast<long long>(it->get<double>())) : std::string("0");
-        };
-        result.rows.push_back("AC: " + numberText2(e["derived"], "ac"));
-        result.rows.push_back("HP: " + numberText2(e["resources"]["hp"], "maximum"));
-        result.rows.push_back("Speed: " + numberText2(e["derived"], "speed") + " ft");
-        result.rows.push_back("Passive Perception: " + numberText2(e["derived"], "passivePerception"));
-        result.rows.push_back("Passive Investigation: " + numberText2(e["derived"], "passiveInvestigation"));
-        result.rows.push_back("Passive Insight: " + numberText2(e["derived"], "passiveInsight"));
-        for (const auto& ab : e["proficiencies"]["savingThrows"]) {
-            if (!ab.is_string()) continue;
-            const std::string key = ab.get<std::string>();
-            const int bonus = e["derived"]["savingThrows"].contains(key) ? e["derived"]["savingThrows"][key].get<int>() : 0;
-            std::string upper = key;
-            for (auto& c : upper) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-            result.rows.push_back(upper + " save: " + (bonus >= 0 ? "+" : "") + std::to_string(bonus));
-        }
-        std::set<std::string> seen;
-        for (const ActiveEffectView& view : activeEffectsOfEntity(e, &catalogIn)) {
-            const std::string kind = textMember(view.effect, "type");
-            if (kind != "grant_resistance" && kind != "grant_immunity") continue;
-            const std::string line = std::string(kind == "grant_immunity" ? "Immunity" : "Resistance") + ": " + textMember(view.effect, "target");
-            if (seen.insert(line).second) result.rows.push_back(line);
-        }
-        for (const auto& r : arrayAt(e["resources"], "custom")) {
-            result.rows.push_back("Resource: " + textMember(r, "name") + " (" + numberText(member(r, "maximum")) + ")");
-        }
-        result.after = e;
-        result.ok = true;
+        previewMonster(result, record, catalogIn);
         return result;
     }
 
@@ -353,13 +408,13 @@ PreviewResult previewHomebrew(const std::string& type, const OrderedJson& record
     OrderedJson& entity = after.entity();
 
     if (type == "feat" || type == "feature") {
-        const OrderedJson* feature = member(record, "feature");
+        const OrderedJson* feature = anyMember(record, "feature");
         if (feature && feature->is_object()) applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", *feature}}, 0, "", nullptr, &catalog);
-        if (member(record, "abilityChoice") && !member(record, "abilityChoice")->is_null() ||
-            member(record, "skillChoice") && !member(record, "skillChoice")->is_null()) {
+        if (anyMember(record, "abilityChoice") && !anyMember(record, "abilityChoice")->is_null() ||
+            anyMember(record, "skillChoice") && !anyMember(record, "skillChoice")->is_null()) {
             result.notes.push_back("This feat also lets the player choose an ability or a skill; the effects of that choice are not in this test.");
         }
-        if (!arrayAt(record, "pendingChoices").empty()) {
+        if (!arrayOrEmpty(record, "pendingChoices").empty()) {
             result.notes.push_back("This feat also asks the player to choose (expertise, tools, languages); what they pick is not in this test.");
         }
     } else if (type == "item") {
@@ -374,7 +429,7 @@ PreviewResult previewHomebrew(const std::string& type, const OrderedJson& record
         instance["attuned"] = needsAttunement;
         instance["features"] = OrderedJson::array();
         entity["inventory"]["equipped"].push_back(instance);
-        for (const auto& r : arrayAt(record, "resources")) {
+        for (const auto& r : arrayOrEmpty(record, "resources")) {
             const GrantSource source{"item", id, ""};
             applyGrant(entity, OrderedJson{{"kind", "resource"}, {"value", r}}, level > 0 ? level : 1, "", &source, &catalog);
         }
@@ -384,42 +439,9 @@ PreviewResult previewHomebrew(const std::string& type, const OrderedJson& record
         const OrderedJson features = record.contains("features") && record["features"].is_array() ? record["features"] : OrderedJson::array();
         applyConditionTo(entity, id.empty() ? std::string("homebrew_condition") : id, "test", features, nullptr);
     } else if (type == "class") {
-        const OrderedJson progression = classProgression(record);
-        applyAll(after, arrayAt(progression, "entries"), id, catalog, level);
-        const OrderedJson& equipment = arrayAt(record, "startingEquipment");
-        if (!equipment.empty()) {
-            std::string names;
-            for (const auto& e : equipment) {
-                if (!e.is_string()) continue;
-                const OrderedJson* def = catalog.find(e.get<std::string>());
-                if (!names.empty()) names += ", ";
-                names += def ? textMember(*def, "name") : e.get<std::string>();
-            }
-            result.rows.push_back("Starting equipment: " + names);
-        }
-        // a class's saving throws are given when it is taken first, not by a level's grants, so the grants above do not show them
-        const OrderedJson& saves = arrayAt(record, "savingThrows");
-        if (!saves.empty()) {
-            std::string list;
-            for (const auto& a : saves) {
-                if (!a.is_string()) continue;
-                if (!list.empty()) list += ", ";
-                list += upper(a.get<std::string>());
-            }
-            result.rows.push_back("Saving throw proficiencies: " + list);
-        }
-        if (arrayAt(record, "spellcastingAbilityOptions").size() >= 2) {
-            result.notes.push_back("This class lets the player choose a spellcasting ability when they take it; spell slots are not shown here because that "
-                                   "choice is not made in this test.");
-        }
-        if (level == 0)
-            result.notes.push_back(
-                "Shown combined across all authored levels (1-20) at once; this is not what a level 1 character of this class would have yet.");
-        else
-            result.notes.push_back("Levels 1 to " + std::to_string(level) + " of this class, on a level " + std::to_string(level) +
-                                   " character. Choices the player makes along the way are not in this test.");
+        applyClassForTest(result, after, record, id, catalog, level);
     } else if (type == "subclass") {
-        applyAll(after, arrayAt(record, "entries"), textMember(record, "classId"), catalog, level);
+        applyAll(after, arrayOrEmpty(record, "entries"), textMember(record, "classId"), catalog, level);
         if (level == 0)
             result.notes.push_back(
                 "Shown combined across all authored levels (1-20) at once; this is not what a level 1 character of this subclass would have yet.");
@@ -427,35 +449,35 @@ PreviewResult previewHomebrew(const std::string& type, const OrderedJson& record
             result.notes.push_back("The features of this subclass up to level " + std::to_string(level) + ", on a level " + std::to_string(level) +
                                    " character.");
     } else if (type == "race") {
-        for (const auto& f : arrayAt(record, "features")) {
+        for (const auto& f : arrayOrEmpty(record, "features")) {
             applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", f}}, static_cast<int>(numberOr(f, "level", 0)), "", nullptr, &catalog);
         }
-        for (const auto& r : arrayAt(record, "resources")) {
+        for (const auto& r : arrayOrEmpty(record, "resources")) {
             const GrantSource source{"race", id, ""};
             applyGrant(entity, OrderedJson{{"kind", "resource"}, {"value", r}}, 0, "", &source, &catalog);
         }
-        const size_t subraces = arrayAt(record, "subraces").size();
+        const size_t subraces = arrayOrEmpty(record, "subraces").size();
         if (subraces > 0) {
             result.notes.push_back("This species has " + std::to_string(subraces) + " subrace" + (subraces == 1 ? "" : "s") +
                                    "; what each adds is not in this test. A player picks one when they take the species.");
         }
-        if (!arrayAt(record, "pendingChoices").empty()) {
+        if (!arrayOrEmpty(record, "pendingChoices").empty()) {
             result.notes.push_back("This species also asks the player to choose; what they pick is not in this test.");
         }
     } else if (type == "subrace") {
-        for (const auto& f : arrayAt(record, "features")) {
+        for (const auto& f : arrayOrEmpty(record, "features")) {
             applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", f}}, static_cast<int>(numberOr(f, "level", 0)), "", nullptr, &catalog);
         }
-        for (const auto& r : arrayAt(record, "resources")) {
+        for (const auto& r : arrayOrEmpty(record, "resources")) {
             const GrantSource source{"subrace", id, ""};
             applyGrant(entity, OrderedJson{{"kind", "resource"}, {"value", r}}, 0, "", &source, &catalog);
         }
-        if (!arrayAt(record, "pendingChoices").empty()) {
+        if (!arrayOrEmpty(record, "pendingChoices").empty()) {
             result.notes.push_back("This subrace also asks the player to choose; what they pick is not in this test.");
         }
     } else if (type == "background") {
-        for (const auto& f : arrayAt(record, "features")) applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", f}}, 0, "", nullptr, &catalog);
-        if (!arrayAt(record, "pendingChoices").empty()) {
+        for (const auto& f : arrayOrEmpty(record, "features")) applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", f}}, 0, "", nullptr, &catalog);
+        if (!arrayOrEmpty(record, "pendingChoices").empty()) {
             result.notes.push_back("This background also asks the player to choose; what they pick is not in this test.");
         }
     } else {

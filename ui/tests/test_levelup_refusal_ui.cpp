@@ -50,9 +50,9 @@ TEST_CASE("a level that can be taken asks for the roll and shows no refusal", "[
     // the hit point mode is kept between runs: put the usual one back, whatever happens
     struct Restore {
         CharacterViewModel* vm;
-        ~Restore() { vm->setHpMode(QStringLiteral("fixed")); }
+        ~Restore() { vm->rules()->setHpMode(QStringLiteral("fixed")); }
     } restore{vm};
-    vm->setHpMode(QStringLiteral("rolled"));
+    vm->rules()->setHpMode(QStringLiteral("rolled"));
     pump(200);
     app.click(QStringLiteral("actLevelUp"));
     pump(300);

@@ -232,7 +232,7 @@ TEST_CASE("the revision of level_up a character is pinned to decides whether the
     const OperationRegistry registry = dnd5eOperations();
     const OperationInfo* levelUp = registry.find("dnd5e.level_up");
     REQUIRE(levelUp != nullptr);
-    CHECK(levelUp->current == kHalfCasterRoundUpRevision);   // later revisions keep what the earlier ones added
+    CHECK(levelUp->current == kSoleCasterOwnTableRevision);   // later revisions keep what the earlier ones added
     CHECK(levelUp->available.count(1) == 1);   // the earlier behavior can still be run, so a pinned character is not locked out of levelling
     CHECK(levelUp->available.count(kSpellGapFillRevision) == 1);
 

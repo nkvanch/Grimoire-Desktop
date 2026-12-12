@@ -32,6 +32,7 @@ ColumnLayout {
             ColumnLayout {
                 spacing: 0
                 Text {
+                    textFormat: Text.PlainText
                     objectName: "genericTitle"
                     text: (editor.form.isNew ? "New " : "Edit ") + editor.form.categoryLabel.toLowerCase()
                     color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineLarge; font.weight: Font.DemiBold

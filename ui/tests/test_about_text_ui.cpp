@@ -22,9 +22,9 @@ TEST_CASE("clicking an ability's name or a resource's name shows what it does", 
     CharacterViewModel* vm = viewModelOf(app);
 
     QString cardId, poolId;
-    for (const QVariant& c : vm->actionCards())
+    for (const QVariant& c : vm->play()->actionCards())
         if (c.toMap().value("name").toString() == QStringLiteral("Arcane Recovery")) cardId = c.toMap().value("featureId").toString();
-    for (const QVariant& r : vm->resourcePools())
+    for (const QVariant& r : vm->play()->resourcePools())
         if (r.toMap().value("name").toString().contains(QStringLiteral("Arcane Recovery"))) poolId = r.toMap().value("id").toString();
     REQUIRE_FALSE(cardId.isEmpty());
     REQUIRE_FALSE(poolId.isEmpty());
@@ -64,27 +64,27 @@ TEST_CASE("a starred ability or spell is listed under the favorites, by kind, an
     App app(wizard());
     CharacterViewModel* vm = viewModelOf(app);
     REQUIRE(app.wait(QStringLiteral("favoritesCard")) != nullptr);
-    CHECK(vm->favoriteGroups().isEmpty());
+    CHECK(vm->play()->favoriteGroups().isEmpty());
 
     QString abilityId, spellId, spellName;
-    for (const QVariant& c : vm->actionCards())
+    for (const QVariant& c : vm->play()->actionCards())
         if (c.toMap().value("name").toString() == QStringLiteral("Arcane Recovery")) abilityId = c.toMap().value("featureId").toString();
     REQUIRE_FALSE(abilityId.isEmpty());
-    REQUIRE_FALSE(vm->spellCards().isEmpty());
-    spellId = vm->spellCards()[0].toMap().value("featureId").toString();
-    spellName = vm->spellCards()[0].toMap().value("name").toString();
+    REQUIRE_FALSE(vm->play()->spellCards().isEmpty());
+    spellId = vm->play()->spellCards()[0].toMap().value("featureId").toString();
+    spellName = vm->play()->spellCards()[0].toMap().value("name").toString();
 
     app.click(app.wait(QStringLiteral("cardStar_") + abilityId));
     pump(200);
     app.click(app.wait(QStringLiteral("cardStar_") + spellId));
     pump(200);
     QStringList groups;
-    for (const QVariant& g : vm->favoriteGroups()) groups << g.toMap().value("group").toString();
+    for (const QVariant& g : vm->play()->favoriteGroups()) groups << g.toMap().value("group").toString();
     CHECK(groups == QStringList({QStringLiteral("spells"), QStringLiteral("abilities")}));   // spells first, as asked
     QQuickItem* spells = app.wait(QStringLiteral("favorites_spells"));
     CHECK(app.findText(spellName, spells) != nullptr);
 
     vm->undo();
     pump(200);
-    CHECK(vm->favoriteGroups().size() == 1);   // the spell's star is taken back, the ability keeps its own
+    CHECK(vm->play()->favoriteGroups().size() == 1);   // the spell's star is taken back, the ability keeps its own
 }

@@ -1,6 +1,7 @@
 #include "core/homebrew/GenericPackage.h"
 
 #include "core/schema/ChoiceOutputs.h"
+#include "core/io/JsonParse.h"
 
 namespace grimoire {
 
@@ -33,7 +34,7 @@ GenericCheck genericCheckFor(const SchemaRegistry& schemas, const MechanicRegist
 std::vector<OrderedJson> schemasInPackage(const std::string& packText) {
     std::vector<OrderedJson> out;
     try {
-        const OrderedJson pack = OrderedJson::parse(packText);
+        const OrderedJson pack = parseJson(packText);
         if (!pack.is_object() || !pack.contains("genericDefinitions") || !pack["genericDefinitions"].is_array()) return out;
         for (const auto& entry : pack["genericDefinitions"]) {
             if (entry.is_object() && textMember(entry, "type") == kSchemaRecordType && entry.contains("record") && entry["record"].is_object()) {

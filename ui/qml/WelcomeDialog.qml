@@ -40,6 +40,7 @@ C.Popup {
             PushButton { objectName: "welcomeSkip"; visible: !welcome.last; text: "Skip"; implicitHeight: 28; onClicked: welcome.finish() }
         }
         Text {
+            textFormat: Text.PlainText
             objectName: "welcomeTitle"
             Layout.fillWidth: true
             text: welcome.panels[welcome.panel].title
@@ -47,6 +48,7 @@ C.Popup {
             horizontalAlignment: Text.AlignHCenter
         }
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: welcome.panels[welcome.panel].body
             color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; lineHeight: 1.3

@@ -59,9 +59,8 @@ OrderedJson edition(const char* id, const char* label, const char* description, 
     return doc;
 }
 
-// What the rules must know about the books' classes (and the bundled homebrew classes the rules have always known), read through
-// Dnd5eFacts, and the game's vocabulary a pack adds to (dnd5eVocabulary). Slot tables are named by shape; the multiclass needs are the 2014 Player's Handbook's; the spells-known columns are SRD 5.1's.
-OrderedJson bookClassFacts() {
+// how each class casts, the multiclass needs, and the class features the rules read by id
+OrderedJson bookClassCasting() {
     return OrderedJson::parse(R"json({
   "casting": {
     "bard": {"style": "full", "table": "full"}, "cleric": {"style": "full", "table": "full"}, "druid": {"style": "full", "table": "full"},
@@ -81,9 +80,33 @@ OrderedJson bookClassFacts() {
     }
   },
   "martialArts": {"martial_arts": {"classId": "monk", "dieByLevel": [[1, "1d4"], [5, "1d6"], [11, "1d8"], [17, "1d10"]], "kiSaveDC": true}},
+  "halfProficiency": {"jack_of_all_trades": {"initiative": true}, "remarkable_athlete": {"roundUp": true, "abilities": ["str", "dex", "con"], "initiative": true}},
   "extraActionFeatures": ["action_surge"],
   "armouredDefenceStyles": ["fighting_style_defense_armored"],
-  "wildShapeClasses": ["druid"],
+  "wildShapeClasses": ["druid"]
+})json");
+}
+
+// the words the rules read names by: weapons, armour and magic armour, conditions, card kinds, ammunition
+OrderedJson bookNameWords() {
+    return OrderedJson::parse(R"json({
+  "weaponWords": [
+    {"id": "sword", "martial": true, "ranged": false}, {"id": "blade", "martial": true, "ranged": false},
+    {"id": "axe", "martial": true, "ranged": false}, {"id": "hammer", "martial": true, "ranged": false},
+    {"id": "bow", "martial": true, "ranged": true}
+  ],
+  "weaponsWithoutBase": ["net", "yklwa"],
+  "swordHeadingBases": ["sword", "scimitar", "rapier"],
+  "armorNameWords": ["armor", "mail", "plate", "breastplate", "chain shirt", "splint"],
+  "namedMagicArmor": [
+    {"words": "adamantine armor", "bonus": 0, "anyOf": "medium heavy", "except": "hide"},
+    {"words": "mithral armor", "bonus": 0, "anyOf": "medium heavy", "except": "hide"},
+    {"words": "dragon scale mail", "bonus": 1}, {"words": "dwarven", "bonus": 2}, {"words": "efreeti chain", "bonus": 3},
+    {"words": "elven chain", "bonus": 1, "base": "chain shirt"}, {"words": "demon armor", "bonus": 1, "base": "plate"},
+    {"words": "armor of invulnerability", "bonus": 0, "base": "plate"}, {"words": "armor of vulnerability", "bonus": 0, "base": "plate"}
+  ],
+  "incapacitatingConditions": ["unconscious", "paralyzed", "stunned", "petrified", "incapacitated"],
+  "blankTraitConditionImmunity": "poisoned",
   "cardKindNames": {
     "healing": ["heal", "cure", "restoration"],
     "damage": ["bolt", "blast", "fire", "lightning", "frost", "thunder"],
@@ -92,7 +115,13 @@ OrderedJson bookClassFacts() {
   "ammunitionLaunchers": {
     "arrows": ["longbow", "shortbow"], "bolts": ["crossbow"], "sling bullets": ["sling"], "firearm bullets": ["musket", "pistol"],
     "needles": ["blowgun"]
-  },
+  }
+})json");
+}
+
+// the skills, tools, languages, armour and weapons of the books, which a pack adds to
+OrderedJson bookVocabularyFacts() {
+    return OrderedJson::parse(R"json({
   "vocabulary": {
     "skills": [
       {"id": "athletics", "name": "Athletics", "ability": "str"},
@@ -175,6 +204,20 @@ OrderedJson bookClassFacts() {
       {"id": "thieves_cant", "name": "Thieves' Cant", "group": "secret"},
       {"id": "druidic", "name": "Druidic", "group": "secret"}
     ],
+    "armorTypes": [
+      {"id": "padded", "name": "Padded", "weight": "light", "ac": 11, "dexCap": null, "needsArmorWord": true},
+      {"id": "leather", "name": "Leather", "weight": "light", "ac": 11, "dexCap": null, "needsArmorWord": true},
+      {"id": "studded_leather", "name": "Studded Leather", "weight": "light", "ac": 12, "dexCap": null, "needsArmorWord": true},
+      {"id": "hide", "name": "Hide", "weight": "medium", "ac": 12, "dexCap": 2, "needsArmorWord": true},
+      {"id": "chain_shirt", "name": "Chain Shirt", "weight": "medium", "ac": 13, "dexCap": 2},
+      {"id": "scale_mail", "name": "Scale Mail", "weight": "medium", "ac": 14, "dexCap": 2},
+      {"id": "breastplate", "name": "Breastplate", "weight": "medium", "ac": 14, "dexCap": 2},
+      {"id": "half_plate", "name": "Half Plate", "weight": "medium", "ac": 15, "dexCap": 2},
+      {"id": "ring_mail", "name": "Ring Mail", "weight": "heavy", "ac": 14, "dexCap": 0},
+      {"id": "chain_mail", "name": "Chain Mail", "weight": "heavy", "ac": 16, "dexCap": 0},
+      {"id": "splint", "name": "Splint", "weight": "heavy", "ac": 17, "dexCap": 0},
+      {"id": "plate", "name": "Plate", "weight": "heavy", "ac": 18, "dexCap": 0}
+    ],
     "weaponTypes": [
       {"id": "club", "name": "Club", "martial": false, "ranged": false},
       {"id": "dagger", "name": "Dagger", "martial": false, "ranged": false},
@@ -218,7 +261,13 @@ OrderedJson bookClassFacts() {
     "toolGroups": ["artisan", "gaming_set", "musical_instrument", "other"],
     "languageGroups": ["common", "exotic", "secret", "other"],
     "selectableLanguageGroups": ["common", "exotic", "other"]
-  },
+  }
+})json");
+}
+
+// how many cantrips and spells a class knows at each level (SRD 5.1's columns)
+OrderedJson bookKnownSpells() {
+    return OrderedJson::parse(R"json({
   "knownSpells": {
     "bard": {"cantrips": [2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4], "spells": [4,5,6,7,8,9,10,11,12,14,15,15,16,18,19,19,20,22,22,22]},
     "cleric": {"cantrips": [3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,5,5,5,5,5]},
@@ -230,6 +279,16 @@ OrderedJson bookClassFacts() {
                "spellbook": true}
   }
 })json");
+}
+
+// What the rules must know about the books' classes (and the bundled homebrew classes the rules have always known), read through
+// Dnd5eFacts, and the game's vocabulary a pack adds to (dnd5eVocabulary). Slot tables are named by shape; the multiclass needs are the 2014 Player's Handbook's; the spells-known columns are SRD 5.1's.
+OrderedJson bookClassFacts() {
+    OrderedJson facts = bookClassCasting();
+    facts.update(bookNameWords());
+    facts.update(bookVocabularyFacts());
+    facts.update(bookKnownSpells());
+    return facts;
 }
 
 }   // namespace
@@ -246,13 +305,14 @@ std::vector<OrderedJson> dnd5eRulesetDocuments() {
     classic["facts"].update(bookClassFacts());
     revised["facts"] = OrderedJson{{"idSuffix", "_2024"},
                                    {"rules", OrderedJson{{"exhaustionCostsSpeed", true},   // 5 ft of speed per level of exhaustion
-                                                         {"incapacitationEndsConcentration", true},
                                                          {"halfCastersRoundUp", true},   // when the table's rule for it is on
                                                          {"heroicInspirationForAll", true},
+                                                         {"longRestRestoresAllHitDice", true},   // SRD 5.2.1; SRD 5.1 gives back half the level
                                                          {"greatWeaponFighting", "min_3"},
                                                          {"fightMonstersRuleset", "dnd5e-2014"}}},
                                    {"martialArts", OrderedJson::parse(R"json({"monk_2024_martial_arts": {"classId": "monk",
                                         "dieByLevel": [[1, "1d6"], [5, "1d8"], [11, "1d10"], [17, "1d12"]]}})json")},
+                                   {"halfProficiency", OrderedJson{{"bard_2024_jack_of_all_trades", OrderedJson::object()}}},
                                    {"extraActionFeatures", OrderedJson::array({"fighter_2024_action_surge"})}};
     return {classic, revised};
 }

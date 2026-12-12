@@ -1,5 +1,6 @@
 #include "tests/TestSupport.h"
 #include "core/io/CharacterDocument.h"
+#include "core/ruleset/dnd5e/homebrew/Preview.h"
 #include "core/ruleset/dnd5e/rules/SpellSlots.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -82,6 +83,26 @@ TEST_CASE("files this app cannot read safely are refused with a plain message", 
     CHECK_FALSE(newer.ok());
     CHECK(newer.error.find("version 2") != std::string::npos);
     CHECK_FALSE(CharacterDocument::parse(R"({"format":"grimoire-character","version":1})").ok());
+}
+
+TEST_CASE("a character from outside gets the members every character has, and keeps its own", "[character][robustness]") {
+    // a file made by hand or by another tool: the sheet and the rules read these members without checking for them
+    OrderedJson entity = {{"id", "bare"}, {"identity", {{"name", "Bare"}}}, {"resources", {{"hp", {{"current", 7}}}}}, {"homebrewNote", "kept"}};
+    completeCharacterShape(entity);
+    CHECK(entity["id"] == "bare");
+    CHECK(entity["identity"]["name"] == "Bare");   // what it had stays
+    CHECK(entity["identity"]["level"] == 1);       // what it lacked comes from the empty character
+    CHECK(entity["resources"]["hp"]["current"] == 7);
+    CHECK(entity["resources"]["hp"]["maximum"] == 0);
+    CHECK(entity["resources"]["deathSaves"]["failures"] == 0);
+    CHECK(entity["homebrewNote"] == "kept");   // a member this app does not know is left alone
+    for (const auto& [key, value] : scratchCharacter()["entity"].items()) CHECK(entity.contains(key));
+
+    OrderedJson whole = scratchCharacter()["entity"];
+    whole["id"] = "whole";
+    const OrderedJson before = whole;
+    completeCharacterShape(whole);
+    CHECK(whole == before);   // a character Grimoire made is not changed
 }
 
 TEST_CASE("spending a slot is capped by its total", "[character][spells]") {

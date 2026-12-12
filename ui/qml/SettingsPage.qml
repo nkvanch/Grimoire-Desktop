@@ -63,7 +63,7 @@ Rectangle {
             objectName: "restoreReview"
             spacing: Theme.space5
             readonly property var r: page.restorePreview
-            Text { text: "Restore from a backup"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
+            Text { textFormat: Text.PlainText; text: "Restore from a backup"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
             Label { text: "CHARACTERS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
             ColumnLayout {
                 objectName: "restoreCharacters"
@@ -113,6 +113,7 @@ Rectangle {
             }
             Label { text: "HOMEBREW"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 readonly property var h: page.restorePreview.homebrew || ({ records: 0, conflicts: 0, inUse: 0 })
                 text: h.records + (h.records === 1 ? " record" : " records") + (h.conflicts > 0 ? ", " + h.conflicts + " already here in another form" : "")
@@ -126,6 +127,7 @@ Rectangle {
                 onPicked: id => page.replaceChoice = id
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: "Campaigns: " + (page.restorePreview.campaigns || 0) + ".  House rules: " + (page.restorePreview.ruleProfiles || 0) + "."
                 color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge
@@ -169,7 +171,7 @@ Rectangle {
             spacing: Theme.space5
 
             Item { Layout.preferredHeight: 18 }
-            Text { text: "Settings"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplay; font.weight: Font.DemiBold }
+            Text { textFormat: Text.PlainText; text: "Settings"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplay; font.weight: Font.DemiBold }
 
             Heading { text: "GAME RULES" }
             Note { text: "House rules a table plays by: how scores are chosen, hit points, multiclassing, feats and more. A character or a campaign picks one." }
@@ -207,14 +209,14 @@ Rectangle {
             Toggle {
                 objectName: "settingsOnlyProtected"
                 Layout.fillWidth: true
-                text: "Only join protected rooms (the phone app's rooms are not yet)"
+                text: "Only join protected rooms"
                 checked: RoomClientService.onlyProtected
                 onToggled: RoomClientService.onlyProtected = !RoomClientService.onlyProtected
             }
             Toggle {
                 objectName: "settingsRequireProtection"
                 Layout.fillWidth: true
-                text: "Only let in protected devices (the phone app cannot yet)"
+                text: "Only let in protected devices (older apps that cannot protect their connection are turned away)"
                 enabled: !RoomService.running   // decided when the room is opened: an open room keeps what it was opened with
                 checked: RoomService.requireProtection
                 onToggled: RoomService.requireProtection = !RoomService.requireProtection

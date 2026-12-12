@@ -43,7 +43,7 @@ C.Popup {
     contentItem: ColumnLayout {
         objectName: "packDownloadForm"
         spacing: Theme.space5
-        Text { text: "Get a pack"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
+        Text { textFormat: Text.PlainText; text: "Get a pack"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
         Label {
             Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.dim; font.pixelSize: Theme.fontBody
             text: "A pack is downloaded over https only, then opened for review like any pack file: nothing is installed until you confirm."

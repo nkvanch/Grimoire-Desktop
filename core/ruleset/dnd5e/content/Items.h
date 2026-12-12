@@ -147,9 +147,9 @@ enum class ArmorWeight {
     Heavy,
 };
 // A base armor's weight from the armor table; None for a name that is not one.
-ArmorWeight baseArmorWeight(const std::string& base);
+ArmorWeight baseArmorWeight(const std::string& base, const dnd5e::Vocabulary* vocabulary = nullptr);
 
-ArmorWeight armorWeightOf(const ItemEntry& entry);
+ArmorWeight armorWeightOf(const ItemEntry& entry, const dnd5e::Vocabulary* vocabulary = nullptr);
 bool isShield(const ItemEntry& entry);
 bool isToolOrKit(const ItemEntry& entry);
 // The AC effect a worn armor or shield gives when its definition carries none of its own (an item that only says "heavy armor, ac 18", or a
@@ -157,12 +157,14 @@ bool isToolOrKit(const ItemEntry& entry);
 // a shield adds 2. Nothing for an item with an AC effect of its own, and nothing for what is not armor (itemMechanics.ts statedArmorAc).
 // `chosenBase`, `chosenBonus`: what the owner picked on the copy (its `baseArmor`, `magicBonus`, the phone app's names) for an item whose rules leave
 // them open; an unknown base is ignored, and a base in the name or the rules' heading wins over a pick.
-std::optional<OrderedJson> statedArmorAc(const OrderedJson& item, const std::string& chosenBase = {}, std::optional<int> chosenBonus = std::nullopt);
+// Given a vocabulary (dnd5eVocabulary), the armor types packs add count too, here and in the three armor functions around it.
+std::optional<OrderedJson> statedArmorAc(const OrderedJson& item, const std::string& chosenBase = {}, std::optional<int> chosenBonus = std::nullopt,
+                                         const dnd5e::Vocabulary* vocabulary = nullptr);
 // The bonuses the owner can pick for a record that covers several ("Armor, +1, +2, or +3"), or none. Until one is picked the name's first counts.
 std::vector<int> bonusChoices(const OrderedJson& item);
 // The base armors (the armor table's names: "plate", "chain shirt") the owner can pick for a magic armor whose rules leave the base open ("Armor (Any
 // Medium or Heavy, Except Hide Armor)"), or none when the item fixes its own base or is not armor (itemMechanics.ts baseArmorChoices).
-std::vector<std::string> baseArmorChoices(const OrderedJson& item);
+std::vector<std::string> baseArmorChoices(const OrderedJson& item, const dnd5e::Vocabulary* vocabulary = nullptr);
 // The base weapons (item ids: "longsword") the owner can pick for a magic weapon whose rules leave it open ("Weapon (Any Simple or Martial)": Weapon
 // +1/+2/+3, Vicious Weapon; "Weapon (Any Melee Weapon)": Flame Tongue), or none when the item names its base, attacks on its own, or is ammunition
 // (itemMechanics.ts baseWeaponChoices).
@@ -178,13 +180,20 @@ struct PackWeapon {
     const OrderedJson* item = nullptr;
 };
 std::vector<PackWeapon> packWeapons(const ItemCatalog& catalog, const std::string& rulesetId);
+// The pack weapon whose name an item's name holds ("Katana +1": the Katana), the longest, unless a books' weapon name in it is longer
+// ("Elven Katana Longsword" is a longsword). Such an item is that weapon: its dice, its mastery, no base to choose. The phone app's
+// baseWeaponIdFromName.
+std::optional<PackWeapon> packWeaponInName(const std::string& name, const ItemCatalog& catalog, const std::string& rulesetId);
 // The kinds a magic ammunition whose rules leave it open ("Weapon (Any Ammunition)") can be: arrows, bolts, sling bullets, firearm bullets, needles.
 std::vector<std::string> ammunitionKindChoices(const OrderedJson& item);
 // The words in a weapon's name that say it fires this kind of ammunition ("arrows": longbow, shortbow); none for a kind that is not one.
 std::vector<std::string> ammunitionLaunchers(const std::string& kind);
-bool isWeapon(const ItemEntry& entry);
-bool isMartialWeapon(const ItemEntry& entry);
-bool isRangedWeapon(const ItemEntry& entry);
+// Whether an item is a weapon, martial, ranged: by its effects, its properties and its name. The name is matched against the books' weapon
+// names, then, given a vocabulary (dnd5eVocabulary), the weapon types packs add (the longest), then words like "sword" (the phone app's
+// classifyWeaponByName). Without one, only the books' names count.
+bool isWeapon(const ItemEntry& entry, const dnd5e::Vocabulary* vocabulary = nullptr);
+bool isMartialWeapon(const ItemEntry& entry, const dnd5e::Vocabulary* vocabulary = nullptr);
+bool isRangedWeapon(const ItemEntry& entry, const dnd5e::Vocabulary* vocabulary = nullptr);
 std::string baseWeaponIdFromName(const std::string& name);   // empty when none
 bool itemRequiresAttunement(const OrderedJson& item);   // a definition
 
@@ -196,6 +205,6 @@ struct ItemConstraint {
     std::string weaponClass;   // "martial" | "simple" | ""
     std::string weaponRange;   // "melee" | "ranged" | ""
 };
-bool itemMatchesConstraint(const ItemEntry& entry, const ItemConstraint& constraint);
+bool itemMatchesConstraint(const ItemEntry& entry, const ItemConstraint& constraint, const dnd5e::Vocabulary* vocabulary = nullptr);
 
 }   // namespace grimoire

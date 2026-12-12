@@ -78,7 +78,7 @@ C.Popup {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: Theme.space4
-            Text { text: "Choose what to export"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold }
+            Text { textFormat: Text.PlainText; text: "Choose what to export"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold }
             Label { text: builderDialog.selectedRefs.length + " selected"; color: Theme.dim; font.pixelSize: Theme.fontBody }
             C.ScrollView {
                 Layout.fillWidth: true
@@ -118,7 +118,7 @@ C.Popup {
             ColumnLayout {
                 width: builderDialog.availableWidth
                 spacing: Theme.space5
-                Text { text: "Review"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold }
+                Text { textFormat: Text.PlainText; text: "Review"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold }
                 FieldText { label: "Name"; text: builderDialog.name; placeholder: "e.g. My homebrew"; onEdited: v => builderDialog.name = v }
                 FieldText { label: "Author"; text: builderDialog.author; onEdited: v => builderDialog.author = v }
                 FieldText { label: "Description"; text: builderDialog.description; multiline: true; onEdited: v => builderDialog.description = v }

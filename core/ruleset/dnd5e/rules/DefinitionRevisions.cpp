@@ -6,6 +6,7 @@
 #include "core/ruleset/dnd5e/rules/ContentRefs.h"
 #include "core/ruleset/dnd5e/rules/DependencyLockRules.h"
 #include "core/ruleset/dnd5e/Dnd5eFacts.h"
+#include "core/io/JsonParse.h"
 
 #include <set>
 
@@ -56,7 +57,7 @@ PinnedAccess accessPinned(const ItemCatalog& installed, const std::string& rules
     out.detail = lookup.message;
     if (lookup.status == RevisionStatus::Found) {
         try {
-            out.record = OrderedJson::parse(lookup.text);
+            out.record = parseJson(lookup.text);
             out.state = ContentState::Exact;
             out.fromStore = true;
         } catch (const std::exception&) {

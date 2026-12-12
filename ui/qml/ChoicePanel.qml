@@ -57,7 +57,7 @@ Item {
     // content the moment it's saved; the person just searches for what they made like anything else
     signal createRequested(string kind, var resumeState)
     // the options as shown: a spell choice follows the spell list picked for it
-    readonly property var shownOptions: choice.mode === "allocate" ? [] : (choice.mode === "spell" && spellListId.length > 0) ? character.spellOptions(choice.id, spellListId) : choice.options
+    readonly property var shownOptions: choice.mode === "allocate" ? [] : (choice.mode === "spell" && spellListId.length > 0) ? character.spells.spellOptions(choice.id, spellListId) : choice.options
     // a point-budget choice: the steps bought on each entry (entry id -> steps), what is spent and left
     readonly property bool isAllocation: choice.mode === "allocate"
     property var steps: ({})
@@ -80,7 +80,7 @@ Item {
     readonly property bool isAsi: choice.mode === "asi"
     readonly property bool isSpellChoice: choice.mode === "spell" && !pendingItemFilterOption
     // the spells the character already has from elsewhere are not offered again (asked 2026-11-19); this choice's own picks stay
-    readonly property var takenSpells: isSpellChoice && character ? (character.spellCards, character.spellsTaken(choice.id)) : []
+    readonly property var takenSpells: isSpellChoice && character ? (character.play.spellCards, character.spells.spellsTaken(choice.id)) : []
     // a choice of starting equipment whose options say what they give: shown as cards (CRE-04)
     readonly property bool isEquipmentCards: choice.kind === "equipment" && choice.mode === "pick" && !pendingItemFilterOption && choice.options.length > 0 && choice.options[0].items !== undefined
     // where a pick made can be taken back (the Builder's Change), an equipment pick is taken by the click itself: a one-card choice by its card, an item list
@@ -118,10 +118,10 @@ Item {
         featAbility = ""
         featSkills = ({})
         spellListId = ""
-        spellLists = c.mode === "spell" ? character.spellListChoices() : []
+        spellLists = c.mode === "spell" ? character.spells.spellListChoices() : []
         searchField.text = ""
         steps = ({})
-        feats = c.mode === "asi" ? character.featList() : []
+        feats = c.mode === "asi" ? character.progression.featList() : []
         pendingItemFilterOption = null
         itemFilterPicks = []
         extraFeatMode = false
@@ -140,7 +140,7 @@ Item {
         spellListId = ""
         spellLists = []
         searchField.text = ""
-        feats = character.featList()
+        feats = character.progression.featList()
         pendingItemFilterOption = null
         itemFilterPicks = []
         extraFeatMode = true
@@ -186,7 +186,7 @@ Item {
         if (itemFilterPicks.length !== quantity) return
         const who = character, choiceId = choice.id, optionId = pendingItemFilterOption.id, picks = itemFilterPicks
         close()
-        who.resolveEquipmentChoice(choiceId, optionId, picks)
+        who.bag.resolveEquipmentChoice(choiceId, optionId, picks)
     }
     function toggle(id) {
         const i = picked.indexOf(id)
@@ -225,20 +225,20 @@ Item {
         let act
         if (extraFeatMode) {
             const feat = featId, ability = featAbility, skills = featSkills
-            act = () => who.addFeat(feat, ability, skills)
+            act = () => who.progression.addFeat(feat, ability, skills)
         } else if (isAsi) {
             const id = choice.id
-            if (asiKind === "two") { const picks = [asiPicks[0], asiPicks[0]]; act = () => who.takeAsi(id, picks) }
-            else if (asiKind === "split") { const picks = asiPicks; act = () => who.takeAsi(id, picks) }
-            else { const feat = featId, ability = featAbility, skills = featSkills; act = () => who.takeFeat(id, feat, ability, skills) }
+            if (asiKind === "two") { const picks = [asiPicks[0], asiPicks[0]]; act = () => who.progression.takeAsi(id, picks) }
+            else if (asiKind === "split") { const picks = asiPicks; act = () => who.progression.takeAsi(id, picks) }
+            else { const feat = featId, ability = featAbility, skills = featSkills; act = () => who.progression.takeFeat(id, feat, ability, skills) }
         } else if (isAllocation) {
             const id = choice.id, taken = []
             for (const o of choice.options) if (stepsOn(o.id) > 0) taken.push(o.id + ":" + stepsOn(o.id))
-            act = () => who.resolvePending(id, "allocate", taken, [])
+            act = () => who.progression.resolvePending(id, "allocate", taken, [])
         } else {
             // a smaller pick (a warn table) is sent as it is: core fills the rest with the skills already held
             const id = choice.id, mode = choice.mode, taken = picked, overruled = overruledFor(picked)
-            act = () => who.resolvePending(id, mode, taken, overruled)
+            act = () => who.progression.resolvePending(id, mode, taken, overruled)
         }
         close()
         act()
@@ -345,9 +345,9 @@ Item {
                     required property var modelData
                     readonly property bool on: choiceDialog.asiKind === modelData.id
                     width: kindLabel.implicitWidth + 22; height: 30; radius: Theme.radiusLg
-                    color: on ? Qt.rgba(0.84, 0.65, 0.31, 0.15) : Theme.surface
+                    color: on ? Qt.alpha(Theme.gold, 0.15) : Theme.surface
                     border.color: on ? Theme.gold : Theme.border
-                    Text { id: kindLabel; anchors.centerIn: parent; text: parent.modelData.label; color: parent.on ? Theme.gold : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
+                    Text { textFormat: Text.PlainText; id: kindLabel; anchors.centerIn: parent; text: parent.modelData.label; color: parent.on ? Theme.gold : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
                     Tappable { anchors.fill: parent; name: parent.modelData.label; checkable: true; checked: parent.on; onClicked: { choiceDialog.asiKind = parent.modelData.id; choiceDialog.asiPicks = [] } }
                 }
             }
@@ -362,9 +362,9 @@ Item {
                     required property string modelData
                     readonly property bool on: choiceDialog.asiPicks.indexOf(modelData) >= 0
                     width: 64; height: 36; radius: Theme.radiusLg
-                    color: on ? Qt.rgba(0.84, 0.65, 0.31, 0.15) : Theme.surface
+                    color: on ? Qt.alpha(Theme.gold, 0.15) : Theme.surface
                     border.color: on ? Theme.gold : Theme.border
-                    Text { anchors.centerIn: parent; text: parent.modelData.toUpperCase(); color: parent.on ? Theme.gold : Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis }
+                    Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: parent.modelData.toUpperCase(); color: parent.on ? Theme.gold : Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis }
                     Tappable { anchors.fill: parent; name: parent.modelData.toUpperCase(); checkable: true; checked: parent.on; onClicked: choiceDialog.toggleAbility(parent.modelData) }
                 }
             }
@@ -448,7 +448,7 @@ Item {
                     Layout.preferredWidth: 1
                     implicitHeight: cardColumn.implicitHeight + 28
                     radius: Theme.radiusFull
-                    color: on ? Qt.rgba(0.84, 0.65, 0.31, 0.15) : Theme.surface
+                    color: on ? Qt.alpha(Theme.gold, 0.15) : Theme.surface
                     border.color: on ? Theme.gold : (cardArea.containsMouse ? Theme.borderStrong : Theme.border)
                     border.width: on ? 2 : 1
                     Tappable {
@@ -479,7 +479,7 @@ Item {
                                 width: 18; height: 18; radius: choiceDialog.choice.count === Theme.radiusXs ? Theme.radiusFull : Theme.radiusMd
                                 color: equipCard.on ? Theme.gold : "transparent"
                                 border.color: equipCard.on ? Theme.gold : Theme.borderStrong
-                                Text { anchors.centerIn: parent; visible: equipCard.on; text: "✓"; color: Theme.goldInk; font.pixelSize: Theme.fontBody; font.weight: Font.Bold }
+                                Text { textFormat: Text.PlainText; anchors.centerIn: parent; visible: equipCard.on; text: "✓"; color: Theme.goldInk; font.pixelSize: Theme.fontBody; font.weight: Font.Bold }
                             }
                         }
                         Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border; visible: equipCard.modelData.items.length > 0 }
@@ -534,7 +534,7 @@ Item {
                 implicitHeight: optColumn.implicitHeight + 16
                 radius: Theme.radiusLg
                 opacity: blocked ? 0.5 : 1
-                color: on ? Qt.rgba(0.84, 0.65, 0.31, 0.15) : Theme.surface
+                color: on ? Qt.alpha(Theme.gold, 0.15) : Theme.surface
                 border.color: on ? Theme.gold : Theme.border
                 Rectangle {
                     id: optBox
@@ -545,7 +545,7 @@ Item {
                     radius: choiceDialog.choice.count === Theme.radiusXs ? Theme.radiusFull : Theme.radiusMd
                     color: optRow.on ? Theme.gold : "transparent"
                     border.color: optRow.on ? Theme.gold : Theme.borderStrong
-                    Text { anchors.centerIn: parent; visible: optRow.on; text: "✓"; color: Theme.goldInk; font.pixelSize: Theme.fontBody; font.weight: Font.Bold }
+                    Text { textFormat: Text.PlainText; anchors.centerIn: parent; visible: optRow.on; text: "✓"; color: Theme.goldInk; font.pixelSize: Theme.fontBody; font.weight: Font.Bold }
                 }
                 ColumnLayout {
                     id: optColumn
@@ -646,9 +646,9 @@ Item {
                     required property string modelData
                     readonly property bool on: choiceDialog.featAbility === modelData
                     width: 64; height: 32; radius: Theme.radiusLg
-                    color: on ? Qt.rgba(0.84, 0.65, 0.31, 0.15) : Theme.surface
+                    color: on ? Qt.alpha(Theme.gold, 0.15) : Theme.surface
                     border.color: on ? Theme.gold : Theme.border
-                    Text { anchors.centerIn: parent; text: "+" + choiceDialog.selectedFeat.amount + " " + parent.modelData.toUpperCase(); color: parent.on ? Theme.gold : Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontBody }
+                    Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "+" + choiceDialog.selectedFeat.amount + " " + parent.modelData.toUpperCase(); color: parent.on ? Theme.gold : Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontBody }
                     Tappable { anchors.fill: parent; name: parent.modelData.toUpperCase(); checkable: true; checked: parent.on; onClicked: choiceDialog.featAbility = parent.modelData }
                 }
             }
@@ -690,9 +690,9 @@ Item {
                             required property var modelData
                             readonly property bool on: choiceDialog.featSkills[skillPick.modelData.id] === modelData.id
                             width: skillChipLabel.implicitWidth + 18; height: 28; radius: Theme.radiusLg
-                            color: on ? Qt.rgba(0.84, 0.65, 0.31, 0.15) : Theme.surface
+                            color: on ? Qt.alpha(Theme.gold, 0.15) : Theme.surface
                             border.color: on ? Theme.gold : Theme.border
-                            Text { id: skillChipLabel; anchors.centerIn: parent; text: parent.modelData.name; color: parent.on ? Theme.gold : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
+                            Text { textFormat: Text.PlainText; id: skillChipLabel; anchors.centerIn: parent; text: parent.modelData.name; color: parent.on ? Theme.gold : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                             Tappable {
                                 anchors.fill: parent
                                 name: parent.modelData.name
@@ -740,8 +740,8 @@ Item {
                         required property string modelData
                         required property int index
                         width: pickLabel.implicitWidth + 24; height: 26; radius: Theme.radiusLg
-                        color: Qt.rgba(0.84, 0.65, 0.31, 0.15); border.color: Theme.gold
-                        Text { id: pickLabel; anchors.centerIn: parent; text: parent.modelData; color: Theme.gold; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
+                        color: Qt.alpha(Theme.gold, 0.15); border.color: Theme.gold
+                        Text { textFormat: Text.PlainText; id: pickLabel; anchors.centerIn: parent; text: parent.modelData; color: Theme.gold; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                         Tappable { anchors.fill: parent; name: "Remove " + parent.modelData; onClicked: choiceDialog.removeItemFilterPick(parent.index) }
                     }
                 }
@@ -765,7 +765,7 @@ Item {
                 model: {
                     if (!choiceDialog.pendingItemFilterOption) return []
                     const constraint = choiceDialog.pendingItemFilterOption.itemFilter.constraint || {}
-                    return character.findItemsMatching(constraint.category || "", constraint.weaponClass || "",
+                    return character.bag.findItemsMatching(constraint.category || "", constraint.weaponClass || "",
                                                          constraint.weaponRange || "", itemFilterSearchField.text)
                 }
                 delegate: Rectangle {

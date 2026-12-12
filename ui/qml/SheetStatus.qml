@@ -7,9 +7,9 @@ import Grimoire
 Card {
     id: root
     property var character
-    readonly property var saves: character ? character.deathSaves : ({ atZero: false, successes: 0, failures: 0, stable: false, dead: false })
+    readonly property var saves: character ? character.play.deathSaves : ({ atZero: false, successes: 0, failures: 0, stable: false, dead: false })
     implicitHeight: column.implicitHeight + 32
-    border.color: saves.atZero ? Theme.red : (character && character.wildShape.active === true ? Theme.goldDim : Theme.border)
+    border.color: saves.atZero ? Theme.red : (character && character.play.wildShape.active === true ? Theme.goldDim : Theme.border)
 
     function openAdd() { conditionDialog.openDialog() }
 
@@ -23,21 +23,22 @@ Card {
 
         // Wild Shape: the form's own pool, and the way out
         ColumnLayout {
-            visible: root.character.wildShape.active === true
+            visible: root.character.play.wildShape.active === true
             Layout.fillWidth: true
             spacing: Theme.space4
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.space5
                 Label { text: "WILD SHAPE"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
-                PushButton { text: "Leave the form"; implicitHeight: 26; onClicked: root.character.endWildShape() }
+                PushButton { text: "Leave the form"; implicitHeight: 26; onClicked: root.character.play.endWildShape() }
             }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.space5
-                Text { text: root.character.wildShape.formName; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                Text { textFormat: Text.PlainText; text: root.character.play.wildShape.formName; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold; Layout.fillWidth: true }
                 Text {
-                    text: "Form " + root.character.wildShape.beastHp + " / " + root.character.wildShape.beastHpMax
+                    textFormat: Text.PlainText
+                    text: "Form " + root.character.play.wildShape.beastHp + " / " + root.character.play.wildShape.beastHpMax
                     color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis
                 }
             }
@@ -45,12 +46,12 @@ Card {
                 Layout.fillWidth: true; Layout.preferredHeight: 6; radius: Theme.radiusFull; color: Theme.surfaceHigh
                 Rectangle {
                     height: parent.height; radius: Theme.radiusSm; color: Theme.gold
-                    width: root.character.wildShape.beastHpMax > 0 ? parent.width * root.character.wildShape.beastHp / root.character.wildShape.beastHpMax : 0
+                    width: root.character.play.wildShape.beastHpMax > 0 ? parent.width * root.character.play.wildShape.beastHp / root.character.play.wildShape.beastHpMax : 0
                 }
             }
             Label {
                 Layout.fillWidth: true
-                text: "Damage goes to the form first; what is left over lands on you when it falls. You last about " + root.character.wildShape.hours + (root.character.wildShape.hours === 1 ? " hour" : " hours") + "."
+                text: "Damage goes to the form first; what is left over lands on you when it falls. You last about " + root.character.play.wildShape.hours + (root.character.play.wildShape.hours === 1 ? " hour" : " hours") + "."
                 color: Theme.dim; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
             }
             Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
@@ -58,7 +59,7 @@ Card {
 
         // a companion (G08): a summoned creature, an embedded overlay
         ColumnLayout {
-            visible: root.character.companion.available === true || root.character.companion.active === true
+            visible: root.character.play.companion.available === true || root.character.play.companion.active === true
             Layout.fillWidth: true
             spacing: Theme.space4
             RowLayout {
@@ -66,37 +67,39 @@ Card {
                 spacing: Theme.space5
                 Label { text: "COMPANION"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
                 PushButton {
-                    visible: root.character.companion.active !== true
-                    text: "Summon " + (root.character.companion.name ? root.character.companion.name : "")
+                    visible: root.character.play.companion.active !== true
+                    text: "Summon " + (root.character.play.companion.name ? root.character.play.companion.name : "")
                     implicitHeight: 26
-                    onClicked: root.character.summonCompanion()
+                    onClicked: root.character.play.summonCompanion()
                 }
-                PushButton { visible: root.character.companion.active === true; text: "Dismiss"; implicitHeight: 26; onClicked: root.character.dismissCompanion() }
+                PushButton { visible: root.character.play.companion.active === true; text: "Dismiss"; implicitHeight: 26; onClicked: root.character.play.dismissCompanion() }
             }
             RowLayout {
-                visible: root.character.companion.active === true
+                visible: root.character.play.companion.active === true
                 Layout.fillWidth: true
                 spacing: Theme.space5
                 Text {
-                    text: root.character.companion.name ? root.character.companion.name : ""
+                    textFormat: Text.PlainText
+                    text: root.character.play.companion.name ? root.character.play.companion.name : ""
                     color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold; Layout.fillWidth: true
                 }
-                Text { text: "AC " + root.character.companion.ac; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
+                Text { textFormat: Text.PlainText; text: "AC " + root.character.play.companion.ac; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
                 Text {
-                    text: root.character.companion.hp + " / " + root.character.companion.hpMax
+                    textFormat: Text.PlainText
+                    text: root.character.play.companion.hp + " / " + root.character.play.companion.hpMax
                     color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis
                 }
             }
             Rectangle {
-                visible: root.character.companion.active === true
+                visible: root.character.play.companion.active === true
                 Layout.fillWidth: true; Layout.preferredHeight: 6; radius: Theme.radiusFull; color: Theme.surfaceHigh
                 Rectangle {
                     height: parent.height; radius: Theme.radiusSm; color: Theme.gold
-                    width: root.character.companion.hpMax > 0 ? parent.width * root.character.companion.hp / root.character.companion.hpMax : 0
+                    width: root.character.play.companion.hpMax > 0 ? parent.width * root.character.play.companion.hp / root.character.play.companion.hpMax : 0
                 }
             }
             Repeater {
-                model: root.character.companion.active === true ? root.character.companion.attacks : []
+                model: root.character.play.companion.active === true ? root.character.play.companion.attacks : []
                 delegate: Label {
                     required property var modelData
                     text: modelData.name + ": " + modelData.damageDice + " " + modelData.damageType + " (to-hit/DC: add by hand)"
@@ -104,7 +107,7 @@ Card {
                 }
             }
             RowLayout {
-                visible: root.character.companion.active === true
+                visible: root.character.play.companion.active === true
                 Layout.fillWidth: true
                 spacing: Theme.space4
                 FieldInput {
@@ -119,11 +122,11 @@ Card {
                 }
                 PushButton {
                     text: "Damage"; implicitHeight: 26
-                    onClicked: { const v = parseInt(companionAmount.text, 10); if (v > 0) root.character.damageCompanion(v, ""); companionAmount.text = "" }
+                    onClicked: { const v = parseInt(companionAmount.text, 10); if (v > 0) root.character.play.damageCompanion(v, ""); companionAmount.text = "" }
                 }
                 PushButton {
                     text: "Heal"; implicitHeight: 26
-                    onClicked: { const v = parseInt(companionAmount.text, 10); if (v > 0) root.character.healCompanion(v); companionAmount.text = "" }
+                    onClicked: { const v = parseInt(companionAmount.text, 10); if (v > 0) root.character.play.healCompanion(v); companionAmount.text = "" }
                 }
             }
             Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
@@ -133,11 +136,11 @@ Card {
         ColumnLayout {
             id: heroic
             objectName: "heroicInspiration"
-            visible: root.character.heroicInspiration.shown === true
+            visible: root.character.play.heroicInspiration.shown === true
             Layout.fillWidth: true
             spacing: Theme.space3
             property string note: ""
-            readonly property bool has: root.character.heroicInspiration.has === true
+            readonly property bool has: root.character.play.heroicInspiration.has === true
             Accessible.name: has ? "Heroic Inspiration: you have it" : "Heroic Inspiration: you do not have it"
             RowLayout {
                 Layout.fillWidth: true
@@ -153,27 +156,27 @@ Card {
                     visible: !heroic.has
                     text: "Gain"; implicitHeight: 26
                     Accessible.name: "Gain Heroic Inspiration"
-                    onClicked: heroic.note = root.character.gainHeroicInspiration()
+                    onClicked: heroic.note = root.character.play.gainHeroicInspiration()
                 }
                 PushButton {
                     objectName: "heroicSpend"
                     visible: heroic.has
                     text: "Spend"; implicitHeight: 26
                     Accessible.name: "Spend Heroic Inspiration to reroll a die"
-                    onClicked: heroic.note = root.character.spendHeroicInspiration("reroll")
+                    onClicked: heroic.note = root.character.play.spendHeroicInspiration("reroll")
                 }
                 PushButton {
                     objectName: "heroicGive"
                     visible: heroic.has
                     text: "Give away"; implicitHeight: 26
                     Accessible.name: "Give Heroic Inspiration to another player"
-                    onClicked: heroic.note = root.character.spendHeroicInspiration("give")
+                    onClicked: heroic.note = root.character.play.spendHeroicInspiration("give")
                 }
             }
             Label {
                 Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.dim; font.pixelSize: Theme.fontBody
                 text: "Expend it to reroll any die immediately after rolling it; you must use the new roll. You can never have more than one." +
-                      (root.character.heroicInspiration.resourceful === true ? " Resourceful: you gain it whenever you finish a Long Rest." : "")
+                      (root.character.play.heroicInspiration.resourceful === true ? " Resourceful: you gain it whenever you finish a Long Rest." : "")
             }
             Label { objectName: "heroicNote"; visible: heroic.note.length > 0; text: heroic.note; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.gold; font.pixelSize: Theme.fontBody }
             PushButton {
@@ -181,7 +184,7 @@ Card {
                 visible: heroic.has
                 text: "Something gave me another one"; implicitHeight: 26
                 Accessible.name: "Record gaining another Heroic Inspiration"
-                onClicked: heroic.note = root.character.gainHeroicInspiration()
+                onClicked: heroic.note = root.character.play.gainHeroicInspiration()
             }
             Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
         }
@@ -189,11 +192,11 @@ Card {
         // homebrew transformations (core/ruleset/dnd5e/rules/Transformation): the forms each feature allows, while no form is taken
         ColumnLayout {
             objectName: "transformStrip"
-            visible: root.character.transformations.length > 0 && root.character.wildShape.active !== true
+            visible: root.character.play.transformations.length > 0 && root.character.play.wildShape.active !== true
             Layout.fillWidth: true
             spacing: Theme.space4
             Repeater {
-                model: root.character.transformations
+                model: root.character.play.transformations
                 delegate: ColumnLayout {
                     id: shape
                     required property var modelData
@@ -212,7 +215,7 @@ Card {
                                 text: modelData.name + " (AC " + modelData.ac + ", HP " + modelData.hp + ")"
                                 implicitHeight: 28
                                 Accessible.name: "Change into " + modelData.name
-                                onClicked: root.character.transform(shape.modelData.featureId, modelData.id)
+                                onClicked: root.character.play.transform(shape.modelData.featureId, modelData.id)
                             }
                         }
                     }
@@ -224,12 +227,12 @@ Card {
         // homebrew summons (core/ruleset/dnd5e/rules/Summons): what can be summoned, with its capacity, and the ones that are here
         ColumnLayout {
             objectName: "summonsStrip"
-            visible: root.character.summonables.length > 0 || root.character.summons.length > 0
+            visible: root.character.play.summonables.length > 0 || root.character.play.summons.length > 0
             Layout.fillWidth: true
             spacing: Theme.space4
             Label { text: "SUMMONS"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
             Repeater {
-                model: root.character.summonables
+                model: root.character.play.summonables
                 delegate: RowLayout {
                     id: can
                     required property var modelData
@@ -252,12 +255,12 @@ Card {
                         text: "Summon"; implicitHeight: 26
                         enabled: can.modelData.canSummon
                         Accessible.name: "Summon " + can.modelData.name
-                        onClicked: root.character.summon(can.modelData.featureId)
+                        onClicked: root.character.play.summon(can.modelData.featureId)
                     }
                 }
             }
             Repeater {
-                model: root.character.summons
+                model: root.character.play.summons
                 delegate: ColumnLayout {
                     id: one
                     required property var modelData
@@ -268,8 +271,8 @@ Card {
                         Layout.fillWidth: true
                         spacing: Theme.space5
                         Label { text: one.modelData.name; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; Layout.fillWidth: true }
-                        Text { text: "AC " + (one.modelData.ac || 0); color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
-                        Text { objectName: "summonHp_" + one.modelData.id; text: one.modelData.hp + " / " + one.modelData.hpMax; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis }
+                        Text { textFormat: Text.PlainText; text: "AC " + (one.modelData.ac || 0); color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
+                        Text { textFormat: Text.PlainText; objectName: "summonHp_" + one.modelData.id; text: one.modelData.hp + " / " + one.modelData.hpMax; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis }
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -285,19 +288,19 @@ Card {
                         PushButton {
                             text: "Damage"; implicitHeight: 26
                             Accessible.name: "Damage " + one.modelData.name
-                            onClicked: { const v = parseInt(summonAmount.text, 10); if (v > 0) root.character.damageSummon(one.modelData.id, v); summonAmount.text = "" }
+                            onClicked: { const v = parseInt(summonAmount.text, 10); if (v > 0) root.character.play.damageSummon(one.modelData.id, v); summonAmount.text = "" }
                         }
                         PushButton {
                             text: "Heal"; implicitHeight: 26
                             Accessible.name: "Heal " + one.modelData.name
-                            onClicked: { const v = parseInt(summonAmount.text, 10); if (v > 0) root.character.healSummon(one.modelData.id, v); summonAmount.text = "" }
+                            onClicked: { const v = parseInt(summonAmount.text, 10); if (v > 0) root.character.play.healSummon(one.modelData.id, v); summonAmount.text = "" }
                         }
                         Item { Layout.fillWidth: true }
                         PushButton {
                             objectName: "dismiss_" + one.modelData.id
                             text: "Dismiss"; implicitHeight: 26
                             Accessible.name: "Dismiss " + one.modelData.name
-                            onClicked: root.character.dismissSummon(one.modelData.id)
+                            onClicked: root.character.play.dismissSummon(one.modelData.id)
                         }
                     }
                 }
@@ -308,12 +311,12 @@ Card {
         // uses other characters gave this one (core/ruleset/dnd5e/rules/ResourceGift)
         ColumnLayout {
             objectName: "giftsStrip"
-            visible: root.character.receivedGifts.length > 0
+            visible: root.character.play.receivedGifts.length > 0
             Layout.fillWidth: true
             spacing: Theme.space4
             Label { text: "GIVEN TO YOU"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
             Repeater {
-                model: root.character.receivedGifts
+                model: root.character.play.receivedGifts
                 delegate: RowLayout {
                     id: gift
                     required property var modelData
@@ -334,13 +337,13 @@ Card {
                         objectName: "useGift_" + gift.modelData.id
                         text: "Use"; implicitHeight: 26
                         Accessible.name: "Use " + gift.modelData.label + " from " + gift.modelData.fromName
-                        onClicked: root.character.useGift(gift.modelData.id)
+                        onClicked: root.character.play.useGift(gift.modelData.id)
                     }
                     PushButton {
                         objectName: "returnGift_" + gift.modelData.id
                         text: "Give back"; implicitHeight: 26
                         Accessible.name: "Give " + gift.modelData.label + " back to " + gift.modelData.fromName
-                        onClicked: root.character.returnGift(gift.modelData.id)
+                        onClicked: root.character.play.returnGift(gift.modelData.id)
                     }
                 }
             }
@@ -350,12 +353,12 @@ Card {
         // lasting marks this character has put on targets (core/ruleset/dnd5e/rules/Marks)
         ColumnLayout {
             objectName: "marksStrip"
-            visible: root.character.marks.length > 0
+            visible: root.character.play.marks.length > 0
             Layout.fillWidth: true
             spacing: Theme.space4
             Label { text: "MARKS ON TARGETS"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
             Repeater {
-                model: root.character.marks
+                model: root.character.play.marks
                 delegate: ColumnLayout {
                     id: mark
                     required property var modelData
@@ -379,7 +382,7 @@ Card {
                             objectName: "endMark_" + mark.modelData.id
                             text: "End"; implicitHeight: 26
                             Accessible.name: "End " + mark.modelData.name + (mark.modelData.targetName.length > 0 ? " on " + mark.modelData.targetName : "")
-                            onClicked: root.character.endMark(mark.modelData.id)
+                            onClicked: root.character.play.endMark(mark.modelData.id)
                         }
                     }
                     Label { text: mark.modelData.endsText; color: Theme.dim; font.pixelSize: Theme.fontBody; textFormat: Text.PlainText }
@@ -396,7 +399,7 @@ Card {
                             selectByMouse: true
                             background: Rectangle { color: Theme.surface; radius: Theme.radiusMd; border.color: parent.activeFocus ? Theme.gold : Theme.border }
                             Accessible.name: "Target of " + mark.modelData.name
-                            onEditingFinished: if (text !== mark.modelData.targetName) root.character.setMarkTarget(mark.modelData.id, text)
+                            onEditingFinished: if (text !== mark.modelData.targetName) root.character.play.setMarkTarget(mark.modelData.id, text)
                         }
                     }
                     RowLayout {
@@ -422,7 +425,7 @@ Card {
                             objectName: "addMarkDamage_" + mark.modelData.id
                             visible: mark.modelData.recording === true
                             text: "Add"; implicitHeight: 26
-                            onClicked: { const v = parseInt(markAmount.text, 10); if (v > 0) root.character.addMarkDamage(mark.modelData.id, v); markAmount.text = "" }
+                            onClicked: { const v = parseInt(markAmount.text, 10); if (v > 0) root.character.play.addMarkDamage(mark.modelData.id, v); markAmount.text = "" }
                         }
                         Label { visible: mark.modelData.recording !== true; text: "(no longer adding up)"; color: Theme.dim; font.pixelSize: Theme.fontBody }
                     }
@@ -477,8 +480,8 @@ Card {
                                     onClicked: {
                                         // tapping a mark sets the count to it (tap the last lit mark again to lower it)
                                         const target = parent.on && index === root.saves[saveRow.modelData.k] - 1 ? index : index + 1
-                                        if (saveRow.modelData.k === "successes") root.character.setDeathSaves(target, root.saves.failures)
-                                        else root.character.setDeathSaves(root.saves.successes, target)
+                                        if (saveRow.modelData.k === "successes") root.character.play.setDeathSaves(target, root.saves.failures)
+                                        else root.character.play.setDeathSaves(root.saves.successes, target)
                                     }
                                 }
                             }
@@ -491,10 +494,10 @@ Card {
                 Layout.fillWidth: true
                 spacing: Theme.space4
                 enabled: !root.saves.dead && !root.saves.stable
-                PushButton { Layout.fillWidth: true; text: "Succeeded"; implicitHeight: 28; onClicked: root.character.deathSave(true) }
-                PushButton { Layout.fillWidth: true; text: "Failed"; implicitHeight: 28; onClicked: root.character.deathSave(false) }
-                PushButton { Layout.fillWidth: true; text: "Natural 20"; implicitHeight: 28; onClicked: root.character.heal(1) }
-                PushButton { Layout.fillWidth: true; text: "Natural 1"; implicitHeight: 28; onClicked: { root.character.deathSave(false); root.character.deathSave(false) } }
+                PushButton { Layout.fillWidth: true; text: "Succeeded"; implicitHeight: 28; onClicked: root.character.play.deathSave(true) }
+                PushButton { Layout.fillWidth: true; text: "Failed"; implicitHeight: 28; onClicked: root.character.play.deathSave(false) }
+                PushButton { Layout.fillWidth: true; text: "Natural 20"; implicitHeight: 28; onClicked: root.character.play.heal(1) }
+                PushButton { Layout.fillWidth: true; text: "Natural 1"; implicitHeight: 28; onClicked: { root.character.play.deathSave(false); root.character.play.deathSave(false) } }
             }
             Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
         }
@@ -505,17 +508,17 @@ Card {
             Label { text: "CONDITIONS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
             PushButton {
                 visible: {
-                    for (let i = 0; i < root.character.conditions.length; ++i) if (root.character.conditions[i].rounds > 0) return true
+                    for (let i = 0; i < root.character.play.conditions.length; ++i) if (root.character.play.conditions[i].rounds > 0) return true
                     return false
                 }
                 text: "End turn"; implicitHeight: 26
-                onClicked: root.character.endTurn()
+                onClicked: root.character.play.endTurn()
             }
             PushButton { text: "Add condition…"; implicitHeight: 26; onClicked: conditionDialog.openDialog() }
         }
 
         Label {
-            visible: root.character.conditions.length === 0 && root.character.exhaustion === 0
+            visible: root.character.play.conditions.length === 0 && root.character.play.exhaustion === 0
             text: "None."
             color: Theme.dim
             font.pixelSize: Theme.fontBodyLarge
@@ -524,16 +527,16 @@ Card {
         Flow {
             Layout.fillWidth: true
             spacing: Theme.space3
-            visible: root.character.conditions.length > 0 || root.character.exhaustion > 0
+            visible: root.character.play.conditions.length > 0 || root.character.play.exhaustion > 0
             Repeater {
-                model: root.character.conditions
+                model: root.character.play.conditions
                 delegate: Rectangle {
                     id: chip
                     required property var modelData
                     height: 28
                     width: chipRow.implicitWidth + 18
                     radius: Theme.radiusFull
-                    color: Qt.rgba(0.84, 0.65, 0.31, 0.12)
+                    color: Qt.alpha(Theme.gold, 0.12)
                     border.color: Theme.goldDim
                     Row {
                         id: chipRow
@@ -546,14 +549,15 @@ Card {
                             color: Theme.gold; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge
                         }
                         Text {
+                            textFormat: Text.PlainText
                             text: "✕"; color: Theme.muted; font.pixelSize: Theme.fontBody
-                            Tappable { anchors.fill: parent; anchors.margins: -Theme.space3; name: "Remove " + chip.modelData.name; onClicked: root.character.removeCondition(chip.modelData.id) }
+                            Tappable { anchors.fill: parent; anchors.margins: -Theme.space3; name: "Remove " + chip.modelData.name; onClicked: root.character.play.removeCondition(chip.modelData.id) }
                         }
                     }
                 }
             }
             Rectangle {
-                visible: root.character.exhaustion > 0
+                visible: root.character.play.exhaustion > 0
                 height: 28
                 width: exhaustRow.implicitWidth + 18
                 radius: Theme.radiusFull
@@ -563,10 +567,11 @@ Card {
                     id: exhaustRow
                     anchors.centerIn: parent
                     spacing: Theme.space4
-                    Text { text: "Exhaustion " + root.character.exhaustion; color: Theme.red; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
+                    Text { textFormat: Text.PlainText; text: "Exhaustion " + root.character.play.exhaustion; color: Theme.red; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
                     Text {
+                        textFormat: Text.PlainText
                         text: "−1"; color: Theme.muted; font.pixelSize: Theme.fontBody
-                        Tappable { anchors.fill: parent; anchors.margins: -Theme.space3; name: "Lower exhaustion by one"; onClicked: root.character.lowerExhaustion() }
+                        Tappable { anchors.fill: parent; anchors.margins: -Theme.space3; name: "Lower exhaustion by one"; onClicked: root.character.play.lowerExhaustion() }
                     }
                 }
             }
@@ -594,20 +599,20 @@ Card {
 
         contentItem: ColumnLayout {
             spacing: Theme.space7
-            Text { text: "Add a condition"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineSmall; font.weight: Font.DemiBold }
+            Text { textFormat: Text.PlainText; text: "Add a condition"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineSmall; font.weight: Font.DemiBold }
             Flow {
                 Layout.fillWidth: true
                 spacing: Theme.space3
                 Repeater {
-                    model: root.character.conditionChoices
+                    model: root.character.play.conditionChoices
                     delegate: Rectangle {
                         id: choice
                         required property var modelData
                         readonly property bool on: conditionDialog.picked === modelData.id
                         width: choiceLabel.implicitWidth + 20; height: 30; radius: Theme.radiusLg
-                        color: on ? Qt.rgba(0.84, 0.65, 0.31, 0.15) : Theme.surface
+                        color: on ? Qt.alpha(Theme.gold, 0.15) : Theme.surface
                         border.color: on ? Theme.gold : Theme.border
-                        Text { id: choiceLabel; anchors.centerIn: parent; text: choice.modelData.name; color: choice.on ? Theme.gold : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
+                        Text { textFormat: Text.PlainText; id: choiceLabel; anchors.centerIn: parent; text: choice.modelData.name; color: choice.on ? Theme.gold : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
                         Tappable { anchors.fill: parent; name: choice.modelData.name; checkable: true; checked: choice.on; onClicked: conditionDialog.picked = choice.on ? "" : choice.modelData.id }
                     }
                 }
@@ -643,7 +648,7 @@ Card {
                     primary: true
                     enabled: conditionDialog.picked !== ""
                     onClicked: {
-                        root.character.addCondition(conditionDialog.picked, parseInt(roundsField.text) || 0)
+                        root.character.play.addCondition(conditionDialog.picked, parseInt(roundsField.text) || 0)
                         conditionDialog.close()
                     }
                 }

@@ -48,7 +48,7 @@ TEST_CASE("a cleric's sheet tells how many spells it has prepared, and the dialo
     QTemporaryDir dir;
     App app(madeCaster(dir, "cleric", 3, "Cleric"));
     CharacterViewModel* vm = viewModelOf(app);
-    const int limit = vm->preparedSummary().value("limit").toInt();
+    const int limit = vm->spells()->preparedSummary().value("limit").toInt();
     REQUIRE(limit >= 2);
 
     QQuickItem* line = app.wait(QStringLiteral("preparedLine"));
@@ -72,14 +72,14 @@ TEST_CASE("a cleric's sheet tells how many spells it has prepared, and the dialo
 
     app.click(app.findAny(QStringLiteral("prepareSave")));
     pump(300);
-    CHECK(vm->preparedSummary().value("prepared").toInt() == 2);
+    CHECK(vm->spells()->preparedSummary().value("prepared").toInt() == 2);
     CHECK(line->property("text").toString() == QStringLiteral("Prepared 2 of %1").arg(limit));
 
     // one step: Undo takes it back
     REQUIRE(vm->canUndo());
     vm->undo();
     pump(300);
-    CHECK(vm->preparedSummary().value("prepared").toInt() == 0);
+    CHECK(vm->spells()->preparedSummary().value("prepared").toInt() == 0);
 }
 
 // the person's decision (2026-11-15): past the allowance the dialog asks "Prepare anyway?" instead of refusing, as the phone app does
@@ -87,13 +87,13 @@ TEST_CASE("the dialog asks before preparing more spells than the class may, and 
     QTemporaryDir dir;
     App app(madeCaster(dir, "cleric", 1, "Few"));
     CharacterViewModel* vm = viewModelOf(app);
-    const int limit = vm->preparedSummary().value("limit").toInt();
+    const int limit = vm->spells()->preparedSummary().value("limit").toInt();
     REQUIRE(limit >= 1);
 
     app.click(QStringLiteral("prepareButton"));
     pump(300);
     // choose one more than the number allowed
-    const QVariantList rows = vm->preparableSpells(QStringLiteral("cleric"));
+    const QVariantList rows = vm->spells()->preparableSpells(QStringLiteral("cleric"));
     REQUIRE(rows.size() > limit);
     for (int i = 0; i <= limit; ++i) {
         QQuickItem* row = app.findAny(QStringLiteral("prepareRow_") + rows[i].toMap().value("id").toString());
@@ -103,15 +103,15 @@ TEST_CASE("the dialog asks before preparing more spells than the class may, and 
     }
     app.click(app.wait(QStringLiteral("prepareSave")));
     REQUIRE(app.shown(QStringLiteral("prepareOverAsk")));
-    CHECK(vm->preparedSummary().value("prepared").toInt() == 0);   // asked, nothing done yet
+    CHECK(vm->spells()->preparedSummary().value("prepared").toInt() == 0);   // asked, nothing done yet
     app.click(app.wait(QStringLiteral("prepareOverBack")));
     CHECK_FALSE(app.shown(QStringLiteral("prepareOverAsk")));
-    CHECK(vm->preparedSummary().value("prepared").toInt() == 0);
+    CHECK(vm->spells()->preparedSummary().value("prepared").toInt() == 0);
 
     app.click(app.wait(QStringLiteral("prepareSave")));
     app.click(app.wait(QStringLiteral("prepareAnyway")));
     pump(300);
-    CHECK(vm->preparedSummary().value("prepared").toInt() == limit + 1);
+    CHECK(vm->spells()->preparedSummary().value("prepared").toInt() == limit + 1);
 }
 
 TEST_CASE("a character who knows its spells is offered no Prepare button", "[app][spells][cre-05]") {
@@ -126,13 +126,13 @@ TEST_CASE("a character who knows its spells is offered no Prepare button", "[app
 
 TEST_CASE("the Builder's spells step explains known and prepared, and a cleric can prepare there", "[app][builder][spells][cre-05]") {
     App app(QUrl(), QStringLiteral("builder"));
-    QQuickItem* page = app.wait("builderPage");
-    page->setProperty("raceId", "human");
-    page->setProperty("backgroundId", "acolyte");
-    REQUIRE(QMetaObject::invokeMethod(page, "pickClass", Q_ARG(QVariant, QStringLiteral("cleric"))));
-    page->setProperty("charName", "Cleric");
+    QObject* flow = builderFlow(app);
+    flow->setProperty("raceId", "human");
+    flow->setProperty("backgroundId", "acolyte");
+    REQUIRE(QMetaObject::invokeMethod(flow, "pickClass", Q_ARG(QVariant, QStringLiteral("cleric"))));
+    flow->setProperty("charName", "Cleric");
     pump(200);
-    REQUIRE(QMetaObject::invokeMethod(page, "goTo", Q_ARG(QVariant, QStringLiteral("spells"))));
+    REQUIRE(QMetaObject::invokeMethod(flow, "goTo", Q_ARG(QVariant, QStringLiteral("spells"))));
     pump(300);
     QQuickItem* note = app.wait(QStringLiteral("spellsExplanation"));
     CHECK(note->property("text").toString().contains(QStringLiteral("prepare their spells")));
@@ -144,13 +144,13 @@ TEST_CASE("the Builder's spells step explains known and prepared, and a cleric c
 
     // a class that knows its spells is told that instead, and has no Prepare button
     App other(QUrl(), QStringLiteral("builder"));
-    QQuickItem* page2 = other.wait("builderPage");
-    page2->setProperty("raceId", "human");
-    page2->setProperty("backgroundId", "acolyte");
-    REQUIRE(QMetaObject::invokeMethod(page2, "pickClass", Q_ARG(QVariant, QStringLiteral("bard"))));
-    page2->setProperty("charName", "Bard");
+    QObject* flow2 = builderFlow(other);
+    flow2->setProperty("raceId", "human");
+    flow2->setProperty("backgroundId", "acolyte");
+    REQUIRE(QMetaObject::invokeMethod(flow2, "pickClass", Q_ARG(QVariant, QStringLiteral("bard"))));
+    flow2->setProperty("charName", "Bard");
     pump(200);
-    REQUIRE(QMetaObject::invokeMethod(page2, "goTo", Q_ARG(QVariant, QStringLiteral("spells"))));
+    REQUIRE(QMetaObject::invokeMethod(flow2, "goTo", Q_ARG(QVariant, QStringLiteral("spells"))));
     pump(300);
     CHECK(other.wait(QStringLiteral("spellsExplanation"))->property("text").toString().contains(QStringLiteral("knows its spells")));
     CHECK_FALSE(other.shown(QStringLiteral("builderPrepare")));
@@ -269,7 +269,7 @@ TEST_CASE("the Replace dialog narrows what it finds and shows a spell in full, a
     // the wizard's cantrips are chosen, so there is a spell to replace
     QString choiceId;
     QStringList picks;
-    for (const QVariant& row : vm->pendingChoices()) {
+    for (const QVariant& row : vm->progression()->pendingChoices()) {
         const QVariantMap c = row.toMap();
         if (c.value("kind").toString() != QStringLiteral("spell") || !c.value("id").toString().contains(QStringLiteral("cantrip"))) continue;
         choiceId = c.value("id").toString();
@@ -278,9 +278,9 @@ TEST_CASE("the Replace dialog narrows what it finds and shows a spell in full, a
         }
     }
     REQUIRE_FALSE(choiceId.isEmpty());
-    vm->resolvePending(choiceId, QStringLiteral("spell"), picks);
+    vm->progression()->resolvePending(choiceId, QStringLiteral("spell"), picks);
     pump(300);
-    const QVariantList replaceable = vm->replaceableSpellChoices();
+    const QVariantList replaceable = vm->spells()->replaceableSpellChoices();
     REQUIRE_FALSE(replaceable.isEmpty());
     const QString first = replaceable[0].toMap().value("spellId").toString();
 
@@ -318,5 +318,5 @@ TEST_CASE("the Replace dialog narrows what it finds and shows a spell in full, a
     app.click(details);
     waitFor([&] { return app.findAny(QStringLiteral("spellDrawerName"))->property("text").toString() == QStringLiteral("Light"); });
     CHECK(app.findAny(QStringLiteral("spellDrawerName"))->property("text").toString() == QStringLiteral("Light"));
-    CHECK(vm->replaceableSpellChoices() == replaceable);   // nothing was replaced by looking
+    CHECK(vm->spells()->replaceableSpellChoices() == replaceable);   // nothing was replaced by looking
 }

@@ -31,7 +31,7 @@ C.Popup {
 
     contentItem: ColumnLayout {
         spacing: Theme.space6
-        Text { text: "Rename"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
+        Text { textFormat: Text.PlainText; text: "Rename"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
         FieldText {
             objectName: "renameField"
             Layout.fillWidth: true

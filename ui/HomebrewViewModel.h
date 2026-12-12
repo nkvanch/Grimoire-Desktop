@@ -177,7 +177,8 @@ public:
     // The review of a package against this device's library, as the Homebrew import makes it (the backup restore uses it too); null, with
     // `why` set, when the library cannot be opened.
     // `ids` names the copies the review makes; it must outlive the review (each view model holds its own)
-    static std::unique_ptr<Review> makeReview(const std::string& packText, grimoire::IdSource& ids, QString* why);
+    // `ownBackup`: the homebrew of a backup being restored, held to no size limit (previewPackage)
+    static std::unique_ptr<Review> makeReview(const std::string& packText, grimoire::IdSource& ids, QString* why, bool ownBackup = false);
 
 signals:
     void changed();
@@ -198,6 +199,7 @@ private:
     QStringList problems_;
 
     void rebuildImportReview();
+    QVariantList reviewGroups(const grimoire::PackagePreview& preview, bool dependencies) const;   // the content, or the requirements, by type
     grimoire::RandomIds ids_;   // names the copies an import makes: declared first, so it outlives the review that refers to it
     std::unique_ptr<Review> review_;
     QString reviewFile_;

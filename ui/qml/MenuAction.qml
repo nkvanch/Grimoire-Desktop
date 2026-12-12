@@ -8,6 +8,7 @@ C.MenuItem {
     implicitHeight: visible ? 34 : 0
     height: visible ? implicitHeight : 0
     contentItem: Text {
+        textFormat: Text.PlainText
         text: root.text
         color: !root.enabled ? Theme.dim : (root.danger ? Theme.red : Theme.text)
         font.family: Theme.fontUi

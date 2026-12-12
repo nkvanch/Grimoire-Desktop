@@ -4,6 +4,7 @@
 #include "ui/ContentService.h"
 #include "ui/tests/UiSupport.h"
 
+#include "core/io/JsonMembers.h"
 #include "core/storage/HomebrewLibrary.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -299,6 +300,52 @@ TEST_CASE("an imported subclass with no homebrewDraft is editable, and an untouc
     CHECK((*level1)["grants"][1]["kind"] == "resource");
     CHECK((*level1)["grants"][1]["value"]["id"] == "order_pool");
     CHECK((*level1)["grants"][1]["value"]["max"] == 3);
+    clearLibrary();
+}
+
+// Audit of 2026-12-07, finding 7: the draft had one row per feature, so a level that grants no feature (only a choice or a resource) had
+// no row, and a save left that level out: renaming someone's subclass took away its level 3 choice.
+TEST_CASE("an imported subclass keeps its levels that grant no feature through a rename, a save and a second edit", "[ui][homebrew][req-G18]") {
+    clearLibrary();
+    const OrderedJson feature = OrderedJson{
+        {"kind", "feature"}, {"value", OrderedJson{{"id", "order_of_z_l1"}, {"name", "Channel the Order"}, {"description", "Power."}, {"passive", true}}}};
+    const OrderedJson toolChoice =
+        OrderedJson{{"id", "order_of_z_l3_tool"}, {"kind", "tool"}, {"count", 1}, {"from", OrderedJson::array({"smiths_tools", "brewers_supplies"})}};
+    const OrderedJson pool = OrderedJson{{"kind", "resource"}, {"value", OrderedJson{{"id", "order_z_pool"}, {"name", "Order Points"}, {"max", 2}}}};
+    const OrderedJson compiled =
+        OrderedJson{{"id", "order_of_z"},
+                    {"name", "Order of Z"},
+                    {"classId", "cleric"},
+                    {"entries", OrderedJson::array({
+                                    OrderedJson{{"level", 1}, {"choices", OrderedJson::array()}, {"grants", OrderedJson::array({feature})}, {"hpDie", 8}},
+                                    OrderedJson{{"level", 3}, {"choices", OrderedJson::array({toolChoice})}, {"grants", OrderedJson::array()}, {"hpDie", 8}},
+                                    OrderedJson{{"level", 6}, {"choices", OrderedJson::array()}, {"grants", OrderedJson::array({pool})}, {"hpDie", 8}},
+                                })}};
+    library().save("subclass", compiled);
+    auto levelOf = [](const OrderedJson& record, int level) -> OrderedJson {
+        for (const auto& entry : grimoire::arrayOrEmpty(record, "entries"))
+            if (grimoire::intMember(entry, "level") == level) return entry;
+        return OrderedJson();
+    };
+
+    HomebrewViewModel vm;
+    for (const char* name : {"Order of Z, Renamed", "Order of Z, Again"}) {   // the second edit opens the draft the first save kept
+        QVariantMap draft = vm.draftFor(QStringLiteral("subclass"), QStringLiteral("order_of_z"));
+        draft["name"] = QString::fromLatin1(name);
+        REQUIRE(vm.save(QStringLiteral("subclass"), draft, QStringLiteral("order_of_z")).value("ok").toBool());
+        const auto saved = library().load("subclass", "order_of_z");
+        REQUIRE(saved.has_value());
+        INFO(name);
+        CHECK(saved->json["name"] == name);
+        const OrderedJson level3 = levelOf(saved->json, 3);
+        REQUIRE(grimoire::arrayOrEmpty(level3, "choices").size() == 1);
+        CHECK(level3["choices"][0]["id"] == "order_of_z_l3_tool");
+        const OrderedJson level6 = levelOf(saved->json, 6);
+        REQUIRE(grimoire::arrayOrEmpty(level6, "grants").size() == 1);
+        CHECK(level6["grants"][0]["value"]["id"] == "order_z_pool");
+        CHECK(level6["grants"][0]["value"]["max"] == 2);
+        CHECK(grimoire::arrayOrEmpty(levelOf(saved->json, 1), "grants").size() == 1);
+    }
     clearLibrary();
 }
 

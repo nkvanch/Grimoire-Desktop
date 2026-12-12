@@ -1,11 +1,14 @@
 // The sealed transport between a room and a joining app (LIVE-SEC-003), frames passed between them as a socket would pass them: nothing typed by anyone, a room that
 // does not seal still joined, a room that requires it refusing what is not sealed, and a connection that is changed, repeated, replaced or answered in the room's place
 // ending.
+#include "core/ruleset/dnd5e/live/DmChallenge.h"
 #include "core/ruleset/dnd5e/live/SealedTransport.h"
 #include "core/ruleset/dnd5e/live/SessionHost.h"
 #include "core/ruleset/dnd5e/live/SessionPeerClient.h"
 
 #include <catch2/catch_test_macros.hpp>
+
+#include <functional>
 
 using namespace grimoire;
 
@@ -18,6 +21,7 @@ struct Link {
     std::string conn;
     std::vector<std::string> toRoom, toPeer;
     bool closedByRoom = false;
+    std::function<std::string(const std::string&)> beforeWire;   // changes what the app sends, before it is sealed (an older app's hello)
 
     void sendToRoom(const std::string& wireFrame) {
         toRoom.push_back(wireFrame);
@@ -31,7 +35,7 @@ struct Link {
                 continue;
             }
             toPeer.push_back(out.frame);
-            for (const auto& reply : peer.onFrame(out.frame)) sendToRoom(peer.wire(reply));
+            for (const auto& reply : peer.onFrame(out.frame)) sendToRoom(peer.wire(beforeWire ? beforeWire(reply) : reply));
         }
     }
     void start() {
@@ -265,6 +269,44 @@ TEST_CASE("a room keeps its key with the room, and an app that remembers it noti
     CHECK(second.lastError().find("not signed by the room's key") != std::string::npos);
 }
 
+// A co-host left alone in a room it took over looks whether the old host is back (CONTRACTS.md "The takeover", point 7): over a sealed connection that must show
+// the key it kept for that address, since the session id it compares is no secret. The look is a peek, never a hello: it does not join, and a room with another
+// key, or one that does not seal, is not asked anything.
+TEST_CASE("a sealed look at a room gets only its peek answer, and only from the room whose key this app kept", "[session][sealed][takeover]") {
+    const auto look = [](std::optional<std::string> key) {
+        auto c = config("p1", true, std::move(key));
+        c.peekOnly = true;
+        return c;
+    };
+    SessionHost room = roomOf("optional");
+    SessionPeerClient known(look(room.roomPublicKey()));
+    Link link{room, known, "c1"};
+    link.start();
+    REQUIRE(known.peekAnswer().has_value());
+    CHECK((*known.peekAnswer())["sessionId"] == "s");
+    CHECK((*known.peekAnswer())["ended"] == false);
+    REQUIRE(link.toRoom.size() == 2);
+    CHECK(typeOf(link.toRoom[1]) == "sealed");   // the peek went through the seal
+    CHECK(known.status() != SessionPeerClient::Status::Connected);
+    CHECK_FALSE(room.state()["participants"].contains("p1"));   // looked, did not join
+
+    SessionHost other = roomOf("optional");
+    SessionPeerClient wary(look(room.roomPublicKey()));
+    Link elsewhere{other, wary, "c1"};
+    elsewhere.start();
+    CHECK(wary.broken());
+    CHECK_FALSE(wary.peekAnswer().has_value());
+    CHECK(elsewhere.toRoom.size() == 1);   // the secure_hello only
+
+    SessionHost plain = roomOf("off");
+    SessionPeerClient unkeyed(look(std::nullopt));   // even with no key kept: a look is only ever sealed
+    Link open{plain, unkeyed, "c1"};
+    open.start();
+    CHECK(unkeyed.broken());
+    CHECK_FALSE(unkeyed.peekAnswer().has_value());
+    CHECK(open.toRoom.size() == 1);
+}
+
 TEST_CASE("a sealed peer turned away by a room that needs a packet it cannot read is told which, through the seal, and the connection ends",
           "[session][sealed][packets][req-LIVE-SEC-003][req-LIVE-SEC-001]") {
     SessionHost host = roomOf("optional", [](SessionHost::Options& o) { o.minPacketFormats = {{"event", 9}}; });
@@ -433,4 +475,186 @@ TEST_CASE("a word that is not a protection mode or a DM policy names nothing, an
     CHECK(numberMember(odd, "half") == 2.9);
     CHECK(flagMember(odd, "on", false) == false);
     CHECK(textMember(OrderedJson::array(), "name", "unnamed") == "unnamed");   // not an object at all
+}
+
+// ── the campaign's DM device seated on proof of its key (CONTRACTS.md "The campaign's DM device", decision of 2026-11-29) ─────────────────
+
+namespace {
+
+// a device that holds the campaign DM's id: its own long-lived key pair, and the answer to a challenge made from it
+struct DmDevice {
+    sealed::KeyPair keys = sealed::freshKeyPair();
+    std::string seen;   // the nonce of the last challenge it could open, whether or not it answered
+    bool answers = true;
+    std::string publicText() const { return sealed::base64Encode(keys.publicKey.data(), keys.publicKey.size()); }
+    SessionPeerClient::Config config(const char* id, bool sealed) {
+        SessionPeerClient::Config c{id, id, {"player"}, std::nullopt};
+        c.sealed = sealed;
+        c.deviceId = "dev-dm";
+        c.devicePublicKey = publicText();
+        c.answerDmChallenge = [this](const std::string& box, const std::string& roomKey) -> std::optional<std::string> {
+            const auto nonce = answerToDmChallenge(box, roomKey, keys.secret);
+            if (nonce) seen = *nonce;
+            return answers ? nonce : std::nullopt;
+        };
+        return c;
+    }
+};
+
+SessionHost campaignRoom(const std::string& dmDeviceKey, SessionHost::DmPolicy policy = SessionHost::DmPolicy::Manual) {
+    SessionHost::Options o;
+    o.sessionId = "s";
+    o.sealed = SessionHost::Sealing::Optional;
+    o.dmPolicy = policy;
+    SessionHost host(std::move(o));
+    host.registerLocalHost("host", "Table", {});   // the host only hosts: the DM's seat is free
+    host.setCampaignDmDevice("dev-dm", dmDeviceKey);
+    return host;
+}
+
+bool holdsDm(const SessionHost& host, const std::string& id) {
+    for (const auto& c : host.state()["participants"][id]["capabilities"])
+        if (c == "dm") return true;
+    return false;
+}
+
+}   // namespace
+
+TEST_CASE("the campaign's DM device that proves its key is seated at once, and one that only claims its id is not", "[session][sealed][decision2][dmproof]") {
+    DmDevice real, impostor;
+    SessionHost host = campaignRoom(real.publicText());
+    SessionPeerClient fake(impostor.config("eve", true));   // the DM's device id, with a key of its own
+    Link first{host, fake, "c1"};
+    first.start();
+    REQUIRE(fake.status() == SessionPeerClient::Status::Connected);
+    CHECK_FALSE(holdsDm(host, "eve"));
+    CHECK(host.state()["participants"]["eve"]["requestedDm"] == true);   // it still asks, for the host to allow
+    CHECK(impostor.seen.empty());   // it could not open what was sealed to the DM's key
+
+    SessionPeerClient dm(real.config("morgan", true));
+    Link second{host, dm, "c2"};
+    second.start();
+    REQUIRE(dm.status() == SessionPeerClient::Status::Connected);
+    CHECK(holdsDm(host, "morgan"));   // at once: no click
+    CHECK_FALSE(host.state()["participants"]["morgan"].contains("requestedDm"));
+    bool said = false;
+    for (const auto& a : host.state()["audit"]) said = said || a.value("text", std::string()) == "morgan joined as the campaign's DM";
+    CHECK(said);
+    CHECK(dm.view().contains("devices"));   // it sees the room as the DM does
+}
+
+TEST_CASE("the DM proof runs only on a sealed connection, only while the seat is free and the policy allows it, and with a stored key",
+          "[session][sealed][decision2][dmproof]") {
+    DmDevice real;
+    {   // plain: nothing names the room to the device, so it stays on the host's click
+        SessionHost host = campaignRoom(real.publicText());
+        SessionPeerClient dm(real.config("morgan", false));
+        Link link{host, dm, "c1"};
+        link.start();
+        REQUIRE(dm.status() == SessionPeerClient::Status::Connected);
+        CHECK_FALSE(link.anyFrameHolds("\"type\":\"dm_challenge\""));   // (its hello lists the packet among those it reads)
+        CHECK_FALSE(holdsDm(host, "morgan"));
+        CHECK(host.state()["participants"]["morgan"]["requestedDm"] == true);
+    }
+    {   // a room set never to seat a DM
+        SessionHost host = campaignRoom(real.publicText(), SessionHost::DmPolicy::Never);
+        SessionPeerClient dm(real.config("morgan", true));
+        Link link{host, dm, "c1"};
+        link.start();
+        CHECK(real.seen.empty());
+        CHECK_FALSE(holdsDm(host, "morgan"));
+    }
+    {   // a campaign that keeps no key for its DM's device
+        SessionHost host = campaignRoom("");
+        SessionPeerClient dm(real.config("morgan", true));
+        Link link{host, dm, "c1"};
+        link.start();
+        CHECK(real.seen.empty());
+        CHECK_FALSE(holdsDm(host, "morgan"));
+        CHECK(host.state()["participants"]["morgan"]["requestedDm"] == true);
+    }
+}
+
+TEST_CASE("a DM proof answer counts once, on the connection that was asked, and a wrong one seats no one", "[session][sealed][decision2][dmproof]") {
+    DmDevice real, other;
+    real.answers = false;   // it opens the challenge (the test learns the nonce) but keeps quiet
+    SessionHost host = campaignRoom(real.publicText());
+    SessionPeerClient dm(real.config("morgan", true));
+    Link asked{host, dm, "c1"};
+    asked.start();
+    REQUIRE_FALSE(real.seen.empty());
+    const std::string nonce = real.seen;
+
+    // the right nonce from another connection, which was asked nothing (another device's own sealed connection)
+    SessionPeerClient::Config plainPlayer{"pat", "pat", {"player"}, std::nullopt};
+    SessionPeerClient pat(plainPlayer);
+    Link elsewhere{host, pat, "c2"};
+    elsewhere.start();
+    REQUIRE(pat.sealedChannel());
+    elsewhere.sendToRoom(pat.wire(OrderedJson{{"type", "dm_answer"}, {"format", 1}, {"nonce", nonce}}.dump()));
+    CHECK_FALSE(holdsDm(host, "pat"));
+
+    // a wrong answer on the asked connection ends the challenge: the right one after it does nothing
+    asked.sendToRoom(dm.wire(OrderedJson{{"type", "dm_answer"}, {"format", 1}, {"nonce", "AAAA"}}.dump()));
+    asked.sendToRoom(dm.wire(OrderedJson{{"type", "dm_answer"}, {"format", 1}, {"nonce", nonce}}.dump()));
+    CHECK_FALSE(holdsDm(host, "morgan"));
+    CHECK(host.state()["participants"]["morgan"]["requestedDm"] == true);
+}
+
+TEST_CASE("a device answers a DM challenge only for the room it is connected to", "[session][sealed][decision2][dmproof]") {
+    const sealed::KeyPair device = sealed::freshKeyPair();
+    const sealed::KeyPair stranger = sealed::freshKeyPair();
+    const std::string here = "aGVyZWhlcmVoZXJlaGVyZWhlcmVoZXJlaGVyZWhlcmU=", there = "dGhlcmV0aGVyZXRoZXJldGhlcmV0aGVyZXRoZXJldGg=";
+    const std::string box = sealDmChallenge("bm9uY2U=", here, device.publicKey);
+    CHECK(answerToDmChallenge(box, here, device.secret) == std::optional<std::string>("bm9uY2U="));
+    CHECK_FALSE(answerToDmChallenge(box, there, device.secret).has_value());   // another room's challenge passed along: no answer
+    CHECK_FALSE(answerToDmChallenge(box, here, stranger.secret).has_value());   // not sealed to this device
+    CHECK_FALSE(answerToDmChallenge("not a box", here, device.secret).has_value());
+    const std::string sameText = OrderedJson{{"nonce", "bm9uY2U="}, {"room", here}}.dump();
+    const std::string otherLabel = sealed::sealBox("grimoire-prep-v1", sameText, device.publicKey, stranger);
+    CHECK_FALSE(answerToDmChallenge(otherLabel, here, device.secret).has_value());   // a box made for something else (another label) is not a challenge
+}
+
+// The vector the phone app checks its side against byte for byte: fixed secrets and nonces in, this box out (sealBox's layout, label
+// "grimoire-dm-challenge"), and the desktop's own opener answers it. Inputs: the device secret is the bytes 1..32, the sender's 33..64, the
+// ephemeral 65..96, the box nonce 97..120; the challenge nonce is base64 of 129..160 and the room base64 of 161..192.
+TEST_CASE("the DM challenge box for fixed keys and nonces is this one", "[session][sealed][decision2][dmproof][vector]") {
+    auto counting = [](uint8_t from) {
+        sealed::Key32 k{};
+        for (size_t i = 0; i < k.size(); ++i) k[i] = static_cast<uint8_t>(from + i);
+        return k;
+    };
+    const sealed::KeyPair device = sealed::keyPairFromSecret(counting(1));
+    const sealed::KeyPair sender = sealed::keyPairFromSecret(counting(33));
+    std::array<uint8_t, 24> boxNonce{};
+    for (size_t i = 0; i < boxNonce.size(); ++i) boxNonce[i] = static_cast<uint8_t>(97 + i);
+    const sealed::Key32 nonceBytes = counting(129), roomBytes = counting(161);
+    const std::string nonce = sealed::base64Encode(nonceBytes.data(), nonceBytes.size());
+    const std::string room = sealed::base64Encode(roomBytes.data(), roomBytes.size());
+    const std::string text = OrderedJson{{"nonce", nonce}, {"room", room}}.dump();
+    const std::string box = sealed::sealBoxWith("grimoire-dm-challenge", text, device.publicKey, sender, counting(65), boxNonce);
+    INFO("text " << text);
+    INFO("device public " << sealed::base64Encode(device.publicKey.data(), device.publicKey.size()));
+    CHECK(box == "WGmv9FBUlzLLqu1eXfmzCm2jHLDldCutWtShp2jxpntksQGx0L5ahwS9B4+YlQAfwD6On5Ui8YjdEo2YRtSEZmFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eEN/"
+                 "P737oj7ptNVOhl5G5zXGmSG6e9GZ322PyUBHZCFXchVMv1M1czKHauXUBrkmgL1YDymRp0yNb9wsFgwCwM5ssesKCL2Bfu7wQzPZN/+"
+                 "eXEe5p6ZSEy4HcjhcrW4y8mmc4vRn59pKxfpdnCFpYKDVKoo1f8ZWwEtLIgmvOg==");
+    CHECK(answerToDmChallenge(box, room, device.secret) == std::optional<std::string>(nonce));
+}
+
+TEST_CASE("the DM proof is not offered to an app whose hello does not say it reads dm_challenge", "[session][sealed][decision2][dmproof]") {
+    DmDevice real;
+    SessionHost host = campaignRoom(real.publicText());
+    SessionPeerClient dm(real.config("morgan", true));
+    Link link{host, dm, "c1"};
+    link.beforeWire = [](const std::string& frame) {   // an app from before the proof: its hello lists no dm_challenge
+        OrderedJson j = OrderedJson::parse(frame);
+        if (j.value("type", std::string()) == "hello" && j.contains("packets")) j["packets"].erase("dm_challenge");
+        return j.dump();
+    };
+    link.start();
+    REQUIRE(dm.status() == SessionPeerClient::Status::Connected);
+    REQUIRE(dm.sealedChannel());
+    CHECK(real.seen.empty());   // no challenge reached it
+    CHECK_FALSE(holdsDm(host, "morgan"));
+    CHECK(host.state()["participants"]["morgan"]["requestedDm"] == true);   // the host's click, as before
 }

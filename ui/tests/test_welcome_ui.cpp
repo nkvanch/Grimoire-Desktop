@@ -15,7 +15,7 @@ using namespace apptest;
 namespace {
 
 void setWelcomeDone(bool done) {
-    QSettings settings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire"));
+    QSettings settings;
     if (done) settings.setValue(QStringLiteral("onboarding/done"), true);
     else settings.remove(QStringLiteral("onboarding/done"));
     settings.sync();
@@ -24,7 +24,7 @@ void setWelcomeDone(bool done) {
 struct WelcomeSeenAfter {
     ~WelcomeSeenAfter() { setWelcomeDone(true); }
 };
-bool welcomeDone() { return QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).value(QStringLiteral("onboarding/done")).toBool(); }
+bool welcomeDone() { return QSettings().value(QStringLiteral("onboarding/done")).toBool(); }
 
 CharacterViewModel* sheetModel(App& app) {
     QQuickItem* sheet = app.findAny(QStringLiteral("characterSheet"));
@@ -75,7 +75,7 @@ TEST_CASE("the welcome is not shown to someone who already has characters", "[ap
     const EnvFor envRestore("GRIMOIRE_CHARACTER_DB", (dir.path() + QStringLiteral("/characters.db")).toUtf8());
     {
         App first;   // the welcome is marked as seen here: make a character the ordinary way
-        REQUIRE(sheetModel(first)->createSampleCharacter().isEmpty());
+        REQUIRE(sheetModel(first)->creation()->createSampleCharacter().isEmpty());
     }
     setWelcomeDone(false);   // someone who used the app before there was a welcome
     {

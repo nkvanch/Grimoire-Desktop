@@ -117,6 +117,10 @@ VocabularyEntry vocabularyEntryOf(const OrderedJson& record) {
     e.ability = textMember(record, "ability");
     e.martial = flagMember(record, "martial", false);
     e.ranged = flagMember(record, "ranged", false);
+    e.weight = textMember(record, "weight");
+    e.ac = intMember(record, "ac");
+    if (const OrderedJson* cap = anyMember(record, "dexCap"); cap && cap->is_number()) e.dexCap = intMember(record, "dexCap");
+    e.needsArmorWord = flagMember(record, "needsArmorWord", false);
     return e;
 }
 
@@ -138,6 +142,7 @@ void parseVocabulary(const OrderedJson& facts, Dnd5eFacts& out) {
     v.tools = vocabularyListOf(*vocabulary, "tools");
     v.languages = vocabularyListOf(*vocabulary, "languages");
     v.weaponTypes = vocabularyListOf(*vocabulary, "weaponTypes");
+    v.armorTypes = vocabularyListOf(*vocabulary, "armorTypes");
     v.toolGroups = textsOf(arrayMember(*vocabulary, "toolGroups"));
     v.languageGroups = textsOf(arrayMember(*vocabulary, "languageGroups"));
     v.selectableLanguageGroups = textsOf(arrayMember(*vocabulary, "selectableLanguageGroups"));
@@ -160,9 +165,26 @@ void parseFeatureFacts(const OrderedJson& facts, Dnd5eFacts& out) {
             out.martialArts[it.key()] = m;
         }
     }
+    if (const OrderedJson* half = objectMember(facts, "halfProficiency")) {
+        for (auto it = half->begin(); it != half->end(); ++it) {
+            if (!it->is_object()) continue;
+            out.halfProficiency[it.key()] = {flagMember(*it, "roundUp", false), textsOf(arrayMember(*it, "abilities")), flagMember(*it, "initiative", false)};
+        }
+    }
     out.extraActionFeatures = textSetOf(facts, "extraActionFeatures");
     out.armouredDefenceStyles = textSetOf(facts, "armouredDefenceStyles");
     out.wildShapeClasses = textSetOf(facts, "wildShapeClasses");
+    out.incapacitatingConditions = textSetOf(facts, "incapacitatingConditions");
+    out.weaponWords = vocabularyListOf(facts, "weaponWords");
+    out.weaponsWithoutBase = textSetOf(facts, "weaponsWithoutBase");
+    out.swordHeadingBases = textsOf(arrayMember(facts, "swordHeadingBases"));
+    out.armorNameWords = textsOf(arrayMember(facts, "armorNameWords"));
+    for (const auto& n : arrayOrEmpty(facts, "namedMagicArmor")) {
+        if (textMember(n, "words").empty()) continue;
+        out.namedMagicArmor.push_back(
+            NamedMagicArmor{textMember(n, "words"), intMember(n, "bonus"), textMember(n, "base"), textMember(n, "anyOf"), textMember(n, "except")});
+    }
+    out.blankTraitConditionImmunity = textMember(facts, "blankTraitConditionImmunity");
     if (const OrderedJson* kinds = objectMember(facts, "cardKindNames")) {
         for (auto it = kinds->begin(); it != kinds->end(); ++it) out.cardKindNames[it.key()] = textsOf(&*it);
     }
@@ -304,10 +326,21 @@ std::optional<MartialArts> declaredMartialArts(const std::string& featureId) {
 
 std::string martialArtsDie(const MartialArts& martialArts, int classLevel) {
     std::string die;
+    int reached = 0;   // the step for the highest level reached, whatever order they are declared in
     for (const auto& [from, d] : martialArts.dieByLevel) {
-        if (classLevel >= from) die = d;
+        if (classLevel >= from && from >= reached) {
+            reached = from;
+            die = d;
+        }
     }
     return die;
+}
+
+std::optional<HalfProficiency> declaredHalfProficiency(const std::string& featureId) {
+    return firstDeclared([&](const Dnd5eFacts& f) -> std::optional<HalfProficiency> {
+        const auto it = f.halfProficiency.find(featureId);
+        return it == f.halfProficiency.end() ? std::nullopt : std::optional<HalfProficiency>(it->second);
+    });
 }
 
 bool givesExtraAction(const std::string& featureId) {
@@ -316,6 +349,48 @@ bool givesExtraAction(const std::string& featureId) {
 
 bool isArmouredDefenceStyle(const std::string& featureId) {
     return firstDeclared([&](const Dnd5eFacts& f) { return f.armouredDefenceStyles.count(featureId) > 0; });
+}
+
+const std::vector<VocabularyEntry>& declaredWeaponWords() {
+    static const std::vector<VocabularyEntry> none;
+    const auto* found =
+        firstDeclared([](const Dnd5eFacts& f) -> const std::vector<VocabularyEntry>* { return f.weaponWords.empty() ? nullptr : &f.weaponWords; });
+    return found ? *found : none;
+}
+
+bool isWeaponWithoutBase(const std::string& lowerName) {
+    return firstDeclared([&](const Dnd5eFacts& f) { return f.weaponsWithoutBase.count(lowerName) > 0; });
+}
+
+const std::vector<std::string>& declaredSwordHeadingBases() {
+    static const std::vector<std::string> none;
+    const auto* found =
+        firstDeclared([](const Dnd5eFacts& f) -> const std::vector<std::string>* { return f.swordHeadingBases.empty() ? nullptr : &f.swordHeadingBases; });
+    return found ? *found : none;
+}
+
+const std::vector<std::string>& declaredArmorNameWords() {
+    static const std::vector<std::string> none;
+    const auto* found =
+        firstDeclared([](const Dnd5eFacts& f) -> const std::vector<std::string>* { return f.armorNameWords.empty() ? nullptr : &f.armorNameWords; });
+    return found ? *found : none;
+}
+
+const std::vector<NamedMagicArmor>& declaredNamedMagicArmor() {
+    static const std::vector<NamedMagicArmor> none;
+    const auto* found =
+        firstDeclared([](const Dnd5eFacts& f) -> const std::vector<NamedMagicArmor>* { return f.namedMagicArmor.empty() ? nullptr : &f.namedMagicArmor; });
+    return found ? *found : none;
+}
+
+bool conditionIncapacitates(const std::string& conditionId) {
+    return firstDeclared([&](const Dnd5eFacts& f) { return f.incapacitatingConditions.count(conditionId) > 0; });
+}
+
+std::string blankTraitConditionImmunity() {
+    const auto* found = firstDeclared(
+        [](const Dnd5eFacts& f) -> const std::string* { return f.blankTraitConditionImmunity.empty() ? nullptr : &f.blankTraitConditionImmunity; });
+    return found ? *found : std::string();
 }
 
 bool isWildShapeClass(const std::string& classId) {
@@ -351,10 +426,22 @@ Vocabulary dnd5eVocabulary(const ItemCatalog& catalog) {
     auto addRecords = [&](const char* type, std::vector<VocabularyEntry>& list, std::vector<std::string>* groups) {
         for (const OrderedJson* record : catalog.recordsFor(type, std::string())) {
             if (!record || textMember(*record, "id").empty()) continue;
-            const VocabularyEntry entry = vocabularyEntryOf(*record);
+            VocabularyEntry entry = vocabularyEntryOf(*record);
             const auto same = std::find_if(list.begin(), list.end(), [&](const VocabularyEntry& e) { return e.id == entry.id; });
-            if (same != list.end()) *same = entry;
-            else list.push_back(entry);
+            if (same != list.end()) {   // a books' entry the record renames: what it leaves out stays as the books have it
+                if (!record->contains("name")) entry.name = same->name;
+                if (!record->contains("ability")) entry.ability = same->ability;
+                if (!record->contains("group")) entry.group = same->group;
+                if (!record->contains("martial")) entry.martial = same->martial;
+                if (!record->contains("ranged")) entry.ranged = same->ranged;
+                if (!record->contains("weight")) entry.weight = same->weight;
+                if (!record->contains("ac")) entry.ac = same->ac;
+                if (!record->contains("dexCap")) entry.dexCap = same->dexCap;
+                if (!record->contains("needsArmorWord")) entry.needsArmorWord = same->needsArmorWord;
+                *same = entry;
+            } else {
+                list.push_back(entry);
+            }
             if (!groups || entry.group.empty() || std::find(groups->begin(), groups->end(), entry.group) != groups->end()) continue;
             groups->push_back(entry.group);
             if (groups == &out.languageGroups) out.selectableLanguageGroups.push_back(entry.group);
@@ -364,6 +451,7 @@ Vocabulary dnd5eVocabulary(const ItemCatalog& catalog) {
     addRecords("dnd5e.tool", out.tools, &out.toolGroups);
     addRecords("dnd5e.language", out.languages, &out.languageGroups);
     addRecords("dnd5e.weapon_type", out.weaponTypes, nullptr);
+    addRecords("dnd5e.armor_type", out.armorTypes, nullptr);
     return out;
 }
 

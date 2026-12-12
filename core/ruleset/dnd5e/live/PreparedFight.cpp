@@ -23,7 +23,7 @@ Encounter prepareFight(const std::string& name, const std::vector<FightMonster>&
     for (const auto& m : monsters) {
         const OrderedJson* record = nullptr;
         for (const OrderedJson* r : library) {
-            if (r->value("id", std::string()) == m.monsterId) {
+            if (textMember(*r, "id") == m.monsterId) {
                 record = r;
                 break;
             }

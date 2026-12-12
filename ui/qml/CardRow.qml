@@ -45,6 +45,7 @@ Rectangle {
             color: Theme.surfaceHigh
             border.color: Theme.border
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 text: root.card.spellLevel === 0 ? "C" : String(root.card.spellLevel)
                 color: Theme.gold
@@ -106,6 +107,7 @@ Rectangle {
             spacing: root.stacked ? Theme.space4 : Theme.space6
             Item { visible: root.stacked; Layout.fillWidth: true }   // on its own line the buttons keep to the right
             Text {
+                textFormat: Text.PlainText
                 visible: root.isSpell && root.card.saveDc !== undefined
                 text: "DC " + root.card.saveDc + "  " + root.card.attackBonus
                 color: Theme.muted
@@ -123,6 +125,7 @@ Rectangle {
                 onClicked: root.togglePrepare(root.card)
             }
             Text {
+                textFormat: Text.PlainText
                 objectName: "cardStar_" + root.card.featureId
                 text: root.card.favorite ? "\u2605" : "\u2606"
                 color: root.card.favorite ? Theme.gold : Theme.dim

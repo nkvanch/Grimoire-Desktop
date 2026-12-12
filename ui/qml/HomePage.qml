@@ -19,11 +19,11 @@ Item {
     signal libraryRequested()
 
     property var rows: []
-    function reload() { rows = character.storedCharacters() }
+    function reload() { rows = character.kept.storedCharacters() }
     onVisibleChanged: if (visible) reload()
     Component.onCompleted: reload()
     Connections {
-        target: page.character
+        target: page.character.kept
         function onStoredChanged() { if (page.visible) page.reload() }
     }
 
@@ -54,7 +54,7 @@ Item {
             ColumnLayout {
                 Layout.topMargin: Theme.space13
                 spacing: Theme.space2
-                Text { text: page.last ? "Welcome back" : "Welcome to Grimoire"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHero; font.weight: Font.DemiBold }
+                Text { textFormat: Text.PlainText; text: page.last ? "Welcome back" : "Welcome to Grimoire"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHero; font.weight: Font.DemiBold }
                 Label {
                     text: page.last ? "Pick up where you left off, or start something new."
                           : "Build a character, import one from the phone app, or set up a game to run."
@@ -87,6 +87,7 @@ Item {
                         spacing: Theme.space2
                         Label { text: "CONTINUE WHERE YOU STOPPED"; color: page.lastTint; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.2; font.weight: Font.DemiBold }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: page.last ? page.last.name : ""
                             color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplay; font.weight: Font.DemiBold
@@ -102,7 +103,7 @@ Item {
                         text: "Open the sheet"
                         implicitHeight: 42
                         background: Rectangle { radius: Theme.radiusXl; color: page.lastTint }
-                        contentItem: Text { text: parent.text; color: Theme.inkOnAccent; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                        contentItem: Text { textFormat: Text.PlainText; text: parent.text; color: Theme.inkOnAccent; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                         onClicked: page.openRequested(page.last.id)
                     }
                 }
@@ -136,12 +137,12 @@ Item {
                             Rectangle {
                                 Layout.preferredWidth: 52; Layout.preferredHeight: 52; radius: Theme.radius3xl
                                 color: Qt.rgba(tile.modelData.tint.r, tile.modelData.tint.g, tile.modelData.tint.b, 0.25)
-                                Text { anchors.centerIn: parent; text: tile.modelData.icon; font.pixelSize: Theme.fontHeadlineLarge }
+                                Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: tile.modelData.icon; font.pixelSize: Theme.fontHeadlineLarge }
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: Theme.space2
-                                Text { text: tile.modelData.title; color: tile.modelData.tint; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold }
+                                Text { textFormat: Text.PlainText; text: tile.modelData.title; color: tile.modelData.tint; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold }
                                 Label { Layout.fillWidth: true; text: tile.modelData.text; color: Theme.muted; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone }
                             }
                         }
@@ -194,7 +195,7 @@ Item {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: Theme.space1
-                                Text { Layout.fillWidth: true; text: mini.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
+                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: mini.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
                                 Label { Layout.fillWidth: true; text: mini.modelData.subtitle; color: Theme.muted; font.pixelSize: Theme.fontBody; elide: Text.ElideRight }
                             }
                         }
@@ -237,7 +238,7 @@ Item {
                                 required property string modelData
                                 width: pillText.implicitWidth + 16; height: 24; radius: Theme.radiusFull
                                 color: Theme.surface; border.color: Theme.border
-                                Text { id: pillText; anchors.centerIn: parent; text: parent.modelData; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
+                                Text { textFormat: Text.PlainText; id: pillText; anchors.centerIn: parent; text: parent.modelData; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                             }
                         }
                     }
@@ -294,7 +295,7 @@ Item {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: Theme.space1
-                                Text { Layout.fillWidth: true; text: camp.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
+                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: camp.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
                                 Label { Layout.fillWidth: true; text: camp.modelData.summary; color: Theme.muted; font.pixelSize: Theme.fontBody; elide: Text.ElideRight }
                             }
                         }
@@ -331,12 +332,12 @@ Item {
                             Rectangle {
                                 Layout.preferredWidth: 46; Layout.preferredHeight: 46; radius: Theme.radius2xl
                                 color: Qt.rgba(door.modelData.tint.r, door.modelData.tint.g, door.modelData.tint.b, 0.25)
-                                Text { anchors.centerIn: parent; text: door.modelData.icon; font.pixelSize: Theme.fontHeadlineSmall }
+                                Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: door.modelData.icon; font.pixelSize: Theme.fontHeadlineSmall }
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: Theme.space1
-                                Text { text: door.modelData.title; color: door.modelData.tint; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.DemiBold }
+                                Text { textFormat: Text.PlainText; text: door.modelData.title; color: door.modelData.tint; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.DemiBold }
                                 Label { Layout.fillWidth: true; text: door.modelData.text; color: Theme.muted; font.pixelSize: Theme.fontBody; elide: Text.ElideRight }
                             }
                         }

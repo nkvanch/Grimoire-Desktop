@@ -12,7 +12,7 @@ ColumnLayout {
     property bool showSearch: true     // a list with a search box of its own turns this off
     readonly property string text: searchField.text
     // what the list can be narrowed by
-    readonly property var facets: character && spellIds.length > 0 ? character.spellFacets(spellIds) : ({ levels: [], schools: [], classes: [], castingTimes: [] })
+    readonly property var facets: character && spellIds.length > 0 ? character.spells.spellFacets(spellIds) : ({ levels: [], schools: [], classes: [], castingTimes: [] })
     // what was asked, as far as this list has it: a remembered class that none of these spells has does not empty the list
     readonly property var levels: SpellFilterMemory.levels.filter(l => facets.levels.some(f => f.value === l))
     readonly property var schools: SpellFilterMemory.schools.filter(s => facets.schools.indexOf(s) >= 0)
@@ -24,7 +24,7 @@ ColumnLayout {
     readonly property var kept: {
         if (!character || !active) return ({})
         const out = {}
-        const ids = character.filterSpells(spellIds, { text: text, levels: levels, schools: schools, castingTimes: castingTimes, classId: classId,
+        const ids = character.spells.filterSpells(spellIds, { text: text, levels: levels, schools: schools, castingTimes: castingTimes, classId: classId,
                                                        concentration: concentration, ritual: ritual })
         for (const id of ids) out[id] = true
         return out

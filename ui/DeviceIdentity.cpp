@@ -7,7 +7,7 @@ namespace deviceidentity {
 
 namespace {
 QSettings& settings() {
-    static QSettings s(QStringLiteral("Grimoire"), QStringLiteral("Grimoire"));
+    static QSettings s;
     return s;
 }
 }   // namespace

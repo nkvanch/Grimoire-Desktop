@@ -72,6 +72,7 @@ public:
 
     QString status() const;
     bool connected() const;
+    bool sessionEnded() const;   // the room said its host ended the session: nothing to rejoin, nothing to take over
     QString roomName() const;
     // whether the room reads this packet in this format (the phone app's host reads format 1 of every baseline packet)
     bool protectedConnection() const { return peer_ && peer_->sealedChannel(); }
@@ -91,6 +92,9 @@ public:
     Q_INVOKABLE QString openPrepFile(const QUrl& file);
     // this app holding dm in someone else's room sends a session prep to a device there, sealed to that device's key; "" when sent, or why not
     Q_INVOKABLE QString sendPrep(const QString& participantId, const QString& envelope);
+    // Accepts the key the room now names for a device that was sealed to before under another one (it was set up again): sendPrep refuses a
+    // changed key until then, as the room could have put its own there.
+    Q_INVOKABLE void trustNewDeviceKey(const QString& participantId);
     QVariantList sessionLog() const;
     QVariantList pendingRequests() const;
     QVariantList resolvedRequests() const;
@@ -149,6 +153,9 @@ private:
     void onDisconnected();
     void tooMuch();
     void scheduleRetry();
+    void tryFailed(const QString& why);
+    bool tryConnected_ = false;   // this try reached the room (a `disconnected` will follow its end)
+    bool reached_ = false;   // this join has been in the room: a try that fails is followed by another
     std::string peerId() const;   // a stable per-install id, made once and kept in QSettings
     std::vector<grimoire::KeptPrep> kept_;   // the session preps this device keeps, read from their file when first needed
     QString keptPath_;
@@ -175,11 +182,29 @@ private:
     QString nowHosting_;
     QString restoreHeldFor_;
     std::string participantIdOverride_;   // the old host rejoining as the participant it was
+    // the room this app took over from (CONTRACTS.md "The takeover", point 7): while no one has followed it into the room it hosts now, it looks there
+    // every 10 seconds, and goes back as the participant it was once that host answers again
+    struct OldRoom {
+        QString host;
+        int port = 0;
+        std::string sessionId;
+        std::string participantId;
+        QString nickname;
+        QString characterId;
+    };
+    std::optional<OldRoom> oldRoom_;
+    QTimer* lookBackTimer_ = nullptr;
+    QTcpSocket* look_ = nullptr;
+    std::unique_ptr<grimoire::SessionPeerClient> lookPeer_;
+    void lookBack();
+    void endLook();
+    void stopLookingBack();
     void join(const QString& host, int port, const QString& nickname, const QString& characterId);
     bool readyToTakeOver_ = false;
     void sayReady();
     int retryCount_ = 0;
     bool leaving_ = false;   // disconnectFromRoom() was called: no automatic reconnect
+    bool refused_ = false;   // the room turned this connection away and said why (full, say): an answer, so no automatic try; Join asks again
     bool blocked_ =
         false;   // the connection was ended for a reason retrying would not change (a changed key, a packet that did not verify): no automatic reconnect
     QString host_;

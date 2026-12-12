@@ -10,13 +10,6 @@ bool isNumber(const OrderedJson& o, const char* key) { return o.is_object() && o
 
 double numberAt(const OrderedJson& o, const char* key) { return o[key].get<double>(); }
 
-const OrderedJson& member(const OrderedJson& o, const char* key) {
-    static const OrderedJson none = OrderedJson::object();
-    if (!o.is_object()) return none;
-    const auto it = o.find(key);
-    return it == o.end() ? none : *it;
-}
-
 // a pool with `current` (or `used`) that must stay between zero and a limit
 bool outside(const OrderedJson& pool, const char* valueKey, const char* limitKey) {
     if (!isNumber(pool, valueKey) || !isNumber(pool, limitKey)) return false;
@@ -28,15 +21,15 @@ std::vector<std::string> dnd5eProblems(const CharacterDocument& document) {
     std::vector<std::string> problems;
     const OrderedJson& entity = document.entity();
     if (!entity.is_object()) return problems;
-    const OrderedJson& resources = member(entity, "resources");
+    const OrderedJson& resources = memberOrNull(entity, "resources");
 
-    const OrderedJson& hp = member(resources, "hp");
+    const OrderedJson& hp = memberOrNull(resources, "hp");
     if (outside(hp, "current", "maximum")) problems.push_back("Hit points must stay between zero and the maximum.");
     if (isNumber(hp, "temp") && numberAt(hp, "temp") < 0) problems.push_back("Temporary hit points cannot be negative.");
 
-    const OrderedJson& hitDice = member(resources, "hitDice");
+    const OrderedJson& hitDice = memberOrNull(resources, "hitDice");
     if (outside(hitDice, "remaining", "total")) problems.push_back("Hit dice remaining must stay between zero and the total.");
-    const OrderedJson& pools = member(hitDice, "pools");
+    const OrderedJson& pools = memberOrNull(hitDice, "pools");
     if (pools.is_array()) {
         for (const auto& pool : pools) {
             if (outside(pool, "remaining", "total")) {
@@ -46,14 +39,14 @@ std::vector<std::string> dnd5eProblems(const CharacterDocument& document) {
         }
     }
 
-    const OrderedJson& slots = member(member(entity, "spellcasting"), "slots");
+    const OrderedJson& slots = memberOrNull(memberOrNull(entity, "spellcasting"), "slots");
     if (slots.is_object()) {
         for (const auto& [tier, slot] : slots.items()) {
             if (outside(slot, "used", "total")) problems.push_back("Spell slots used must stay between zero and the total (level " + tier + ").");
         }
     }
 
-    const OrderedJson& custom = member(resources, "custom");
+    const OrderedJson& custom = memberOrNull(resources, "custom");
     if (custom.is_array()) {
         for (const auto& resource : custom) {
             if (outside(resource, "current", "maximum")) {
@@ -64,7 +57,7 @@ std::vector<std::string> dnd5eProblems(const CharacterDocument& document) {
         }
     }
 
-    const OrderedJson& saves = member(resources, "deathSaves");
+    const OrderedJson& saves = memberOrNull(resources, "deathSaves");
     for (const char* key : {"successes", "failures"}) {
         if (isNumber(saves, key) && (numberAt(saves, key) < 0 || numberAt(saves, key) > 3)) {
             problems.push_back("Death saves must count from zero to three.");
@@ -72,7 +65,7 @@ std::vector<std::string> dnd5eProblems(const CharacterDocument& document) {
         }
     }
 
-    const OrderedJson& stats = member(entity, "stats");
+    const OrderedJson& stats = memberOrNull(entity, "stats");
     if (stats.is_object()) {
         for (const auto& [ability, value] : stats.items()) {
             // the upper limit is the table's (the profile's maximum ability score, enforced where scores are raised), not a fixed 30
@@ -80,12 +73,12 @@ std::vector<std::string> dnd5eProblems(const CharacterDocument& document) {
         }
     }
 
-    const OrderedJson& identity = member(entity, "identity");
+    const OrderedJson& identity = memberOrNull(entity, "identity");
     if (isNumber(identity, "level")) {
         const double level = numberAt(identity, "level");
         double classLevels = 0;
         bool anyClass = false;
-        const OrderedJson& classes = member(identity, "classes");
+        const OrderedJson& classes = memberOrNull(identity, "classes");
         if (classes.is_array()) {
             for (const auto& c : classes) {
                 if (isNumber(c, "level")) {
@@ -97,8 +90,8 @@ std::vector<std::string> dnd5eProblems(const CharacterDocument& document) {
         if (level < 0 || level > 20 || (anyClass && classLevels != level)) problems.push_back("Level must be between 0 and 20 and agree with the classes.");
     }
 
-    const OrderedJson& inventory = member(entity, "inventory");
-    const OrderedJson& currency = member(inventory, "currency");
+    const OrderedJson& inventory = memberOrNull(entity, "inventory");
+    const OrderedJson& currency = memberOrNull(inventory, "currency");
     if (currency.is_object()) {
         for (const auto& [coin, value] : currency.items()) {
             if (value.is_number() && value.get<double>() < 0) {
@@ -107,7 +100,7 @@ std::vector<std::string> dnd5eProblems(const CharacterDocument& document) {
             }
         }
     }
-    const OrderedJson& carried = member(inventory, "carried");
+    const OrderedJson& carried = memberOrNull(inventory, "carried");
     if (carried.is_array()) {
         for (const auto& item : carried) {
             if (isNumber(item, "quantity") && numberAt(item, "quantity") < 0) {

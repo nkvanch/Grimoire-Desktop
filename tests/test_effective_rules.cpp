@@ -212,6 +212,27 @@ TEST_CASE("the long rest hit dice house rule restores the whole spent pool, and 
     }
 }
 
+// Audit of 2026-12-07, finding 10: SRD 5.2.1 gives back every spent Hit Point Die on a long rest, SRD 5.1 half the level. A character pinned to
+// long_rest revision 1, as one made before, keeps the half it was resolved with.
+TEST_CASE("a 2024 character's long rest gives back every spent hit die, unless it is pinned to the earlier rest", "[effectiverules][rest]") {
+    auto restedDice = [](bool pinnedToFirst) {
+        CharacterDocument doc = spentFighter(8);
+        doc.entity()["rulesetId"] = "dnd5e-2024";
+        if (pinnedToFirst) {
+            doc.entity()["pins"] = OrderedJson{{"ruleset", {{"id", "dnd5e-2024"}, {"revision", "1"}}},
+                                               {"content", OrderedJson::object()},
+                                               {"definitions", OrderedJson::object()},
+                                               {"operations", {{"dnd5e.long_rest", 1}}},
+                                               {"lockedAt", 5}};
+        }
+        const EffectiveRules rules = resolveEffectiveRules(doc.entity(), {}, "fixed");
+        takeRest(doc, RestKind::Long, &srdItems(), std::nullopt, rules.fullHitDiceOnLongRest);
+        return remainingHitDice(doc);
+    };
+    CHECK(restedDice(false) == 8);
+    CHECK(restedDice(true) == 4);
+}
+
 TEST_CASE("the death save house rule keeps earlier failures when a character drops to zero again", "[effectiverules][hitpoints]") {
     auto dyingFighter = [] {
         CharacterDocument doc = loadCharacter("synthetic/choices-5e-fighter-L1.json");

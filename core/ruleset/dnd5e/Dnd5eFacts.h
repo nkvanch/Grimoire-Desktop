@@ -23,9 +23,26 @@ struct VocabularyEntry {
     std::string ability;
     bool martial = false;
     bool ranged = false;
+    // an armour type's: its weight ("light" | "medium" | "heavy"), its armour class, how much Dexterity it adds (none: all of it; 0: none), and
+    // whether its name alone is not enough to make an item armour (it also names other things: leather, hide)
+    std::string weight;
+    int ac = 0;
+    std::optional<int> dexCap;
+    bool needsArmorWord = false;
+};
+
+// A magic armour whose bonus or base the rules fix, for data that states neither (the phone app's NAMED_MAGIC_ARMOR): read only when the item's
+// own name and text give no bonus or base.
+struct NamedMagicArmor {
+    std::string words;    // whole words in the lower-cased name
+    int bonus = 0;
+    std::string base;     // empty: none fixed
+    std::string anyOf;    // the weights the player's base may have when the rules leave it open ("medium heavy"); empty: any
+    std::string except;   // base armours it may not be
 };
 
 struct Vocabulary {
+    std::vector<VocabularyEntry> armorTypes;   // weight, ac, dexCap and needsArmorWord set
     std::vector<VocabularyEntry> skills;
     std::vector<VocabularyEntry> tools;
     std::vector<VocabularyEntry> languages;
@@ -58,6 +75,13 @@ struct MartialArts {
     bool kiSaveDC = false;   // the feature also gives the ki save DC (8 + proficiency + Wisdom)
 };
 
+// A feature that adds half the proficiency bonus to a check that uses none (Jack of All Trades, Remarkable Athlete).
+struct HalfProficiency {
+    bool roundUp = false;
+    std::vector<std::string> abilities;   // the abilities of the checks it reaches; empty: every one
+    bool initiative = false;              // initiative counts (a 2014 Dexterity check; the 2024 Bard's only reaches a check with a skill)
+};
+
 struct Dnd5eFacts {
     bool isDefault = false;                    // the edition a document without a rulesetId belongs to
     std::string idSuffix;                      // what this edition's own records add to a shared id ("_2024"); "" for none
@@ -72,9 +96,17 @@ struct Dnd5eFacts {
     std::map<std::string, KnownSpells> knownSpells;
     // the books' features and name lists
     std::map<std::string, MartialArts> martialArts;            // feature id -> its Martial Arts
+    std::map<std::string, HalfProficiency> halfProficiency;    // feature id -> what half proficiency it gives
     std::set<std::string> extraActionFeatures;                 // features whose use gives one more action this turn (Action Surge)
     std::set<std::string> armouredDefenceStyles;               // fighting styles that hold only while armour is worn (Defense)
     std::set<std::string> wildShapeClasses;                    // classes whose level gives Wild Shape (base ids)
+    std::set<std::string> incapacitatingConditions;            // conditions under which a creature can take no action
+    std::vector<VocabularyEntry> weaponWords;                  // words in a weapon's name that say its kind when it names no type (id, martial, ranged)
+    std::set<std::string> weaponsWithoutBase;                  // weapon types a magic weapon is never built on (lower-case names)
+    std::vector<std::string> swordHeadingBases;                // what a "Weapon (Any Sword)" may be: names holding one of these words
+    std::vector<std::string> armorNameWords;                   // words that say an item is armour though no type is named
+    std::vector<NamedMagicArmor> namedMagicArmor;
+    std::string blankTraitConditionImmunity;                   // the condition a new condition-immunity trait in the builder starts on
     std::map<std::string, std::vector<std::string>> cardKindNames;   // card kind -> words in a spell's name that make it that kind
     std::vector<std::pair<std::string, std::vector<std::string>>> ammunitionLaunchers;   // ammunition -> words naming its launchers
     Vocabulary vocabulary;
@@ -114,9 +146,17 @@ int declaredMulticlassMinimum();
 // The books' features, by feature id, and the name lists; searched in every shipped edition.
 std::optional<MartialArts> declaredMartialArts(const std::string& featureId);
 std::string martialArtsDie(const MartialArts& martialArts, int classLevel);   // "" below the first declared level
+std::optional<HalfProficiency> declaredHalfProficiency(const std::string& featureId);
 bool givesExtraAction(const std::string& featureId);   // the phone app's EXTRA_ACTION_FEATURE_IDS; the turn counts them in extraActions
 bool isArmouredDefenceStyle(const std::string& featureId);
 bool isWildShapeClass(const std::string& classId);     // every edition's record of the class counts
+bool conditionIncapacitates(const std::string& conditionId);   // no actions, no reactions, no bonus actions while it lasts
+const std::vector<VocabularyEntry>& declaredWeaponWords();
+bool isWeaponWithoutBase(const std::string& lowerName);
+const std::vector<std::string>& declaredSwordHeadingBases();
+const std::vector<std::string>& declaredArmorNameWords();
+const std::vector<NamedMagicArmor>& declaredNamedMagicArmor();
+std::string blankTraitConditionImmunity();   // the homebrew builder's first pick for a new condition immunity (the phone's blankTrait)
 const std::vector<std::string>& cardKindNames(const std::string& kind);
 const std::vector<std::pair<std::string, std::vector<std::string>>>& declaredAmmunitionLaunchers();   // in declaration order
 

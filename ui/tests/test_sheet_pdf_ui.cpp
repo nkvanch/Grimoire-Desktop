@@ -100,7 +100,7 @@ TEST_CASE("the view model exports the character as a PDF, Markdown and text, and
     vm.openFile(fixture("synthetic/choices-5e-fighter-L1.json"));
     REQUIRE(vm.loaded());
     QTemporaryDir dir;
-    QSettings settings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire"));
+    QSettings settings;
     const QVariant before = settings.value(QStringLiteral("sheetTheme"));
 
     vm.exportAs(QStringLiteral("pdf"), QUrl::fromLocalFile(dir.path() + "/sheet.pdf"), QStringLiteral("astrolabe"));

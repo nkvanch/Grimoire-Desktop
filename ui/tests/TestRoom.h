@@ -23,7 +23,7 @@ public:
         server_.listen(QHostAddress::LocalHost, 0);
         // A new room on this port. The system hands a port out again within one run, and the joining app remembers a room's key by address and port: a key
         // kept from an earlier case's room would make it refuse this one as "a room whose key has changed" (seen once in about ten full runs).
-        QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).remove(QStringLiteral("session/roomKey/127.0.0.1:%1").arg(server_.serverPort()));
+        QSettings().remove(QStringLiteral("session/roomKey/127.0.0.1:%1").arg(server_.serverPort()));
         connect(&server_, &QTcpServer::newConnection, this, &TestRoom::accept);
     }
     // The room's sockets are the server's children, destroyed with it after the maps below; a connected one says `disconnected` as it goes, and that
@@ -32,10 +32,21 @@ public:
         for (QTcpSocket* socket : server_.findChildren<QTcpSocket*>()) socket->disconnect(this);
     }
     int port() const { return server_.serverPort(); }
+    // the room back on the port it had, as a phone's is when its app comes back: the same room, listening again
+    bool listenAgain(int port) { return server_.listen(QHostAddress::LocalHost, static_cast<quint16>(port)); }
     SessionHost& host() { return host_; }
+    int connectionsMade() const { return nextConn_ - 1; }   // every socket the room accepted, closed ones too
     // runs a local DM op AND sends whatever it produces to every connected socket -- host().localOp(...) alone
     // only computes the result, it never touches a socket
     void runDmOp(const OrderedJson& body) { dispatch(host_.localOp("dm", body)); }
+    // the room goes away, as a phone's does when it ends the session: nothing listens, every connection is closed
+    void close() {
+        server_.close();
+        for (QTcpSocket* socket : sockets_.values()) {   // a copy: a socket that closes at once leaves sockets_ as it goes
+            socket->flush();
+            socket->disconnectFromHost();
+        }
+    }
 
 private:
     void accept() {

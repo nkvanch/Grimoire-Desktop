@@ -214,6 +214,44 @@ TEST_CASE("a formula that cannot be computed keeps the last maximum", "[formulas
     CHECK((*poolOf(doc, id))["maximum"] == 6);
 }
 
+TEST_CASE("a condition the hit points turn on does not strand the pools the reconcile is still working on", "[formulas][reconcile]") {
+    CharacterDocument doc = fighter(5);
+    const std::string id = addCustomFeature(doc, formulaPool("level + 1"), "player", 1, &srdItems());
+    REQUIRE_FALSE(id.empty());
+    OrderedJson& entity = doc.entity();
+    // a feature that turns a condition on at or below half the hit point maximum
+    entity["features"].push_back(OrderedJson{{"id", "blood_rage"},
+                                             {"name", "Blood Rage"},
+                                             {"description", ""},
+                                             {"source", {{"kind", "custom"}, {"refId", "blood_rage"}}},
+                                             {"level", nullptr},
+                                             {"passive", true},
+                                             {"actions", OrderedJson::array()},
+                                             {"choices", OrderedJson::array()},
+                                             {"effects", OrderedJson::array()},
+                                             {"activationHpThreshold", {{"conditionId", "frightened"}, {"percent", 50}, {"direction", "at_or_below"}}}});
+    reconcileEntity(doc, &srdItems());   // at full hit points: nothing fires, and the next reconcile adds nothing before it reads the pools
+    for (const char* member : {"conditionMonitor", "trackedEffects", "conditions"}) entity.erase(member);
+    entity["resources"]["hp"]["current"] = 1;
+    OrderedJson* pool = poolOf(doc, id);
+    REQUIRE(pool);
+    (*pool)["maximum"] = 99;
+    (*pool)["baseMaximum"] = 99;   // only the formula's pass, after the condition's, puts it back to level + 1
+    // no room to spare among the character's members, so the first one the condition adds moves them all
+    entity.get_ref<OrderedJson::object_t&>().shrink_to_fit();
+    const OrderedJson* resourcesBefore = &entity["resources"];
+
+    reconcileEntity(doc, &srdItems());
+
+    REQUIRE(&entity["resources"] != resourcesBefore);   // the members did move: the case this test is for
+    bool frightened = false;
+    for (const auto& c : entity["conditionMonitor"]["active"]) frightened = frightened || c.value("id", std::string()) == "frightened";
+    CHECK(frightened);
+    pool = poolOf(doc, id);
+    REQUIRE(pool);
+    CHECK((*pool)["maximum"] == 6);
+}
+
 TEST_CASE("a trait without a formula compiles exactly as before", "[formulas]") {
     OrderedJson t = newDraftTrait("Surge", "t1");
     t["effectKind"] = "resource_ability";

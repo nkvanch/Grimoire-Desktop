@@ -38,7 +38,7 @@ C.Popup {
 
     contentItem: ColumnLayout {
         spacing: Theme.space5
-        Text { text: "Define a category"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
+        Text { textFormat: Text.PlainText; text: "Define a category"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
         Label {
             Layout.fillWidth: true
             text: "A category is a kind of content described as data: an id, a label, and fields. Field kinds: text, number, boolean, enum, reference, reference_list, list, object, fixed_or_choice, expression, formula, opaque."

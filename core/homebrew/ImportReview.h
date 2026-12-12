@@ -94,8 +94,9 @@ public:
     // Reads and checks the file against the registry as it is now. Writes nothing.
     // `generic` checks content of types with no built-in table (see PackageImport.h); null = imported as carried, with a warning.
     // `newIdFor` names a copy (copyIdFrom over the caller's id source); it must be given.
+    // `ownBackup`: a backup this app is restoring (previewPackage's own word for it).
     ImportReview(std::string packText, std::set<std::string> knownRulesets, ImportRegistry& registry, NewIdFn newIdFor, GenericCheck generic = nullptr,
-                 GenericDescribes described = nullptr);
+                 GenericDescribes described = nullptr, bool ownBackup = false);
 
     State state() const { return state_; }
     const PackagePreview& preview() const { return preview_; }
@@ -105,6 +106,9 @@ public:
     void choose(const std::string& key, ImportChoice choice);
     void chooseAll(ImportChoice choice);
     ImportChoice choiceFor(const std::string& key) const;
+    // Whether this category (a "schema" record's id) is being imported as a copy: its records then go with the copy, whatever is chosen
+    // for them, so there is nothing to ask about them (planImport).
+    bool categoryCopied(const std::string& type) const;
 
     // What confirming now would write (copies show their original id until the confirmation names them).
     ImportPlan plan() const;
@@ -128,6 +132,7 @@ private:
     NewIdFn newIdFor_;
     GenericCheck generic_;
     GenericDescribes described_;
+    bool ownBackup_ = false;
     PackagePreview preview_;
     std::map<std::string, ImportChoice> choices_;
     std::map<std::string, std::string> seen_;   // what the registry held, for the records the file touches, when the review was read

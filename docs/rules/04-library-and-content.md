@@ -256,7 +256,7 @@ Grimoire's Library is a unified, offline-first, ruleset-aware reference system b
 | 1 | Open | - | No measurable bar for search responsiveness or tolerance yet. |
 | 2 | Resolved | DR-012; contract Appendix | Ctrl+K, the Qt full-text index and the test tool are listed as implementation choices. |
 | 3 | Decided, not yet implemented | DR-016, DEC-019 | Pack-level policy is the baseline (CAMP-POLICY-001); per-entry is CAMP-POLICY-002. |
-| 4 | Partly implemented | DR-002, PACK-MGMT-001, CONTENT-REMOVE-001 | Imported packs can be switched off and on, checked and removed, with a report of what stopped resolving; no update mode, no official-pack installer, and the page is still not specified. |
+| 4 | Partly implemented | DR-002, PACK-MGMT-001, CONTENT-REMOVE-001 | Imported packs can be switched off and on, checked and removed, with a report of what stopped resolving; an installed pack imported or downloaded again is an update (what a newer version dropped is listed, not removed); no official-pack installer, and the page is still not specified. |
 | 5 | Resolved | registry excluded_rules | LIB-056 is excluded: it applies when an index exists. |
 | 6 | Open | - | LIB-047 and LIB-048 are not merged. |
 | 7 | Decided, not yet implemented | DR-013, HB-CAP-001 | The automation status needs a data field; HB-CAP-001 is planned. |
@@ -275,8 +275,10 @@ Grimoire's Library is a unified, offline-first, ruleset-aware reference system b
   with the program and verifies them (those cannot be switched off or removed). Packs the person imports are in a registry (2026-11-06):
   the Installed packages dialog lists them, switches them off and on (the records stay stored and are not offered), checks them, and
   removes them, saying first what goes and which characters and campaigns could no longer find what, and afterwards what did. Removal
-  deletes only the records no other installed package carries. There is no official-pack installer and no update mode (LIB-051,
-  LIB-054, HB-037; PACK-MGMT-001, CONTENT-REMOVE-001).
+  deletes only the records no other installed package carries. A pack whose id is installed, imported again or got from a link or a
+  catalog (2026-11-11), is offered as an update: Update replaces the records that pack owns, Keep both makes copies, and what a newer
+  version dropped is listed but left in place, where the phone removes it. There is no official-pack installer (LIB-051, LIB-054,
+  HB-037; PACK-MGMT-001, CONTENT-REMOVE-001).
 - **Campaign content policy (LIB-044 to LIB-046) exists on the phone only, and below what the rules describe.** A phone campaign can ban
   whole homebrew packs and list the packs it requires, and a joining player's character is checked against that (a report that never
   blocks). The native app sets the same kind of policy in the room (Room tools, Campaign rules) and publishes it to players, but its campaign record holds none of it. "Approval required" is not modelled at all (bans are per pack, not per entry),

@@ -86,7 +86,7 @@ HitPointFix removeHitPointPlaceholder(CharacterDocument& character, const ItemCa
     OrderedJson& hp = character.entity()["resources"]["hp"];
     const int maximum = hp["maximum"].get<int>() - kPlaceholder;
     hp["maximum"] = maximum;
-    hp["current"] = std::min(hp.value("current", maximum), maximum);
+    hp["current"] = std::min(intMember(hp, "current", maximum), maximum);
     character.entity()["hpPlaceholderReviewed"] = true;
     out.done = true;
     return out;
@@ -130,9 +130,9 @@ HitPointFix recalculateHitPoints(CharacterDocument& character, const ItemCatalog
     OrderedJson& hp = character.entity()["resources"]["hp"];
     const int oldMaximum = hp["maximum"].get<int>();
     const int maximum = check.fromLevels + intMember(hp, "bonusApplied", 0);
-    const bool wasFull = hp.value("current", oldMaximum) >= oldMaximum;
+    const bool wasFull = intMember(hp, "current", oldMaximum) >= oldMaximum;
     hp["maximum"] = maximum;
-    hp["current"] = wasFull ? maximum : std::min(hp.value("current", maximum), maximum);
+    hp["current"] = wasFull ? maximum : std::min(intMember(hp, "current", maximum), maximum);
     character.entity()["hpPlaceholderReviewed"] = true;
     out.done = true;
     return out;

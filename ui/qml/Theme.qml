@@ -1,34 +1,42 @@
 pragma Singleton
 import QtQuick
 
-// The graphite and brass palette of the desktop design preview.
+// The website's palette 2, "Porcelain, cinnabar", its dark set (tools/public-export/site/colour.js), chosen by the testers on 2026-12-12; the
+// shades the site has no role for are the ones the palette trial made from it (Qt.darker, Qt.lighter, Qt.tint below).
 QtObject {
-    readonly property color bg: "#121316"
-    readonly property color chrome: "#0d0e11"
-    readonly property color rail: "#0f1013"
-    readonly property color surface: "#1a1c21"
-    readonly property color surfaceHigh: "#22252d"
-    readonly property color border: "#2d313c"
-    readonly property color borderStrong: "#454b5b"
-    readonly property color gold: "#d6a64f"
-    readonly property color goldDim: "#5a4a26"
-    readonly property color goldInk: "#1b1407"
-    readonly property color text: "#ebe8e1"
-    readonly property color muted: "#a1a6b4"
-    readonly property color dim: "#878d9b"      // 4.5:1 on every background (PLAT-CONTRAST-001); was #737a8b
+    // Set by the palette trial (a test tool of the private builds): a website palette's dark set by the site's role names; empty, these
+    // colours are Grimoire's own. A colour below takes its role's; a shade the site has no role for is made from the nearest one. The colours that
+    // mean something (green, red, blue, the content colours) keep their own.
+    property var trial: ({})
+    readonly property bool trialOn: trial.base !== undefined
+    function from(role, own) { return trial[role] !== undefined ? "#" + trial[role] : own }
+
+    readonly property color bg: from("base", "#0b0b0d")
+    readonly property color chrome: trialOn ? Qt.darker(bg, 1.3) : "#08080a"
+    readonly property color rail: trialOn ? Qt.darker(bg, 1.15) : "#0a0a0b"
+    readonly property color surface: from("surface", "#1a191d")
+    readonly property color surfaceHigh: trialOn ? Qt.lighter(surface, 1.2) : "#1f1e23"
+    readonly property color border: from("line", "#333138")
+    readonly property color borderStrong: trialOn ? Qt.lighter(border, 1.45) : "#4a4751"
+    readonly property color gold: from("primary", "#ff4a47")
+    readonly property color goldDim: trialOn ? Qt.tint(bg, Qt.alpha(gold, 0.35)) : "#602121"
+    readonly property color goldInk: from("on-primary", "#000103")
+    readonly property color text: from("text", "#e8e8e3")
+    readonly property color muted: from("muted", "#a7a6a9")
+    readonly property color dim: from("muted", "#a7a6a9")      // 4.5:1 on every background (PLAT-CONTRAST-001)
     readonly property color green: "#62bd90"
     readonly property color red: "#e46c5f"
     readonly property color blue: "#6fa8e8"
-    readonly property color focus: "#8fc2ff"   // the keyboard focus ring (PLAT-FOCUS-001): drawn only for keyboard focus
+    readonly property color focus: from("focus", "#fffffa")   // the keyboard focus ring (PLAT-FOCUS-001): drawn only for keyboard focus
 
     // ── colours the pages used to write out (backlog 3/05) ───────────────────────────────────────────────────────────────────
-    readonly property color field: "#14161a"          // the inside of a text field, a shade below the surface it sits on
-    readonly property color borderRaised: "#3a4050"   // the edge of a panel drawn over the page (the command palette)
-    readonly property color inkOnAccent: "#14110a"    // dark text on a filled gold or coloured button, or a coloured badge
+    readonly property color field: trialOn ? Qt.darker(surface, 1.25) : "#151417"   // the inside of a text field, a shade below the surface it sits on
+    readonly property color borderRaised: trialOn ? Qt.lighter(border, 1.25) : "#403d46"   // the edge of a panel drawn over the page (the command palette)
+    readonly property color inkOnAccent: from("on-primary", "#000103")   // dark text on a filled gold or coloured button, or a coloured badge
     readonly property color greenInk: "#0b1a12"       // dark text on green: a step or choice that is done
     readonly property color redInk: "#1a0b0b"         // dark text on red: a step with a problem
-    readonly property color goldWash: "#1e1b13"       // a row or card brushed with gold: the combatant whose turn it is
-    readonly property color goldWashDim: "#1b1912"    // the same, quieter: the homebrew test card
+    readonly property color goldWash: trialOn ? Qt.tint(surface, Qt.alpha(gold, 0.06)) : "#281c20"   // a row or card brushed with gold: the combatant whose turn it is
+    readonly property color goldWashDim: trialOn ? Qt.tint(surface, Qt.alpha(gold, 0.04)) : "#231b1f"   // the same, quieter: the homebrew test card
     readonly property color closeHover: "#c0392b"     // the window's close button under the pointer
     readonly property color closeHoverInk: "#ffffff"  // its cross then
 

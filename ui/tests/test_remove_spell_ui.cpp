@@ -11,7 +11,7 @@ using namespace apptest;
 namespace {
 
 bool hasSpellCard(const CharacterViewModel& vm, const QString& id) {
-    for (const QVariant& c : vm.spellCards())
+    for (const QVariant& c : vm.play()->spellCards())
         if (c.toMap().value("featureId").toString() == id) return true;
     return false;
 }
@@ -21,7 +21,7 @@ bool hasSpellCard(const CharacterViewModel& vm, const QString& id) {
 TEST_CASE("a spell is removed from its details on the sheet, after asking, and Undo brings it back", "[app][spells][remove-spell]") {
     App app(wizard());
     CharacterViewModel* vm = viewModelOf(app);
-    REQUIRE(vm->addSpell(QStringLiteral("magic_missile")).isEmpty());
+    REQUIRE(vm->spells()->addSpell(QStringLiteral("magic_missile")).isEmpty());
     pump(300);
     REQUIRE(hasSpellCard(*vm, QStringLiteral("magic_missile")));
 
@@ -46,5 +46,5 @@ TEST_CASE("a spell is removed from its details on the sheet, after asking, and U
 TEST_CASE("removing a spell the character does not have says so and changes nothing", "[app][spells][remove-spell]") {
     App app(wizard());
     CharacterViewModel* vm = viewModelOf(app);
-    CHECK_FALSE(vm->removeSpell(QStringLiteral("wish")).isEmpty());
+    CHECK_FALSE(vm->spells()->removeSpell(QStringLiteral("wish")).isEmpty());
 }

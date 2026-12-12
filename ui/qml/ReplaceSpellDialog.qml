@@ -24,16 +24,16 @@ C.Popup {
         error = ""
         search.text = ""
         // read when it opens: the spells chosen since the window loaded are there to replace
-        choiceList.model = replaceDialog.character ? replaceDialog.character.replaceableSpellChoices() : []
+        choiceList.model = replaceDialog.character ? replaceDialog.character.spells.replaceableSpellChoices() : []
         open()
     }
     function pick(row) {
         picking = row
         search.text = ""
-        replaceDialog.rows = replaceDialog.character.findSpells("")
+        replaceDialog.rows = replaceDialog.character.spells.findSpells("")
     }
     function confirm(newSpellId) {
-        const why = replaceDialog.character.replaceSpellChoice(picking.choiceId, picking.spellId, newSpellId)
+        const why = replaceDialog.character.spells.replaceSpellChoice(picking.choiceId, picking.spellId, newSpellId)
         if (why.length > 0) { error = why; return }
         close()
     }
@@ -44,6 +44,7 @@ C.Popup {
     contentItem: ColumnLayout {
         spacing: Theme.space5
         Text {
+            textFormat: Text.PlainText
             text: replaceDialog.picking ? "Replace " + replaceDialog.picking.label + " with…" : "Replace a spell"
             color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold
         }
@@ -83,7 +84,7 @@ C.Popup {
             color: Theme.text
             font.pixelSize: Theme.fontEmphasis
             background: Rectangle { color: Theme.surface; radius: Theme.radiusLg; border.color: search.activeFocus ? Theme.gold : Theme.border }
-            onTextEdited: replaceDialog.rows = replaceDialog.character.findSpells(text)
+            onTextEdited: replaceDialog.rows = replaceDialog.character.spells.findSpells(text)
         }
         SpellFilterBar {
             id: replaceBar

@@ -127,7 +127,7 @@ TEST_CASE("confirming spends the points and grants the entries", "[app][allocate
     REQUIRE(sheet != nullptr);
     auto* vm = qobject_cast<CharacterViewModel*>(sheet->property("viewModel").value<QObject*>());
     REQUIRE(vm != nullptr);
-    for (const QVariant& row : vm->pendingChoices()) CHECK(row.toMap().value("id").toString() != QStringLiteral("rank_1"));
+    for (const QVariant& row : vm->progression()->pendingChoices()) CHECK(row.toMap().value("id").toString() != QStringLiteral("rank_1"));
 }
 
 TEST_CASE("a choice that must be spent in full keeps Confirm closed until it is", "[app][allocate]") {

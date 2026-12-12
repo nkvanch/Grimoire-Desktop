@@ -32,7 +32,7 @@ C.Popup {
         root.recordId = id
         root.tint = tint
         root.chosen = chosen
-        detail = character.creationDetail(kind, id)
+        detail = character.creation.creationDetail(kind, id)
         layer = "summary"
         openIndex = -1
         profsOpen = (kind === "class")
@@ -109,7 +109,7 @@ C.Popup {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Theme.hairline
-                    Text { Layout.fillWidth: true; text: root.detail.title || ""; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineLarge; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: root.detail.title || ""; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineLarge; font.weight: Font.DemiBold; elide: Text.ElideRight }
                     Label {
                         Layout.fillWidth: true
                         visible: root.kind === "class" && !!root.detail.meta
@@ -123,7 +123,7 @@ C.Popup {
                     text: root.chosen ? "Chosen ✓" : "Choose this"
                     implicitHeight: 38
                     background: Rectangle { radius: Theme.radiusXl; color: root.tint }
-                    contentItem: Text { text: parent.text; color: Theme.inkOnAccent; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    contentItem: Text { textFormat: Text.PlainText; text: parent.text; color: Theme.inkOnAccent; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                     onClicked: { root.choose(); root.close() }
                 }
             }
@@ -148,7 +148,7 @@ C.Popup {
                     radius: Theme.radiusLg
                     color: on ? Qt.rgba(root.tint.r, root.tint.g, root.tint.b, 0.2) : (tabArea.containsMouse ? Qt.rgba(1, 1, 1, 0.04) : "transparent")
                     border.color: on ? root.tint : Theme.border
-                    Text { id: tabText; anchors.centerIn: parent; text: tab.modelData.label; color: tab.on ? Theme.text : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: tab.on ? Font.DemiBold : Font.Normal }
+                    Text { textFormat: Text.PlainText; id: tabText; anchors.centerIn: parent; text: tab.modelData.label; color: tab.on ? Theme.text : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: tab.on ? Font.DemiBold : Font.Normal }
                     Tappable { id: tabArea; anchors.fill: parent; hoverEnabled: true; name: tab.modelData.label; role: Accessible.PageTab; checkable: true; checked: tab.on; onClicked: root.layer = tab.modelData.id }
                 }
             }
@@ -225,7 +225,7 @@ C.Popup {
                                                 width: pillLabel.implicitWidth + 22; height: 26; radius: Theme.radiusFull
                                                 color: Qt.alpha(modelData.color, 0.18)
                                                 border.color: Qt.alpha(modelData.color, 0.75)
-                                                Text { id: pillLabel; anchors.centerIn: parent; text: pill.modelData.text; color: pill.modelData.color; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.DemiBold }
+                                                Text { textFormat: Text.PlainText; id: pillLabel; anchors.centerIn: parent; text: pill.modelData.text; color: pill.modelData.color; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.DemiBold }
                                             }
                                         }
                                     }
@@ -268,7 +268,7 @@ C.Popup {
                                     width: chipLabel.implicitWidth + 22; height: 28; radius: Theme.radiusFull
                                     color: Qt.rgba(root.tint.r, root.tint.g, root.tint.b, 0.14)
                                     border.color: Qt.rgba(root.tint.r, root.tint.g, root.tint.b, 0.5)
-                                    Text { id: chipLabel; anchors.centerIn: parent; text: parent.modelData; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
+                                    Text { textFormat: Text.PlainText; id: chipLabel; anchors.centerIn: parent; text: parent.modelData; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                                 }
                             }
                         }
@@ -344,8 +344,8 @@ C.Popup {
                                     anchors.fill: parent
                                     anchors.leftMargin: Theme.space7
                                     anchors.rightMargin: Theme.space7
-                                    Text { Layout.fillWidth: true; text: "Proficiencies & Saving Throws"; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium }
-                                    Text { text: root.profsOpen ? "▲" : "▼"; color: Theme.dim; font.pixelSize: Theme.fontBody }
+                                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: "Proficiencies & Saving Throws"; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium }
+                                    Text { textFormat: Text.PlainText; text: root.profsOpen ? "▲" : "▼"; color: Theme.dim; font.pixelSize: Theme.fontBody }
                                 }
                                 Tappable { anchors.fill: parent; name: "Proficiencies & Saving Throws"; checkable: true; checked: root.profsOpen; onClicked: root.profsOpen = !root.profsOpen }
                             }
@@ -414,7 +414,7 @@ C.Popup {
                                                     width: tagText.implicitWidth + 14; height: 20; radius: Theme.radiusFull
                                                     color: Qt.alpha(modelData.color, 0.16)
                                                     border.color: Qt.alpha(modelData.color, 0.6)
-                                                    Text { id: tagText; anchors.centerIn: parent; text: tagChip.modelData.text; color: tagChip.modelData.color; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel; font.weight: Font.Medium }
+                                                    Text { textFormat: Text.PlainText; id: tagText; anchors.centerIn: parent; text: tagChip.modelData.text; color: tagChip.modelData.color; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel; font.weight: Font.Medium }
                                                 }
                                             }
                                         }
@@ -423,9 +423,9 @@ C.Popup {
                                             visible: featRow.modelData.level !== undefined
                                             Layout.preferredHeight: 22; Layout.preferredWidth: lvText.implicitWidth + 16; radius: Theme.radiusFull
                                             color: Qt.rgba(root.tint.r, root.tint.g, root.tint.b, 0.2)
-                                            Text { id: lvText; anchors.centerIn: parent; text: "Lv " + featRow.modelData.level; color: root.tint; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
+                                            Text { textFormat: Text.PlainText; id: lvText; anchors.centerIn: parent; text: "Lv " + featRow.modelData.level; color: root.tint; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
                                         }
-                                        Text { text: featRow.open ? "▲" : "▼"; color: Theme.dim; font.pixelSize: Theme.fontBody }
+                                        Text { textFormat: Text.PlainText; text: featRow.open ? "▲" : "▼"; color: Theme.dim; font.pixelSize: Theme.fontBody }
                                     }
                                     Tappable { anchors.fill: parent; name: featRow.modelData.name || ""; checkable: true; checked: featRow.open; onClicked: root.openIndex = featRow.open ? -1 : featRow.index }
                                 }
@@ -490,8 +490,9 @@ C.Popup {
                             RowLayout {
                                 anchors.fill: parent
                                 spacing: 0
-                                Text { Layout.preferredWidth: 36; text: levelRow.modelData.level; color: root.tint; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
+                                Text { textFormat: Text.PlainText; Layout.preferredWidth: 36; text: levelRow.modelData.level; color: root.tint; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
                                 Text {
+                                    textFormat: Text.PlainText
                                     id: levelText
                                     Layout.fillWidth: true
                                     text: {
@@ -506,6 +507,7 @@ C.Popup {
                                 Repeater {
                                     model: root.slotColumns
                                     delegate: Text {
+                                        textFormat: Text.PlainText
                                         required property int index
                                         readonly property int count: (levelRow.modelData.slotTiers || [])[index] || 0
                                         Layout.preferredWidth: 34
@@ -552,8 +554,8 @@ C.Popup {
                                         anchors.rightMargin: Theme.space7
                                         spacing: Theme.space5
                                         Text { objectName: "detailPlain"; textFormat: Text.PlainText; Layout.fillWidth: true; text: subRow.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium }
-                                        Text { visible: subRow.modelData.bonus.length > 0; text: subRow.modelData.bonus; color: root.tint; font.family: Theme.fontMono; font.pixelSize: Theme.fontBody }
-                                        Text { text: subRow.open ? "▲" : "▼"; color: Theme.dim; font.pixelSize: Theme.fontBody }
+                                        Text { textFormat: Text.PlainText; visible: subRow.modelData.bonus.length > 0; text: subRow.modelData.bonus; color: root.tint; font.family: Theme.fontMono; font.pixelSize: Theme.fontBody }
+                                        Text { textFormat: Text.PlainText; text: subRow.open ? "▲" : "▼"; color: Theme.dim; font.pixelSize: Theme.fontBody }
                                     }
                                     Tappable { anchors.fill: parent; name: subRow.modelData.name || ""; checkable: true; checked: subRow.open; onClicked: root.openIndex = subRow.open ? -1 : subRow.index }
                                 }

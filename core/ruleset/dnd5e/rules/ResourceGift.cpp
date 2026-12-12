@@ -26,21 +26,23 @@ OrderedJson* giftOf(OrderedJson& entity, const std::string& giftId) {
     return nullptr;
 }
 
-void removeGift(OrderedJson& entity, const std::string& giftId) {
-    OrderedJson kept = OrderedJson::array();
-    for (const auto& g : entity["receivedGifts"]) {
-        if (textMember(g, "id") != giftId) kept.push_back(g);
-    }
-    if (kept.empty()) entity.erase("receivedGifts");
-    else entity["receivedGifts"] = kept;
-}
-
 std::string nameOf(const CharacterDocument& doc) {
     const std::string name = doc.name();
     return name.empty() ? doc.id() : name;
 }
 
 } // namespace
+
+bool removeGift(OrderedJson& entity, const std::string& giftId) {
+    if (!giftOf(entity, giftId)) return false;
+    OrderedJson kept = OrderedJson::array();
+    for (const auto& g : entity["receivedGifts"]) {
+        if (textMember(g, "id") != giftId) kept.push_back(g);
+    }
+    if (kept.empty()) entity.erase("receivedGifts");
+    else entity["receivedGifts"] = kept;
+    return true;
+}
 
 GiftResult giveResource(CharacterDocument& giver, CharacterDocument& receiver, const std::string& resourceId, int amount) {
     GiftResult result;

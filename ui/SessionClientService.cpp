@@ -4,6 +4,7 @@
 #include "ui/SessionClientService.h"
 #include "ui/SessionService.h"
 #include "ui/DeviceIdentity.h"
+#include "core/ruleset/dnd5e/live/DmChallenge.h"
 #include "ui/RulesetService.h"
 #include <set>
 #include <QJsonObject>
@@ -13,6 +14,7 @@
 #include <QSaveFile>
 
 #include "core/ruleset/dnd5e/live/SessionHost.h"
+#include "core/io/JsonParse.h"
 
 #include <QJSEngine>
 #include <QJsonDocument>
@@ -36,13 +38,23 @@ QVariantMap toMap(const OrderedJson& json) { return QJsonDocument::fromJson(QByt
 QVariantList toList(const OrderedJson& json) { return QJsonDocument::fromJson(QByteArray::fromStdString(json.dump())).toVariant().toList(); }
 
 QSettings& settings() {
-    static QSettings s(QStringLiteral("Grimoire"), QStringLiteral("Grimoire"));
+    static QSettings s;
     return s;
 }
 
 constexpr int kMaxRetries = 40;
 constexpr int kMaxRetryDelayMs = 15000;
 constexpr int kTakeoverGraceMs = 5000;   // the host gone this long: the co-host takes over and the others follow it (CONTRACTS.md "The takeover")
+
+const QString kEnded = QStringLiteral("The host ended the session.");
+constexpr qint64 kMaxLookBytes = 1 << 20;   // an answer to a look larger than this is no room's: without it a look would read without end
+
+// a connection's trouble in words; Qt's own text for the rare rest
+QString socketTrouble(QAbstractSocket::SocketError error, const QString& qtText) {
+    if (error == QAbstractSocket::RemoteHostClosedError) return QStringLiteral("The room closed the connection. Trying again…");
+    if (error == QAbstractSocket::ConnectionRefusedError) return QStringLiteral("Nothing answers at the room's address: it may have closed.");
+    return qtText;
+}
 
 } // namespace
 
@@ -83,11 +95,13 @@ void SessionClientService::rejoinAs(const QString& host, int port, const QString
 }
 
 void SessionClientService::join(const QString& host, int port, const QString& nickname, const QString& characterId) {
+    stopLookingBack();
     leaving_ = false;
     nowHosting_.clear();
     restoreHeldFor_.clear();
     restoreTrustedHost_.clear();
     blocked_ = false;
+    reached_ = false;
     retryCount_ = 0;
     error_.clear();
     // what a player types is the room code (as on the phone app), the host's address, or an address with a port: decoded, never looked up
@@ -116,6 +130,10 @@ void SessionClientService::join(const QString& host, int port, const QString& ni
     // which device this is and its key, so a DM can seal a session prep to it (decision 3)
     config.deviceId = deviceidentity::deviceId().toStdString();
     config.devicePublicKey = deviceidentity::publicKeyText().toStdString();
+    // the campaign's DM device proving its key to a room linked to the campaign: opened with this device's secret, never sent
+    config.answerDmChallenge = [](const std::string& box, const std::string& roomKey) {
+        return answerToDmChallenge(box, roomKey, deviceidentity::keyPair().secret);
+    };
     const QString opsPrefix = QStringLiteral("session/ops/%1:%2/").arg(host_).arg(port_);
     config.keptOpCounter = [opsPrefix](const std::string& session) { return settings().value(opsPrefix + QString::fromStdString(session), 0).toInt(); };
     config.keepOpCounter = [opsPrefix](const std::string& session, int counter) { settings().setValue(opsPrefix + QString::fromStdString(session), counter); };
@@ -161,7 +179,7 @@ void SessionClientService::readKept() {
     QFile in(path);
     if (!in.open(QIODevice::ReadOnly)) return;
     try {
-        kept_ = keptPrepsFromJson(OrderedJson::parse(in.readAll().toStdString()));
+        kept_ = keptPrepsFromJson(grimoire::parseJson(in.readAll().toStdString()));
     } catch (const std::exception&) {}
 }
 
@@ -184,7 +202,7 @@ void SessionClientService::openReceivedPreps() {
         if (!opened) continue;   // not sealed to this device, or changed on the way: dropped
         OrderedJson json;
         try {
-            json = OrderedJson::parse(opened->text);
+            json = grimoire::parseJson(opened->text);
         } catch (const std::exception&) {
             continue;
         }
@@ -201,7 +219,7 @@ QString SessionClientService::openPrepFile(const QUrl& file) {
     if (!in.open(QIODevice::ReadOnly)) return QStringLiteral("Could not open %1").arg(in.fileName());
     OrderedJson json;
     try {
-        json = OrderedJson::parse(in.readAll().toStdString());
+        json = grimoire::parseJson(in.readAll().toStdString());
     } catch (const std::exception&) {
         return QString::fromLatin1(kUnreadablePrep);
     }
@@ -218,13 +236,30 @@ QString SessionClientService::sendPrep(const QString& participantId, const QStri
     if (!peer_ || !connected()) return QStringLiteral("Not connected to a room.");
     if (envelope.isEmpty()) return QStringLiteral("This campaign's game has no DM side, so its session prep cannot be made.");
     const OrderedJson& view = peer_->view();
-    const auto key =
-        view.contains("devices") ? grimoire::sealed::key32FromBase64(textMember(view["devices"], participantId.toUtf8().constData())) : std::nullopt;
+    const std::string named = view.contains("devices") ? textMember(view["devices"], participantId.toUtf8().constData()) : std::string();
+    const auto key = named.empty() ? std::nullopt : grimoire::sealed::key32FromBase64(named);
     if (!key) return QStringLiteral("That device cannot receive a session prep.");
+    // trust on first use: the key this device was first sealed to is kept. A room that later names another one is not believed until the DM
+    // says the device was set up again, since a dishonest host could put its own key there, open the prep and pass it on.
+    const QString pinName = QStringLiteral("session/deviceKey/%1").arg(participantId);
+    const QString pinned = settings().value(pinName).toString();
+    if (!pinned.isEmpty() && pinned != qs(named)) {
+        return QStringLiteral("This device's key is not the one it had before, so the prep was not sent. If that device was set up again, accept its new "
+                              "key and send again; if not, the room may be reading what passes through it.");
+    }
+    if (pinned.isEmpty()) settings().setValue(pinName, qs(named));
     const std::string box = sealPrepToDevice(envelope.toStdString(), *key, deviceidentity::keyPair());
     sendFrame(peer_->buildOp(OrderedJson{{"kind", protocol::op::kDmSendPrep}, {"to", participantId.toStdString()}, {"sealed", box}}));
     emit changed();
     return QString();
+}
+
+void SessionClientService::trustNewDeviceKey(const QString& participantId) {
+    if (!peer_) return;
+    const OrderedJson& view = peer_->view();
+    const std::string named = view.contains("devices") ? textMember(view["devices"], participantId.toUtf8().constData()) : std::string();
+    if (named.empty()) return;
+    settings().setValue(QStringLiteral("session/deviceKey/%1").arg(participantId), qs(named));
 }
 
 QVariantList SessionClientService::receivedPreps() const {
@@ -279,7 +314,10 @@ QString SessionClientService::lastRefusal() const {
         return QStringLiteral(
             "The room did not take that: what it acts on has changed since this app last saw it. Look again, and repeat it if it still applies.");
     if (r == protocol::reason::kSessionEnded) return QStringLiteral("The room did not take that: the session has ended.");
+    if (r == protocol::reason::kCharacterTaken) return QStringLiteral("The room did not take that: another player in the room has that character.");
     if (r == protocol::reason::kSuggestionExists) return QStringLiteral("The room did not take that: that suggestion was already made.");
+    if (r == protocol::reason::kTooManySuggestions)
+        return QStringLiteral("The room did not take that: %1 of your rule suggestions are waiting for the DM already.").arg(kMaxWaitingSuggestions);
     if (r == protocol::reason::kRuleSuggestionsDisabled) return QStringLiteral("The room did not take that: this campaign does not take rule suggestions.");
     if (r == protocol::reason::kSequenceConsumed)
         return QStringLiteral("The room did not take that: it had already dealt with an action of that number. Leave the room and join again.");
@@ -300,11 +338,14 @@ void SessionClientService::open() {
         socket_->deleteLater();
     }
     buffer_.clear();
+    tryConnected_ = false;
+    refused_ = false;
     socket_ = new QTcpSocket(this);
     connect(socket_, &QTcpSocket::connected, this, [this] {
+        tryConnected_ = true;
+        reached_ = true;
         if (!peer_) return;
         peer_->connecting();
-        retryCount_ = 0;
         // the first packet goes as it is: a secure_hello, or the plain hello when this app does not seal. Everything after it goes through sendFrame.
         const std::string opening = peer_->openingFrame();
         socket_->write(QByteArray::fromStdString(opening) + '\n');
@@ -312,11 +353,28 @@ void SessionClientService::open() {
     });
     connect(socket_, &QTcpSocket::readyRead, this, &SessionClientService::onReadyRead);
     connect(socket_, &QTcpSocket::disconnected, this, &SessionClientService::onDisconnected);
-    connect(socket_, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError) {
-        if (socket_) error_ = socket_->errorString();
+    connect(socket_, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError e) {
+        // a closed socket never hides why the room turned this app away, or that its host ended the session
+        if (socket_ && !blocked_ && !sessionEnded() && !tryConnected_) return tryFailed(socketTrouble(e, socket_->errorString()));
+        // a room that turned this app away said why just before it closed: that stays, not the closed socket
+        if (socket_ && !blocked_ && (sessionEnded() || !refused_)) error_ = sessionEnded() ? kEnded : socketTrouble(e, socket_->errorString());
         emit changed();
     });
     socket_->connectToHost(host_, port_);
+    emit changed();
+}
+
+// A try that ended before it connected: no `disconnected` follows it, so the next try is scheduled here, once this app has been in the room
+// (a first join that finds nothing stops there: the code may be another room's).
+void SessionClientService::tryFailed(const QString& why) {
+    // closed at once: left to the next try, Windows still had it trying, and a room back in the meantime took a connection no one used
+    socket_->disconnect(this);
+    socket_->abort();
+    socket_->deleteLater();
+    socket_ = nullptr;
+    const bool again = reached_ && !leaving_;
+    error_ = again ? why + QStringLiteral(" Trying again…") : why;
+    if (again) scheduleRetry();   // which says "Could not stay connected to the room." once the tries are used up
     emit changed();
 }
 
@@ -330,9 +388,14 @@ void SessionClientService::onReadyRead() {
         if (line.isEmpty()) continue;
         for (const std::string& reply : peer_->onFrame(line.toStdString())) sendFrame(reply);
         openReceivedPreps();
-        if (!connected() && !peer_->lastError().empty()) error_ = qs(peer_->lastError());   // what the room said when it turned this app away
+        if (!connected() && !peer_->lastError().empty()) {   // what the room said when it turned this app away; asking again is the person's call
+            error_ = qs(peer_->lastError()) + QStringLiteral(" Press Join to try again.");
+            refused_ = true;
+        }
         if (peer_->broken()) return breakConnection();
     }
+    // let in: a later drop starts its tries afresh (a connection alone does not count, or a room that closes each one would be asked every second)
+    if (connected()) retryCount_ = 0;
     afterFrames();
     if (static_cast<size_t>(buffer_.size()) > kMaxFrameBytes) return tooMuch();
     if (peer_->token()) {
@@ -369,8 +432,10 @@ void SessionClientService::trustNewRoomKey() {
 
 void SessionClientService::onDisconnected() {
     if (peer_) peer_->closed();
+    if (sessionEnded()) error_ = kEnded;   // a phone that ends its room closes it too: no retry, and no co-host takes an ended room over
     emit changed();
-    if (!leaving_ && !blocked_) {
+    // a room that never welcomed this app (it is full, say) was never shown to it: there is no co-host of it to look for
+    if (!leaving_ && !blocked_ && !refused_ && !sessionEnded() && peer_ && !peer_->view().empty()) {
         if (!lostTimer_) {
             lostTimer_ = new QTimer(this);
             lostTimer_->setSingleShot(true);
@@ -383,7 +448,7 @@ void SessionClientService::onDisconnected() {
         if (peer_ && peer_->cohostAnnouncement()) grace = std::clamp(intMember(*peer_->cohostAnnouncement(), "graceSeconds", 5), 5, 60) * 1000;
         if (!lostTimer_->isActive()) lostTimer_->start(grace);
     }
-    if (!leaving_ && !blocked_) scheduleRetry();
+    if (!leaving_ && !blocked_ && !refused_ && !sessionEnded()) scheduleRetry();
 }
 
 void SessionClientService::scheduleRetry() {
@@ -405,6 +470,7 @@ void SessionClientService::scheduleRetry() {
 }
 
 void SessionClientService::disconnectFromRoom() {
+    stopLookingBack();
     leaving_ = true;
     if (lostTimer_) lostTimer_->stop();
     closeStandby();
@@ -423,6 +489,7 @@ void SessionClientService::disconnectFromRoom() {
 
 QString SessionClientService::status() const {
     if (!peer_) return QStringLiteral("Disconnected");
+    if (sessionEnded()) return kEnded;
     if (!connected() && !error_.isEmpty()) return error_;
     switch (peer_->status()) {
     case SessionPeerClient::Status::Connected: return QStringLiteral("Connected");
@@ -433,22 +500,24 @@ QString SessionClientService::status() const {
 
 bool SessionClientService::connected() const { return peer_ && peer_->status() == SessionPeerClient::Status::Connected; }
 
+bool SessionClientService::sessionEnded() const { return peer_ && flagMember(peer_->view(), "ended", false); }
+
 QString SessionClientService::roomName() const { return peer_ ? qs(textMember(peer_->view(), "roomName")) : QString(); }
 
 QVariantList SessionClientService::participants() const {
     QVariantList out;
     if (!peer_) return out;
-    const OrderedJson& ps = peer_->view().is_object() ? peer_->view().value("participants", OrderedJson::object()) : OrderedJson::object();
+    const OrderedJson& ps = objectOrEmpty(peer_->view(), "participants");
     if (!ps.is_object()) return out;
     for (auto it = ps.begin(); it != ps.end(); ++it) {
         const OrderedJson& p = it.value();
         bool isDm = false;
-        for (const auto& c : p.value("capabilities", OrderedJson::array()))
+        for (const auto& c : arrayOrEmpty(p, "capabilities"))
             if (c.is_string() && c.get<std::string>() == protocol::role::kDm) isDm = true;
         QVariantMap row;
         row["id"] = qs(it.key());
         row["nickname"] = qs(textMember(p, "nickname"));
-        row["connected"] = p.value("connected", false);
+        row["connected"] = flagMember(p, "connected", false);
         row["dm"] = isDm;
         row["self"] = it.key() == peerId();
         out << row;
@@ -463,17 +532,17 @@ QVariantMap SessionClientService::campaignPolicy() const {
 
 QVariantMap SessionClientService::activeEncounter() const {
     if (!peer_) return {};
-    const OrderedJson& encs = peer_->view().is_object() ? peer_->view().value("encounters", OrderedJson::object()) : OrderedJson::object();
+    const OrderedJson& encs = objectOrEmpty(peer_->view(), "encounters");
     if (!encs.is_object()) return {};
     for (auto it = encs.begin(); it != encs.end(); ++it) {
-        if (it.value().value("active", false)) return toMap(it.value());
+        if (flagMember(it.value(), "active", false)) return toMap(it.value());
     }
     return {};
 }
 
 QVariantList SessionClientService::sessionLog() const {
     if (!peer_) return {};
-    const OrderedJson& log = peer_->view().is_object() ? peer_->view().value("sessionLog", OrderedJson::array()) : OrderedJson::array();
+    const OrderedJson& log = arrayOrEmpty(peer_->view(), "sessionLog");
     QVariantList out = toList(log);
     std::reverse(out.begin(), out.end());
     return out;
@@ -482,7 +551,7 @@ QVariantList SessionClientService::sessionLog() const {
 QVariantList SessionClientService::pendingRequests() const {
     QVariantList out;
     if (!peer_) return out;
-    const OrderedJson& requests = peer_->view().is_object() ? peer_->view().value("requests", OrderedJson::object()) : OrderedJson::object();
+    const OrderedJson& requests = objectOrEmpty(peer_->view(), "requests");
     if (!requests.is_object()) return out;
     const std::string me = peerId();
     for (auto it = requests.begin(); it != requests.end(); ++it) {
@@ -492,8 +561,8 @@ QVariantList SessionClientService::pendingRequests() const {
         QVariantMap row;
         row["id"] = qs(it.key());
         row["label"] = qs(textMember(r, "label"));
-        row["originalChanges"] = toList(r.value("original", OrderedJson::array()));
-        row["stale"] = !r.value("staleAgainst", OrderedJson()).is_null();
+        row["originalChanges"] = toList(arrayOrEmpty(r, "original"));
+        row["stale"] = !memberOrNull(r, "staleAgainst").is_null();
         out << row;
     }
     return out;
@@ -502,7 +571,7 @@ QVariantList SessionClientService::pendingRequests() const {
 QVariantList SessionClientService::resolvedRequests() const {
     QVariantList out;
     if (!peer_) return out;
-    const OrderedJson& requests = peer_->view().is_object() ? peer_->view().value("requests", OrderedJson::object()) : OrderedJson::object();
+    const OrderedJson& requests = objectOrEmpty(peer_->view(), "requests");
     if (!requests.is_object()) return out;
     const std::string me = peerId();
     for (auto it = requests.begin(); it != requests.end(); ++it) {
@@ -514,8 +583,8 @@ QVariantList SessionClientService::resolvedRequests() const {
         row["id"] = qs(it.key());
         row["label"] = qs(textMember(r, "label"));
         row["status"] = qs(status);
-        row["originalChanges"] = toList(r.value("original", OrderedJson::array()));
-        row["finalApplied"] = toList(r.value("finalApplied", OrderedJson::array()));
+        row["originalChanges"] = toList(arrayOrEmpty(r, "original"));
+        row["finalApplied"] = toList(arrayOrEmpty(r, "finalApplied"));
         out << row;
     }
     return out;
@@ -523,16 +592,16 @@ QVariantList SessionClientService::resolvedRequests() const {
 
 QVariantMap SessionClientService::persona() const {
     if (!peer_) return QVariantMap{{"enabled", false}};
-    const OrderedJson& characters = peer_->view().is_object() ? peer_->view().value("characters", OrderedJson::object()) : OrderedJson::object();
+    const OrderedJson& characters = objectOrEmpty(peer_->view(), "characters");
     const OrderedJson& mine = characters.is_object() ? characters.value(peerId(), OrderedJson()) : OrderedJson();
-    if (!mine.is_object() || !mine.value("persona", OrderedJson()).is_object()) return QVariantMap{{"enabled", false}};
+    if (!mine.is_object() || !memberOrNull(mine, "persona").is_object()) return QVariantMap{{"enabled", false}};
     return toMap(mine["persona"]);
 }
 
 QVariantList SessionClientService::pendingRewards() const {
     QVariantList out;
     if (!peer_) return out;
-    const OrderedJson& rewards = peer_->view().is_object() ? peer_->view().value("rewards", OrderedJson::object()) : OrderedJson::object();
+    const OrderedJson& rewards = objectOrEmpty(peer_->view(), "rewards");
     if (!rewards.is_object()) return out;
     for (auto it = rewards.begin(); it != rewards.end(); ++it) {
         if (textMember(it.value(), "status") != "PENDING") continue;
@@ -546,7 +615,7 @@ QVariantList SessionClientService::pendingRewards() const {
 QVariantList SessionClientService::resolvedRewards() const {
     QVariantList out;
     if (!peer_) return out;
-    const OrderedJson& rewards = peer_->view().is_object() ? peer_->view().value("rewards", OrderedJson::object()) : OrderedJson::object();
+    const OrderedJson& rewards = objectOrEmpty(peer_->view(), "rewards");
     if (!rewards.is_object()) return out;
     for (auto it = rewards.begin(); it != rewards.end(); ++it) {
         if (textMember(it.value(), "status") == "PENDING") continue;
@@ -560,7 +629,7 @@ QVariantList SessionClientService::resolvedRewards() const {
 QVariantList SessionClientService::mySuggestions() const {
     QVariantList out;
     if (!peer_) return out;
-    const OrderedJson& suggestions = peer_->view().is_object() ? peer_->view().value("ruleSuggestions", OrderedJson::object()) : OrderedJson::object();
+    const OrderedJson& suggestions = objectOrEmpty(peer_->view(), "ruleSuggestions");
     if (!suggestions.is_object()) return out;
     for (auto it = suggestions.begin(); it != suggestions.end(); ++it) {
         QVariantMap row = toMap(it.value());
@@ -581,7 +650,7 @@ void SessionClientService::respondModify(const QString& requestId, const QVarian
     const QByteArray bytes = QJsonDocument::fromVariant(modifiedChanges).toJson(QJsonDocument::Compact);
     OrderedJson changes;
     try {
-        changes = OrderedJson::parse(bytes.toStdString());
+        changes = grimoire::parseJson(bytes.toStdString());
     } catch (const std::exception&) {
         return;
     }
@@ -613,7 +682,7 @@ void SessionClientService::afterFrames() {
         } else if (restoreHeldFor_.isEmpty()) {
             // a player's device hosts now: what the DM hid stays here until the DM says otherwise
             for (auto it = peer_->view()["participants"].begin(); it != peer_->view()["participants"].end(); ++it)
-                for (const auto& c : it->value("capabilities", OrderedJson::array()))
+                for (const auto& c : arrayOrEmpty(*it, "capabilities"))
                     if (c == protocol::role::kHost) restoreHeldFor_ = QString::fromStdString(textMember(*it, "nickname"));
             if (restoreHeldFor_.isEmpty()) restoreHeldFor_ = QStringLiteral("another device");
         }
@@ -663,10 +732,11 @@ void SessionClientService::closeStandby() {
 // the host is gone and has not come back: the co-host starts the room again here; anyone else goes where the room said its co-host is
 void SessionClientService::onHostLost() {
     const OrderedJson view = peer_->view();
-    const OrderedJson& me = view["participants"][peerId()];
+    const OrderedJson& participants = memberOrNull(view, "participants");
+    const OrderedJson& me = memberOrNull(participants, peerId().c_str());
     QStringList keep;
     bool cohost = false;
-    for (const auto& c : me.value("capabilities", OrderedJson::array())) {
+    for (const auto& c : arrayOrEmpty(me, "capabilities")) {
         if (c == protocol::role::kCohost) cohost = true;
         if (c == protocol::role::kDm || c == protocol::role::kPlayer) keep << QString::fromStdString(c.get<std::string>());
     }
@@ -677,13 +747,24 @@ void SessionClientService::onHostLost() {
         standby_ = nullptr;   // the room's now
         listener->disconnect(this);
         const QString id = QString::fromStdString(peerId()), nickname = nickname_;
+        const OldRoom old{host_, port_, textMember(replica.state, "sessionId"), peerId(), nickname_, characterId_};
         disconnectFromRoom();
-        if (!SessionService::instance().takeOver(replica, seed, listener, id, nickname, keep)) listener->deleteLater();
+        if (!SessionService::instance().takeOver(replica, seed, listener, id, nickname, keep)) {
+            listener->deleteLater();
+            return;
+        }
+        oldRoom_ = old;
+        if (!lookBackTimer_) {
+            lookBackTimer_ = new QTimer(this);
+            lookBackTimer_->setInterval(10000);   // followers arrive within seconds; a host that was only away is seen back at the next look
+            connect(lookBackTimer_, &QTimer::timeout, this, &SessionClientService::lookBack);
+        }
+        lookBackTimer_->start();
         return;
     }
     const auto announced = peer_->cohostAnnouncement();
     if (!announced) return;   // no co-host was announced: keep trying the host
-    nowHosting_ = QString::fromStdString(textMember(view["participants"][textMember(*announced, "participantId")], "nickname"));
+    nowHosting_ = QString::fromStdString(textMember(memberOrNull(participants, textMember(*announced, "participantId").c_str()), "nickname"));
     if (keep.contains(QString::fromLatin1(protocol::role::kDm))) {
         restoreOnWelcome_ = view;   // the DM brings back what the new room was never shown
         restoreTrustedHost_ = trustedRestoreHost(view, textMember(*announced, "participantId"));   // by itself only to a DM it knew
@@ -697,6 +778,67 @@ void SessionClientService::onHostLost() {
     port_ = where->second;
     open();
     emit changed();
+}
+
+// A co-host left alone in the room it took over looks whether the old host is back where it joined (CONTRACTS.md "The takeover", point 7): over a
+// sealed connection that must show the key this app kept for that address, since the session id it compares is no secret. The same session there,
+// not ended: that host was only away, and this app closes its room and goes back as the participant it was. What changed in its room alone stays behind.
+void SessionClientService::lookBack() {
+    SessionService& room = SessionService::instance();
+    if (!oldRoom_ || !room.running() || !room.tookOver()) return stopLookingBack();   // that room was closed: nothing to step down from
+    endLook();   // a look still unanswered since the last one is given up
+    const QString knownKey = settings().value(QStringLiteral("session/roomKey/%1:%2").arg(oldRoom_->host).arg(oldRoom_->port)).toString();
+    // someone followed it here: this room goes on. No key kept: nothing to know that room by (a co-host is only ever made in a sealed room)
+    if (room.connected() > 0 || knownKey.isEmpty()) return;
+    SessionPeerClient::Config config;
+    config.peekOnly = true;
+    config.knownRoomKey = knownKey.toStdString();
+    lookPeer_ = std::make_unique<SessionPeerClient>(config);
+    look_ = new QTcpSocket(this);
+    connect(look_, &QTcpSocket::connected, this, [this] {
+        lookPeer_->connecting();
+        look_->write(QByteArray::fromStdString(lookPeer_->openingFrame()) + '\n');
+    });
+    connect(look_, &QTcpSocket::readyRead, this, [this] {
+        while (look_->canReadLine()) {
+            for (const auto& reply : lookPeer_->onFrame(look_->readLine().trimmed().toStdString())) {
+                const std::string out = lookPeer_->wire(reply);
+                if (!out.empty()) look_->write(QByteArray::fromStdString(out) + '\n');
+            }
+            if (lookPeer_->broken()) return endLook();   // not the room this app knew
+            if (const auto& answer = lookPeer_->peekAnswer()) {
+                const bool back = textMember(*answer, "sessionId") == oldRoom_->sessionId && !flagMember(*answer, "ended", false);
+                endLook();
+                if (back && SessionService::instance().connected() == 0) {
+                    const OldRoom old = *oldRoom_;
+                    SessionService::instance().closeForGood();
+                    participantIdOverride_ = old.participantId;   // as the participant it was there, with the token kept for that address
+                    restoreOnWelcome_.reset();
+                    join(old.host, old.port, old.nickname, old.characterId);
+                }
+                return;
+            }
+        }
+        if (look_->bytesAvailable() > kMaxLookBytes) endLook();
+    });
+    connect(look_, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError) { endLook(); });
+    look_->connectToHost(oldRoom_->host, static_cast<quint16>(oldRoom_->port));
+}
+
+void SessionClientService::endLook() {
+    if (look_) {
+        look_->disconnect(this);
+        look_->abort();
+        look_->deleteLater();
+        look_ = nullptr;
+    }
+    lookPeer_.reset();
+}
+
+void SessionClientService::stopLookingBack() {
+    oldRoom_.reset();
+    if (lookBackTimer_) lookBackTimer_->stop();
+    endLook();
 }
 
 void SessionClientService::setReadyToTakeOver(bool ready) {
@@ -748,7 +890,7 @@ void SessionClientService::reportCharacter(const QVariantMap& report) {
     const QByteArray bytes = QJsonDocument::fromVariant(summary).toJson(QJsonDocument::Compact);
     OrderedJson json;
     try {
-        json = OrderedJson::parse(bytes.toStdString());
+        json = grimoire::parseJson(bytes.toStdString());
     } catch (const std::exception&) {
         return;
     }

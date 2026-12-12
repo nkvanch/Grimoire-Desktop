@@ -1,18 +1,19 @@
-// CharacterViewModel, creation: what the Builder offers, point buy and rolls, the draft and its saved copy, and the detail of each option.
+// Making a character (CharacterCreation.h): what the Builder offers and the rules it works by, a new or sample character, and the draft the
+// Builder works on with its saved copy.
+#include "ui/CharacterCreation.h"
 #include "ui/CharacterViewModelParts.h"
 #include "core/io/JsonMembers.h"
-#include "ui/CampaignViewModel.h"
 
 using namespace grimoire;
 
-// ── a new character ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+CharacterCreation::CharacterCreation(CharacterViewModel& vm) : QObject(&vm), vm_(vm) {}
 
-QVariantList CharacterViewModel::creationRulesets() const {
+QVariantList CharacterCreation::creationRulesets() const {
     // the rulesets a character can be made in (declared) that have the content to make one
     QVariantList out;
     for (const QVariant& declared : RulesetService::instance().playable()) {
         const QVariantMap row = declared.toMap();
-        if (content().classesFor(row.value("id").toString().toStdString()).empty()) continue;
+        if (vm_.content().classesFor(row.value("id").toString().toStdString()).empty()) continue;
         out.push_back(row);
     }
     return out;
@@ -235,7 +236,7 @@ QString abilityBonusText(const OrderedJson& record) {
 
 } // namespace
 
-QVariantMap CharacterViewModel::creationOptions(const QString& rulesetId) const {
+QVariantMap CharacterCreation::creationOptions(const QString& rulesetId) const {
     const std::string ruleset = rulesetId.toStdString();
     auto nameOf = [](const OrderedJson& record, const std::string& id) {
         return record.contains("name") && record["name"].is_string() ? QString::fromStdString(record["name"].get<std::string>()) : prettify(id);
@@ -244,7 +245,7 @@ QVariantMap CharacterViewModel::creationOptions(const QString& rulesetId) const 
     // where it comes from: the person's own, the SRD, or content outside the SRD
     const bool is2024 = ruleset == "dnd5e-2024";
     auto sourceOf = [&](const char* type, const OrderedJson& record, const std::string& id) {
-        if (content().isHomebrew(type, id)) return QStringLiteral("Homebrew");
+        if (vm_.content().isHomebrew(type, id)) return QStringLiteral("Homebrew");
         const bool flaggedOut = record.is_object() && record.contains("srd") && record["srd"].is_boolean() && !record["srd"].get<bool>();
         const bool packOutside = record.is_object() && record.contains("provenance") && record["provenance"].is_object() &&
                                  textMember(record["provenance"], "sourceId").find("non-srd") != std::string::npos;
@@ -274,8 +275,8 @@ QVariantMap CharacterViewModel::creationOptions(const QString& rulesetId) const 
         }
         return QString();
     };
-    for (const OrderedJson* r : content().recordsFor("race", ruleset)) {
-        const std::string id = r->value("id", std::string());
+    for (const OrderedJson* r : vm_.content().recordsFor("race", ruleset)) {
+        const std::string id = textMember(*r, "id");
         species.push_back(QVariantMap{
             {"id", QString::fromStdString(id)},
             {"name", nameOf(*r, id)},
@@ -285,10 +286,10 @@ QVariantMap CharacterViewModel::creationOptions(const QString& rulesetId) const 
             {"imageUri", pictureIn(*r, "imageUri")},
             {"traits", featureNameList(*r)},
             {"bonusAbilities", bonusAbilityList(*r)},
-            {"hasSubraces", !content().subracesOf(id).empty() || (r->contains("subraces") && (*r)["subraces"].is_array() && !(*r)["subraces"].empty())}});
+            {"hasSubraces", !vm_.content().subracesOf(id).empty() || (r->contains("subraces") && (*r)["subraces"].is_array() && !(*r)["subraces"].empty())}});
     }
-    for (const OrderedJson* r : content().recordsFor("background", ruleset)) {
-        const std::string id = r->value("id", std::string());
+    for (const OrderedJson* r : vm_.content().recordsFor("background", ruleset)) {
+        const std::string id = textMember(*r, "id");
         backgrounds.push_back(QVariantMap{{"id", QString::fromStdString(id)},
                                           {"name", nameOf(*r, id)},
                                           {"summary", firstDescription(*r)},
@@ -303,14 +304,14 @@ QVariantMap CharacterViewModel::creationOptions(const QString& rulesetId) const 
                                            }()
                                                                                                                              : QStringList()}});
     }
-    for (const OrderedJson* c : content().classesFor(ruleset)) {
-        const std::string id = c->value("id", std::string());
+    for (const OrderedJson* c : vm_.content().classesFor(ruleset)) {
+        const std::string id = textMember(*c, "id");
         const OrderedJson progression = classProgression(*c);
         int hitDie = 0;
         const int subclassLevel = subclassUnlockLevel(*c);
         if (progression.contains("entries") && progression["entries"].is_array()) {
             for (const auto& entry : progression["entries"]) {
-                if (hitDie == 0 && entry.value("level", 0) == 1) hitDie = entry.value("hpDie", 0);
+                if (hitDie == 0 && intMember(entry, "level") == 1) hitDie = intMember(entry, "hpDie");
             }
         }
         QStringList saves;
@@ -339,10 +340,10 @@ QVariantMap CharacterViewModel::creationOptions(const QString& rulesetId) const 
     return QVariantMap{{"species", species}, {"classes", classes}, {"backgrounds", backgrounds}};
 }
 
-QVariantList CharacterViewModel::subracesFor(const QString& raceId) const {
+QVariantList CharacterCreation::subracesFor(const QString& raceId) const {
     QVariantList out;
-    for (const OrderedJson* sr : content().subracesOf(raceId.toStdString())) {
-        const std::string id = sr->value("id", std::string());
+    for (const OrderedJson* sr : vm_.content().subracesOf(raceId.toStdString())) {
+        const std::string id = textMember(*sr, "id");
         const QString name = sr->contains("name") && (*sr)["name"].is_string() ? QString::fromStdString((*sr)["name"].get<std::string>()) : prettify(id);
         // what it gives, for the Builder to show under the choice: the ability bonuses and each trait with its text
         QVariantList traits;
@@ -360,10 +361,10 @@ QVariantList CharacterViewModel::subracesFor(const QString& raceId) const {
     return out;
 }
 
-QVariantList CharacterViewModel::subclassesFor(const QString& classId) const {
+QVariantList CharacterCreation::subclassesFor(const QString& classId) const {
     QVariantList out;
-    for (const OrderedJson* sub : content().subclassesOf(classId.toStdString())) {
-        const std::string id = sub->value("id", std::string());
+    for (const OrderedJson* sub : vm_.content().subclassesOf(classId.toStdString())) {
+        const std::string id = textMember(*sub, "id");
         const QString name = sub->contains("name") && (*sub)["name"].is_string() ? QString::fromStdString((*sub)["name"].get<std::string>()) : prettify(id);
         // what it gives, as the first few features it grants by name: enough to tell the subclasses apart in a list
         QStringList features;
@@ -382,86 +383,11 @@ QVariantList CharacterViewModel::subclassesFor(const QString& classId) const {
     return out;
 }
 
-grimoire::ContentAsk CharacterViewModel::campaignAsk() const {
-    const auto allowAll = [](const std::string&, const std::string&) { return ContentPermission{}; };
-    if (!document_ || !ContentService::instance().library()) return allowAll;
-    const QString path = LiveSession::campaignsPath();
-    if (path.isEmpty()) return allowAll;
-    QFile in(path);
-    if (!in.open(QIODevice::ReadOnly)) return allowAll;
-    try {
-        CampaignBook book = CampaignBook::fromJson(OrderedJson::parse(in.readAll().toStdString()));
-        auto installed = ContentService::instance().library()->listInstalledPackages();
-        if (drafting_ && !creationCampaignId_.isEmpty()) {
-            return [book, installed, campaign = creationCampaignId_.toStdString()](const std::string& type, const std::string& id) {
-                return contentPermissionInCampaign(book, installed, campaign, type, id);
-            };
-        }
-        return [book, installed, character = document_->id()](const std::string& type, const std::string& id) {
-            return contentPermissionFor(book, installed, character, type, id);
-        };
-    } catch (const std::exception&) {
-        return allowAll;   // an unreadable campaign file asks nothing
-    }
-}
-
-grimoire::ContentPermission CharacterViewModel::campaignPermission(const std::string& type, const std::string& id) const { return campaignAsk()(type, id); }
-
-QObject* CharacterViewModel::campaigns() const { return campaigns_; }
-void CharacterViewModel::setCampaigns(QObject* campaigns) {
-    campaigns_ = qobject_cast<CampaignViewModel*>(campaigns);
-    emit changed();
-}
-
-QString CharacterViewModel::recordName(const std::string& type, const std::string& id) const {
-    const std::string ruleset = document_ ? textMember(document_->entity(), "rulesetId") : std::string();
-    const OrderedJson* record = type == "spell"   ? content().findSpell(id, ruleset)
-                                : type == "feat"  ? content().findFeat(id, ruleset)
-                                : type == "class" ? content().findClass(id)
-                                : type == "item"  ? content().find(id)
-                                                  : content().findRecord(type, id);
-    return record ? QString::fromStdString(textMember(*record, "name", id)) : QString::fromStdString(id);
-}
-
-void CharacterViewModel::noteNotAllowed(const grimoire::ContentPermission& permission, const QString& contentName) {
-    if (permission.allowed) return;
-    message_ += (message_.isEmpty() ? QString() : QStringLiteral(" ")) + QStringLiteral("Not allowed by %1").arg(QString::fromStdString(permission.message));
-    if (drafting_ || !campaigns_ || !document_) return;
-    message_ += QStringLiteral(" The campaign's session log says so.");
-    const QString line =
-        QStringLiteral("%1 took %2, which this campaign's package rules do not allow.").arg(QString::fromStdString(document_->name()), contentName);
-    for (const auto& id : permission.campaignIds) campaigns_->addSessionLogEntry(QString::fromStdString(id), QStringLiteral("note"), line);
-}
-
-QVariantList CharacterViewModel::roomPolicyIssues(const QString& characterId, const QVariantMap& roomPolicy) const {
-    QVariantList out;
-    if (roomPolicy.isEmpty() || !store_ || !ContentService::instance().library()) return out;
-    const auto text = store_->load(characterId.toStdString());
-    if (!text) return out;
-    auto parsed = CharacterDocument::parse(*text);
-    if (!parsed.ok()) return out;
-    const OrderedJson policy = OrderedJson::parse(QJsonDocument::fromVariant(roomPolicy).toJson(QJsonDocument::Compact).toStdString());
-    const OrderedJson issues = grimoire::roomPolicyIssues(parsed.document->entity(), policy, ContentService::instance().library()->listInstalledPackages());
-    for (const auto& i : issues) {
-        QVariantMap row = toVariant(i).toMap();
-        row["name"] =
-            QString::fromStdString(heldRecordName(content(), textMember(parsed.document->entity(), "rulesetId"), textMember(i, "type"), textMember(i, "id")));
-        out << row;
-    }
-    return out;
-}
-
-void CharacterViewModel::setCreationCampaign(const QString& campaignId) {
-    if (creationCampaignId_ == campaignId) return;
-    creationCampaignId_ = campaignId;
-    refresh();
-}
-
 namespace {
 
-// what a set of house rules changes from the book, most telling first, for the Builder's card ("Ability scores up to 30 · Hit points rolled")
-QString houseRuleSummary(const EffectiveRules& r) {
-    const EffectiveRules book;
+// what a set of house rules changes from the book, most telling first, for the Builder's card ("Ability scores up to 30 · Hit points rolled");
+// `book` is the same edition with no house rules (a 2024 long rest already gives back every hit die)
+QString houseRuleSummary(const EffectiveRules& r, const EffectiveRules& book) {
     QStringList bits;
     if (r.maxAbilityScore != book.maxAbilityScore)
         bits << (r.maxAbilityScore ? QStringLiteral("Ability scores up to %1").arg(*r.maxAbilityScore) : QStringLiteral("No cap on ability scores"));
@@ -480,7 +406,7 @@ QString houseRuleSummary(const EffectiveRules& r) {
     else if (r.asiMode == "both") bits << QStringLiteral("Improvements give scores and a feat");
     if (!r.allowMulticlass) bits << QStringLiteral("One class only");
     else if (!r.multiclassPrerequisites) bits << QStringLiteral("Any class may be added");
-    if (r.fullHitDiceOnLongRest) bits << QStringLiteral("All hit dice back on a long rest");
+    if (r.fullHitDiceOnLongRest && !book.fullHitDiceOnLongRest) bits << QStringLiteral("All hit dice back on a long rest");
     if (r.deathSavesPersist) bits << QStringLiteral("Death save failures carry over");
     if (r.lockPlayerFreeEdit) bits << QStringLiteral("Free Edit locked");
     return bits.isEmpty() ? QStringLiteral("Nothing changed from the book") : bits.join(QStringLiteral(" · "));
@@ -488,22 +414,23 @@ QString houseRuleSummary(const EffectiveRules& r) {
 
 } // namespace
 
-QVariantList CharacterViewModel::creationProfiles(const QString& rulesetId) const {
+QVariantList CharacterCreation::creationProfiles(const QString& rulesetId) const {
     QVariantList out;
-    const std::vector<RuleProfile> profiles = allRuleProfiles();
+    const std::vector<RuleProfile> profiles = vm_.allRuleProfiles();
     for (const auto& p : profiles) {
         if (!isRuleProfileCompatible(p, rulesetId.toStdString())) continue;
-        const EffectiveRules rules = effectiveRulesFor(p.id, rulesetId.toStdString(), profiles, hpMode_.toStdString());
+        const EffectiveRules rules = effectiveRulesFor(p.id, rulesetId.toStdString(), profiles, vm_.rules_->hpMode().toStdString());
         out.push_back(QVariantMap{{"id", QString::fromStdString(p.id)},
                                   {"name", QString::fromStdString(p.name)},
                                   {"preset", isPresetProfileId(p.id)},
-                                  {"summary", houseRuleSummary(rules)}});
+                                  {"summary", houseRuleSummary(rules, effectiveRulesFor(std::string(), rulesetId.toStdString(), {}, "fixed"))}});
     }
     return out;
 }
 
-QVariantMap CharacterViewModel::pointBuyFor(const QString& profileId, const QString& rulesetId) const {
-    const PointBuyConfig config = effectiveRulesFor(profileId.toStdString(), rulesetId.toStdString(), allRuleProfiles(), hpMode_.toStdString()).pointBuy;
+QVariantMap CharacterCreation::pointBuyFor(const QString& profileId, const QString& rulesetId) const {
+    const PointBuyConfig config =
+        effectiveRulesFor(profileId.toStdString(), rulesetId.toStdString(), vm_.allRuleProfiles(), vm_.rules_->hpMode().toStdString()).pointBuy;
     QVariantMap costs;
     for (const auto& [score, cost] : config.costs) costs.insert(QString::number(score), cost);
     return QVariantMap{{"budget", config.budget}, {"minimum", config.minimum}, {"maximum", config.maximum}, {"costs", costs}};
@@ -525,32 +452,35 @@ QVariantMap scoreVariantsOf(const std::map<std::string, int>& scores) {
 
 } // namespace
 
-int CharacterViewModel::abilityModifierOf(int score) const { return abilityModifier(score); }
+int CharacterCreation::abilityModifierOf(int score) const { return abilityModifier(score); }
 
-int CharacterViewModel::hitPointEstimate(int hitDie, int level, int abilityScore, const QString& profileId, const QString& rulesetId) const {
-    const EffectiveRules rules = effectiveRulesFor(profileId.toStdString(), rulesetId.toStdString(), allRuleProfiles(), hpMode_.toStdString());
+int CharacterCreation::hitPointEstimate(int hitDie, int level, int abilityScore, const QString& profileId, const QString& rulesetId) const {
+    const EffectiveRules rules = effectiveRulesFor(profileId.toStdString(), rulesetId.toStdString(), vm_.allRuleProfiles(), vm_.rules_->hpMode().toStdString());
     return estimateHitPoints(hitDie, level, abilityModifier(abilityScore), rules.hpMode);
 }
 
-QVariantMap CharacterViewModel::pointBuyStart(const QString& profileId, const QString& rulesetId) const {
-    const PointBuyConfig config = effectiveRulesFor(profileId.toStdString(), rulesetId.toStdString(), allRuleProfiles(), hpMode_.toStdString()).pointBuy;
+QVariantMap CharacterCreation::pointBuyStart(const QString& profileId, const QString& rulesetId) const {
+    const PointBuyConfig config =
+        effectiveRulesFor(profileId.toStdString(), rulesetId.toStdString(), vm_.allRuleProfiles(), vm_.rules_->hpMode().toStdString()).pointBuy;
     return scoreVariantsOf(minimumPointBuyScores(config));
 }
 
-QVariantMap CharacterViewModel::pointBuyStatus(const QVariantMap& scores, const QString& profileId, const QString& rulesetId) const {
-    const PointBuyConfig config = effectiveRulesFor(profileId.toStdString(), rulesetId.toStdString(), allRuleProfiles(), hpMode_.toStdString()).pointBuy;
+QVariantMap CharacterCreation::pointBuyStatus(const QVariantMap& scores, const QString& profileId, const QString& rulesetId) const {
+    const PointBuyConfig config =
+        effectiveRulesFor(profileId.toStdString(), rulesetId.toStdString(), vm_.allRuleProfiles(), vm_.rules_->hpMode().toStdString()).pointBuy;
     const PointBuyResult result = validatePointBuy(scoresOf(scores), config);
     return QVariantMap{{"valid", result.valid}, {"spent", result.spent}, {"remaining", result.remaining}, {"reason", QString::fromStdString(result.reason)}};
 }
 
-QVariantMap CharacterViewModel::pointBuyStep(const QVariantMap& scores, const QString& ability, int delta, const QString& profileId,
-                                             const QString& rulesetId) const {
-    const PointBuyConfig config = effectiveRulesFor(profileId.toStdString(), rulesetId.toStdString(), allRuleProfiles(), hpMode_.toStdString()).pointBuy;
+QVariantMap CharacterCreation::pointBuyStep(const QVariantMap& scores, const QString& ability, int delta, const QString& profileId,
+                                            const QString& rulesetId) const {
+    const PointBuyConfig config =
+        effectiveRulesFor(profileId.toStdString(), rulesetId.toStdString(), vm_.allRuleProfiles(), vm_.rules_->hpMode().toStdString()).pointBuy;
     return scoreVariantsOf(adjustPointBuy(scoresOf(scores), ability.toStdString(), delta, config));
 }
 
-QVariantMap CharacterViewModel::creationRules(const QString& profileId, const QString& rulesetId) const {
-    const EffectiveRules rules = effectiveRulesFor(profileId.toStdString(), rulesetId.toStdString(), allRuleProfiles(), hpMode_.toStdString());
+QVariantMap CharacterCreation::creationRules(const QString& profileId, const QString& rulesetId) const {
+    const EffectiveRules rules = effectiveRulesFor(profileId.toStdString(), rulesetId.toStdString(), vm_.allRuleProfiles(), vm_.rules_->hpMode().toStdString());
     return QVariantMap{{"featAtCreation", rules.featAtCreation},
                        {"featsEnabled", rules.featsEnabled},
                        {"freeFeat", rules.featAtCreation && rules.featsEnabled},
@@ -560,13 +490,13 @@ QVariantMap CharacterViewModel::creationRules(const QString& profileId, const QS
                        {"maxAbilityScore", rules.maxAbilityScore ? QVariant(*rules.maxAbilityScore) : QVariant::fromValue(nullptr)}};   // null: no cap
 }
 
-QVariantList CharacterViewModel::rollAbilityScores() {
+QVariantList CharacterCreation::rollAbilityScores() {
     QVariantList out;
-    for (int value : rollAbilityScoreSet(rng_)) out.push_back(value);   // this window's own generator, so a roll is not meant to repeat
+    for (int value : rollAbilityScoreSet(vm_.rng_)) out.push_back(value);   // this window's own generator, so a roll is not meant to repeat
     return out;
 }
 
-bool CharacterViewModel::rollSetValid(const QVariantMap& scores, const QVariantList& rolled) const {
+bool CharacterCreation::rollSetValid(const QVariantMap& scores, const QVariantList& rolled) const {
     std::map<std::string, int> have;
     for (auto it = scores.begin(); it != scores.end(); ++it) have[it.key().toStdString()] = it.value().toInt();
     std::vector<int> want;
@@ -574,11 +504,7 @@ bool CharacterViewModel::rollSetValid(const QVariantMap& scores, const QVariantL
     return rolledScoresMatch(have, want);
 }
 
-QString CharacterViewModel::createNew(const QVariantMap& values) { return makeFrom(values, false); }
-
-QString CharacterViewModel::beginDraft(const QVariantMap& values) { return makeFrom(values, true); }
-
-CharacterSpec CharacterViewModel::specFrom(const QVariantMap& values) const {
+CharacterSpec creationSpecFrom(const QVariantMap& values) {
     CharacterSpec spec;
     spec.id = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
     spec.name = values.value("name").toString().trimmed().toStdString();
@@ -602,141 +528,25 @@ CharacterSpec CharacterViewModel::specFrom(const QVariantMap& values) const {
     return spec;
 }
 
-QVariantList CharacterViewModel::creationLevels(const QVariantMap& values) const {
+QVariantList CharacterCreation::creationLevels(const QVariantMap& values) const {
     QVariantList out;
-    const OrderedJson plan = describeCreationLevelsUnderProfile(specFrom(values), values.value("ruleProfileId").toString().toStdString(), allRuleProfiles(),
-                                                                hpMode_.toStdString(), content());
+    const OrderedJson plan = describeCreationLevelsUnderProfile(creationSpecFrom(values), values.value("ruleProfileId").toString().toStdString(),
+                                                                vm_.allRuleProfiles(), vm_.rules_->hpMode().toStdString(), vm_.content());
     for (const auto& row : plan) {
         QStringList features, choices;
         for (const auto& f : row["features"]) features << QString::fromStdString(f.get<std::string>());
         for (const auto& c : row["choices"]) choices << QString::fromStdString(c.get<std::string>());
-        out.push_back(QVariantMap{{"level", row.value("level", 0)},
+        out.push_back(QVariantMap{{"level", intMember(row, "level")},
                                   {"classId", QString::fromStdString(textMember(row, "classId"))},
-                                  {"classLevel", row.value("classLevel", 0)},
-                                  {"hitPoints", row.value("hitPoints", 0)},
+                                  {"classLevel", intMember(row, "classLevel")},
+                                  {"hitPoints", intMember(row, "hitPoints")},
                                   {"features", features},
                                   {"choices", choices}});
     }
     return out;
 }
 
-int CharacterViewModel::rollHitDie(int die) { return grimoire::rollHitDie(die, rng_); }
-
-QString CharacterViewModel::createSampleCharacter() {
-    CreationResult made = buildSampleCharacter(ids_, content(), LevelRules{}, QDateTime::currentMSecsSinceEpoch());
-    if (!made.character) return QString::fromStdString(made.error);
-    dropDraft();
-    attachLock(*made.character, lockForKeeping(made.character->entity()));   // kept like any new character (ADR-005)
-    document_ = std::move(made.character);
-    clearHistory();
-    message_ = QStringLiteral("%1 is ready. Choose what is waiting.").arg(QString::fromStdString(document_->name()));
-    persist();
-    refresh();
-    return {};
-}
-
-QString CharacterViewModel::makeFrom(const QVariantMap& values, bool asDraft) {
-    CharacterSpec spec = specFrom(values);
-
-    // the table's rules, the refusals and the hit point mode are core's (createCharacterUnderProfile)
-    const QString exportedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
-    CreationResult made = createCharacterUnderProfile(spec, ids_, values.value("ruleProfileId").toString().toStdString(), allRuleProfiles(),
-                                                      hpMode_.toStdString(), content(), exportedAt.toStdString());
-    if (!made.character) return QString::fromStdString(made.error);
-
-    if (asDraft) {
-        // held as the open character, kept nowhere: the sheet's own choice functions work on it
-        if (!drafting_) savedDocument_ = std::move(document_);
-        document_ = std::move(made.character);
-        drafting_ = true;
-        message_.clear();
-    } else {
-        dropDraft();
-        // a character that is kept is pinned to what it was made with (ADR-005)
-        attachLock(*made.character, lockForKeeping(made.character->entity()));
-        recordRequiredPacks(made.character->entity(), content());
-        document_ = std::move(made.character);
-        clearHistory();
-        message_ = QStringLiteral("%1 is ready. Choose what is waiting.").arg(QString::fromStdString(document_->name()));
-        persist();
-    }
-    refresh();
-    return {};
-}
-
-void CharacterViewModel::dropDraft() {
-    if (!drafting_) return;
-    document_ = std::move(savedDocument_);
-    savedDocument_.reset();
-    drafting_ = false;
-}
-
-QString CharacterViewModel::commitDraft() {
-    if (!drafting_ || !document_) return QStringLiteral("There is no character being built.");
-    drafting_ = false;   // let the save actually attempt; persist() no-ops while drafting_ is true
-    // the character is pinned to what it was made with as it is kept (ADR-005); the draft itself is untouched until the save has worked
-    CharacterDocument kept = *document_;
-    attachLock(kept, lockForKeeping(kept.entity()));
-    if (store_) {
-        try {
-            store_->save(kept.id(), kept.name(), kept.level(), kept.serialize());
-            emit storedChanged();
-        } catch (const std::exception& e) {
-            drafting_ = true;   // roll back to a live draft; savedDocument_ is still the pre-draft fallback
-            message_ = QStringLiteral("Could not save: %1").arg(e.what());
-            refresh();
-            return message_;
-        }
-    }
-    document_ = std::move(kept);
-    savedDocument_.reset();
-    clearHistory();
-    message_ = QStringLiteral("%1 is ready.").arg(QString::fromStdString(document_->name()));
-    refresh();
-    return {};
-}
-
-void CharacterViewModel::discardDraft() {
-    if (!drafting_) return;
-    dropDraft();
-    if (document_) refresh();
-    else {
-        name_.clear();
-        subtitle_.clear();
-        emit changed();
-    }
-}
-
-void CharacterViewModel::setDraftName(const QString& name) {
-    if (!drafting_ || !document_) return;
-    step(
-        "Name", "other", {},
-        [&](CharacterDocument& working) {
-            working.entity()["identity"]["name"] = name.trimmed().toStdString();
-            return grimoire::state::OperationResult{true, std::string()};
-        },
-        false);
-    refresh();
-}
-
-QString CharacterViewModel::setDraftScores(const QVariantMap& values, const QVariantMap& previous) {
-    if (!drafting_ || !document_) return QStringLiteral("There is no character being built.");
-    const CharacterSpec spec = specFrom(values);
-    std::map<std::string, int> was;
-    for (auto it = previous.begin(); it != previous.end(); ++it) was[it.key().toStdString()] = it.value().toInt();
-    std::string why;
-    step(
-        "Scores", "other", {},
-        [&](CharacterDocument& working) {
-            const CreationResult r = setDraftScoresUnderProfile(working, spec, was, values.value("ruleProfileId").toString().toStdString(), allRuleProfiles(),
-                                                                hpMode_.toStdString(), content());
-            why = r.error;
-            return grimoire::state::OperationResult{r.error.empty(), r.error};
-        },
-        false);
-    refresh();
-    return QString::fromStdString(why);
-}
+int CharacterCreation::rollHitDie(int die) { return grimoire::rollHitDie(die, vm_.rng_); }
 
 namespace {
 
@@ -826,14 +636,16 @@ SpeciesEffects effectsOfSpecies(const OrderedJson& record) {
     return out;
 }
 
+// a member that is a string, else empty
+QString str(const OrderedJson& o, const char* key) {
+    return o.is_object() && o.contains(key) && o[key].is_string() ? QString::fromStdString(o[key].get<std::string>()) : QString();
+}
+
 }   // namespace
 
-QVariantMap CharacterViewModel::creationDetail(const QString& kind, const QString& id) const {
-    QVariantMap out;
+// the summary of a species, background or class: its title, facts and sections; false when there is no such record
+bool CharacterCreation::creationSummary(const QString& kind, const QString& id, QVariantMap& out) const {
     QVariantList facts, sections;
-    auto str = [](const OrderedJson& o, const char* key) {
-        return o.is_object() && o.contains(key) && o[key].is_string() ? QString::fromStdString(o[key].get<std::string>()) : QString();
-    };
     auto fact = [&](const QString& label, const QString& value) {
         if (!value.trimmed().isEmpty()) facts << QVariantMap{{"label", label}, {"value", value}};
     };
@@ -859,8 +671,8 @@ QVariantMap CharacterViewModel::creationDetail(const QString& kind, const QStrin
     };
 
     if (kind == QStringLiteral("species")) {
-        const OrderedJson* r = content().findRecord("race", id.toStdString());
-        if (!r) return out;
+        const OrderedJson* r = vm_.content().findRecord("race", id.toStdString());
+        if (!r) return false;
         out["title"] = str(*r, "name");
         out["description"] = str(*r, "description");
         const SpeciesEffects effects = effectsOfSpecies(*r);
@@ -874,7 +686,7 @@ QVariantMap CharacterViewModel::creationDetail(const QString& kind, const QStrin
         fact(QStringLiteral("Proficiencies"), effects.proficiencies);
         addFeatures(*r, QString());
         QStringList subraceNames;
-        for (const OrderedJson* sub : content().subracesOf(id.toStdString())) {
+        for (const OrderedJson* sub : vm_.content().subracesOf(id.toStdString())) {
             const QString name = str(*sub, "name");
             subraceNames << name;
             const QString bonus = abilityBonuses(*sub);
@@ -883,14 +695,14 @@ QVariantMap CharacterViewModel::creationDetail(const QString& kind, const QStrin
         }
         out["subtitle"] = subraceNames.isEmpty() ? QString() : QStringLiteral("Subraces: ") + subraceNames.join(QStringLiteral(", "));
     } else if (kind == QStringLiteral("background")) {
-        const OrderedJson* r = content().findRecord("background", id.toStdString());
-        if (!r) return out;
+        const OrderedJson* r = vm_.content().findRecord("background", id.toStdString());
+        if (!r) return false;
         out["title"] = str(*r, "name");
         if (r->contains("toolProficiencies")) fact(QStringLiteral("Tools"), joined((*r)["toolProficiencies"]));
         addFeatures(*r, QString());
     } else if (kind == QStringLiteral("class")) {
-        const OrderedJson* c = content().findClass(id.toStdString());
-        if (!c) return out;
+        const OrderedJson* c = vm_.content().findClass(id.toStdString());
+        if (!c) return false;
         out["title"] = str(*c, "name");
         const int die =
             c->contains("hitDie") ? (c->at("hitDie").is_number() ? c->at("hitDie").get<int>() : std::atoi(str(*c, "hitDie").toUtf8().constData())) : 0;
@@ -911,11 +723,12 @@ QVariantMap CharacterViewModel::creationDetail(const QString& kind, const QStrin
         if (progression.contains("entries") && progression["entries"].is_array()) {
             std::vector<const OrderedJson*> entries;
             for (const auto& e : progression["entries"]) entries.push_back(&e);
-            std::sort(entries.begin(), entries.end(), [](const OrderedJson* a, const OrderedJson* b) { return a->value("level", 0) < b->value("level", 0); });
+            std::sort(entries.begin(), entries.end(),
+                      [](const OrderedJson* a, const OrderedJson* b) { return intMember(*a, "level") < intMember(*b, "level"); });
             QStringList improvementLevels;
             int subclassAt = 0;
             for (const OrderedJson* e : entries) {
-                const int level = e->value("level", 0);
+                const int level = intMember(*e, "level");
                 if (e->contains("choices") && (*e)["choices"].is_array()) {
                     for (const auto& ch : (*e)["choices"]) {
                         const std::string choiceKind = textMember(ch, "kind");
@@ -942,8 +755,11 @@ QVariantMap CharacterViewModel::creationDetail(const QString& kind, const QStrin
     }
     out["facts"] = facts;
     out["sections"] = sections;
+    return true;
+}
 
-    // ── the layers: a summary, the features one at a time, and for a class the table of levels ──
+// the layers: a summary, the features one at a time, and for a class the table of levels
+void CharacterCreation::creationLayers(const QString& kind, const QString& id, QVariantMap& out) const {
     auto featureList = [&](const OrderedJson& record) {
         QVariantList list;
         if (record.contains("features") && record["features"].is_array()) {
@@ -955,18 +771,18 @@ QVariantMap CharacterViewModel::creationDetail(const QString& kind, const QStrin
         return list;
     };
     if (kind == QStringLiteral("species")) {
-        if (const OrderedJson* r = content().findRecord("race", id.toStdString())) {
+        if (const OrderedJson* r = vm_.content().findRecord("race", id.toStdString())) {
             out["traits"] = featureList(*r);
             QVariantList subs;
-            for (const OrderedJson* sub : content().subracesOf(id.toStdString())) {
+            for (const OrderedJson* sub : vm_.content().subracesOf(id.toStdString())) {
                 subs << QVariantMap{{"name", str(*sub, "name")}, {"bonus", abilityBonusText(*sub)}, {"traits", featureList(*sub)}};
             }
             out["subraces"] = subs;
         }
     } else if (kind == QStringLiteral("background")) {
-        if (const OrderedJson* r = content().findRecord("background", id.toStdString())) out["traits"] = featureList(*r);
+        if (const OrderedJson* r = vm_.content().findRecord("background", id.toStdString())) out["traits"] = featureList(*r);
     } else if (kind == QStringLiteral("class")) {
-        if (const OrderedJson* c = content().findClass(id.toStdString())) {
+        if (const OrderedJson* c = vm_.content().findClass(id.toStdString())) {
             const std::string base = withoutRulesetSuffix(id.toStdString());
             const ClassMeta* authored = nullptr;
             for (const auto& m : classMetaTable())
@@ -978,9 +794,9 @@ QVariantMap CharacterViewModel::creationDetail(const QString& kind, const QStrin
                 std::vector<const OrderedJson*> entries;
                 for (const auto& e : progression["entries"]) entries.push_back(&e);
                 std::sort(entries.begin(), entries.end(),
-                          [](const OrderedJson* a, const OrderedJson* b) { return a->value("level", 0) < b->value("level", 0); });
+                          [](const OrderedJson* a, const OrderedJson* b) { return intMember(*a, "level") < intMember(*b, "level"); });
                 for (const OrderedJson* e : entries) {
-                    const int level = e->value("level", 0);
+                    const int level = intMember(*e, "level");
                     QStringList names;
                     bool improvement = false;
                     if (e->contains("grants") && (*e)["grants"].is_array()) {
@@ -1003,7 +819,7 @@ QVariantMap CharacterViewModel::creationDetail(const QString& kind, const QStrin
                     // the spell slots at this level, every tier: "4 \u00d7 1st, 2 \u00d7 2nd" in words, and the numbers by tier for a table of columns (1st, 2nd, ...)
                     QStringList slotWords;   // not "slots": that is a Qt keyword
                     QVariantList slotTiers;
-                    const std::vector<int> row = classSpellSlotsAtLevel(id.toStdString(), level, &content());
+                    const std::vector<int> row = classSpellSlotsAtLevel(id.toStdString(), level, &vm_.content());
                     int highest = 0;
                     for (int tier = 1; tier <= static_cast<int>(row.size()); ++tier) {
                         if (row[static_cast<size_t>(tier - 1)] > 0) highest = tier;
@@ -1059,27 +875,171 @@ QVariantMap CharacterViewModel::creationDetail(const QString& kind, const QStrin
             out["meta"] = meta;
         }
     }
+}
+
+QVariantMap CharacterCreation::creationDetail(const QString& kind, const QString& id) const {
+    QVariantMap out;
+    if (!creationSummary(kind, id, out)) return out;
+
+    creationLayers(kind, id, out);
     // the record's large picture, else its icon (photos plan)
-    if (const OrderedJson* record = content().findRecord(kind == QStringLiteral("species") ? "race" : kind.toStdString(), id.toStdString())) {
+    if (const OrderedJson* record = vm_.content().findRecord(kind == QStringLiteral("species") ? "race" : kind.toStdString(), id.toStdString())) {
         const QString icon = pictureIn(*record, "imageUri"), large = pictureIn(*record, "imageDetailUri");
         out["imageDetailUri"] = icon.isEmpty() ? QString() : (large.isEmpty() ? icon : large);   // no icon, no picture: a detail picture left behind is stale
     }
     return out;
 }
 
-// ── the unfinished character of the Builder ─────────────────────────────────────────────────────────────────────────────────
+QVariantList CharacterCreation::multiclassLacksFor(const QVariantMap& values) const {
+    QVariantList out;
+    const QString exportedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+    grimoire::CountingIds previewIds;   // the check's character is thrown away: its ids are never kept
+    const CreationResult made = createCharacterUnderProfile(creationSpecFrom(values), previewIds, values.value("ruleProfileId").toString().toStdString(),
+                                                            vm_.allRuleProfiles(), vm_.rules_->hpMode().toStdString(), vm_.content(), exportedAt.toStdString());
+    if (!made.character) return out;
+    for (const auto& lack : grimoire::multiclassLacks(*made.character, std::string(), vm_.content())) {
+        out.push_back(QVariantMap{{"classId", QString::fromStdString(lack.classId)}, {"text", QString::fromStdString(lack.text)}});
+    }
+    return out;
+}
 
-QString CharacterViewModel::builderDraftPath() const {
+int CharacterCreation::improvementsAhead(const QString& classId, int level, const QString& profileId, const QString& rulesetId) const {
+    const EffectiveRules rules = effectiveRulesFor(profileId.toStdString(), rulesetId.toStdString(), vm_.allRuleProfiles(), vm_.rules_->hpMode().toStdString());
+    return improvementChoicesAhead(classId.toStdString(), level, vm_.content(), toLevelRules(rules));
+}
+
+// ── a new character, and the draft the Builder works on ──────────────────────────────────────────────────────────────────────
+
+void CharacterCreation::setCreationCampaign(const QString& campaignId) {
+    if (vm_.creationCampaignId_ == campaignId) return;
+    vm_.creationCampaignId_ = campaignId;
+    vm_.refresh();
+}
+
+QString CharacterCreation::createNew(const QVariantMap& values) { return makeFrom(values, false); }
+
+QString CharacterCreation::beginDraft(const QVariantMap& values) { return makeFrom(values, true); }
+
+QString CharacterCreation::createSampleCharacter() {
+    CreationResult made = buildSampleCharacter(vm_.ids_, vm_.content(), LevelRules{}, QDateTime::currentMSecsSinceEpoch());
+    if (!made.character) return QString::fromStdString(made.error);
+    vm_.dropDraft();
+    attachLock(*made.character, vm_.lockForKeeping(made.character->entity()));   // kept like any new character (ADR-005)
+    vm_.document_ = std::move(made.character);
+    vm_.clearHistory();
+    vm_.message_ = QStringLiteral("%1 is ready. Choose what is waiting.").arg(QString::fromStdString(vm_.document_->name()));
+    vm_.persist();
+    vm_.refresh();
+    return {};
+}
+
+QString CharacterCreation::makeFrom(const QVariantMap& values, bool asDraft) {
+    CharacterSpec spec = creationSpecFrom(values);
+
+    // the table's rules, the refusals and the hit point mode are core's (createCharacterUnderProfile)
+    const QString exportedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+    CreationResult made = createCharacterUnderProfile(spec, vm_.ids_, values.value("ruleProfileId").toString().toStdString(), vm_.allRuleProfiles(),
+                                                      vm_.rules_->hpMode().toStdString(), vm_.content(), exportedAt.toStdString());
+    if (!made.character) return QString::fromStdString(made.error);
+
+    if (asDraft) {
+        // held as the open character, kept nowhere: the sheet's own choice functions work on it
+        if (!vm_.drafting_) vm_.savedDocument_ = std::move(vm_.document_);
+        vm_.document_ = std::move(made.character);
+        vm_.drafting_ = true;
+        vm_.message_.clear();
+    } else {
+        vm_.dropDraft();
+        // a character that is kept is pinned to what it was made with (ADR-005)
+        attachLock(*made.character, vm_.lockForKeeping(made.character->entity()));
+        recordRequiredPacks(made.character->entity(), vm_.content());
+        vm_.document_ = std::move(made.character);
+        vm_.clearHistory();
+        vm_.message_ = QStringLiteral("%1 is ready. Choose what is waiting.").arg(QString::fromStdString(vm_.document_->name()));
+        vm_.persist();
+    }
+    vm_.refresh();
+    return {};
+}
+
+QString CharacterCreation::commitDraft() {
+    if (!vm_.drafting_ || !vm_.document_) return QStringLiteral("There is no character being built.");
+    vm_.drafting_ = false;   // let the save actually attempt; vm_.persist() no-ops while vm_.drafting_ is true
+    // the character is pinned to what it was made with as it is kept (ADR-005); the draft itself is untouched until the save has worked
+    CharacterDocument kept = *vm_.document_;
+    attachLock(kept, vm_.lockForKeeping(kept.entity()));
+    if (vm_.store_) {
+        try {
+            vm_.store_->save(kept.id(), kept.name(), kept.level(), kept.serialize());
+            emit vm_.kept_->storedChanged();
+        } catch (const std::exception& e) {
+            vm_.drafting_ = true;   // roll back to a live draft; vm_.savedDocument_ is still the pre-draft fallback
+            vm_.message_ = QStringLiteral("Could not save: %1").arg(e.what());
+            vm_.refresh();
+            return vm_.message_;
+        }
+    }
+    vm_.document_ = std::move(kept);
+    vm_.savedDocument_.reset();
+    vm_.clearHistory();
+    vm_.message_ = QStringLiteral("%1 is ready.").arg(QString::fromStdString(vm_.document_->name()));
+    vm_.refresh();
+    return {};
+}
+
+void CharacterCreation::discardDraft() {
+    if (!vm_.drafting_) return;
+    vm_.dropDraft();
+    if (vm_.document_) vm_.refresh();
+    else {
+        vm_.name_.clear();
+        vm_.subtitle_.clear();
+        emit vm_.changed();
+    }
+}
+
+void CharacterCreation::setDraftName(const QString& name) {
+    if (!vm_.drafting_ || !vm_.document_) return;
+    vm_.step(
+        "Name", "other", {},
+        [&](CharacterDocument& working) {
+            working.entity()["identity"]["name"] = name.trimmed().toStdString();
+            return grimoire::state::OperationResult{true, std::string()};
+        },
+        false);
+    vm_.refresh();
+}
+
+QString CharacterCreation::setDraftScores(const QVariantMap& values, const QVariantMap& previous) {
+    if (!vm_.drafting_ || !vm_.document_) return QStringLiteral("There is no character being built.");
+    const CharacterSpec spec = creationSpecFrom(values);
+    std::map<std::string, int> was;
+    for (auto it = previous.begin(); it != previous.end(); ++it) was[it.key().toStdString()] = it.value().toInt();
+    std::string why;
+    vm_.step(
+        "Scores", "other", {},
+        [&](CharacterDocument& working) {
+            const CreationResult r = setDraftScoresUnderProfile(working, spec, was, values.value("ruleProfileId").toString().toStdString(),
+                                                                vm_.allRuleProfiles(), vm_.rules_->hpMode().toStdString(), vm_.content());
+            why = r.error;
+            return grimoire::state::OperationResult{r.error.empty(), r.error};
+        },
+        false);
+    vm_.refresh();
+    return QString::fromStdString(why);
+}
+
+QString CharacterCreation::builderDraftPath() const {
     const QString override = qEnvironmentVariable("GRIMOIRE_BUILDER_DRAFT_FILE");
     if (!override.isEmpty()) return override;
     return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/builder-draft.json");
 }
 
-void CharacterViewModel::saveBuilderDraft(const QString& stateJson) {
+void CharacterCreation::saveBuilderDraft(const QString& stateJson) {
     QJsonObject object;
     object["state"] = stateJson;
-    object["document"] = (drafting_ && document_) ? QString::fromStdString(document_->serialize()) : QString();
-    object["name"] = (drafting_ && document_) ? QString::fromStdString(document_->name()) : QString();
+    object["document"] = (vm_.drafting_ && vm_.document_) ? QString::fromStdString(vm_.document_->serialize()) : QString();
+    object["name"] = (vm_.drafting_ && vm_.document_) ? QString::fromStdString(vm_.document_->name()) : QString();
     const QString path = builderDraftPath();
     QDir().mkpath(QFileInfo(path).absolutePath());
     QSaveFile out(path);   // written whole and then moved into place, so a crash in between leaves the earlier one
@@ -1088,7 +1048,7 @@ void CharacterViewModel::saveBuilderDraft(const QString& stateJson) {
     out.commit();
 }
 
-QVariantMap CharacterViewModel::savedBuilderDraft() const {
+QVariantMap CharacterCreation::savedBuilderDraft() const {
     QVariantMap out;
     out["exists"] = false;
     QFile in(builderDraftPath());
@@ -1108,7 +1068,7 @@ QVariantMap CharacterViewModel::savedBuilderDraft() const {
     return out;
 }
 
-bool CharacterViewModel::restoreSavedDraftDocument() {
+bool CharacterCreation::restoreSavedDraftDocument() {
     QFile in(builderDraftPath());
     if (!in.open(QIODevice::ReadOnly)) return false;
     const QJsonDocument doc = QJsonDocument::fromJson(in.readAll());
@@ -1117,12 +1077,12 @@ bool CharacterViewModel::restoreSavedDraftDocument() {
     if (text.isEmpty()) return false;
     auto parsed = CharacterDocument::parse(text.toStdString());
     if (!parsed.ok()) return false;
-    if (!drafting_) savedDocument_ = std::move(document_);
-    document_ = std::move(parsed.document);
-    drafting_ = true;
-    message_.clear();
-    refresh();
+    if (!vm_.drafting_) vm_.savedDocument_ = std::move(vm_.document_);
+    vm_.document_ = std::move(parsed.document);
+    vm_.drafting_ = true;
+    vm_.message_.clear();
+    vm_.refresh();
     return true;
 }
 
-void CharacterViewModel::clearSavedBuilderDraft() { QFile::remove(builderDraftPath()); }
+void CharacterCreation::clearSavedBuilderDraft() { QFile::remove(builderDraftPath()); }

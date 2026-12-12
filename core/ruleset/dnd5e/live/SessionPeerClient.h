@@ -52,6 +52,12 @@ public:
         // which device this is and its long-lived public key (base64), sent in hello when set (decision 3): the DM seals a session prep to it
         std::string deviceId;
         std::string devicePublicKey;
+        // opens a dm_challenge box with this device's secret and gives the nonce, for the room this connection verified (answerToDmChallenge, DmChallenge.h);
+        // unset: this device never answers one. The secret stays with whoever set it (CONTRACTS.md "The campaign's DM device").
+        std::function<std::optional<std::string>(const std::string& box, const std::string& roomKey)> answerDmChallenge;
+        // a look at the room and nothing more (a co-host left alone, CONTRACTS.md "The takeover", point 7): a peek, sent through the seal, never a hello; a
+        // room that does not seal is not looked at. Its answer is peekAnswer().
+        bool peekOnly = false;
     };
 
     // a session prep the room relayed to this device, still sealed: who sent it (a participant id) and the box (opened with the device's secret)
@@ -65,6 +71,8 @@ public:
     const std::optional<RoomReplica>& replica() const { return replica_; }
     // where the co-host can be reached if the host goes, as the room last said and signed (CONTRACTS.md "The takeover"); none when it said none
     const std::optional<OrderedJson>& cohostAnnouncement() const { return announcement_; }
+    // what the room answered to a look (Config::peekOnly), through the seal; none before, and none from a room that was not the one this app knew
+    const std::optional<OrderedJson>& peekAnswer() const { return peekAnswer_; }
     // the host is gone: trust the co-host's announced key for the next connection, and say where to connect (none when no co-host was announced).
     // The caller then connects there and calls connecting() and openingFrame() as on any reconnect; the token and the actions not yet answered go along.
     std::optional<std::pair<std::string, int>> followCohost();
@@ -165,6 +173,7 @@ private:
     Status status_ = Status::Disconnected;
     OrderedJson view_ = OrderedJson::object();
     std::optional<std::string> token_;
+    std::optional<OrderedJson> peekAnswer_;
     PacketFormats roomPackets_;
     int revision_ = 0;
     std::map<int, OrderedJson> bufferedEvents_;   // revision -> event body, held until a gap is resolved

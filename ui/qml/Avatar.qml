@@ -28,6 +28,7 @@ Rectangle {
         Accessible.name: "Portrait of " + root.label
     }
     Text {
+        textFormat: Text.PlainText
         visible: !root.hasImage
         anchors.centerIn: parent
         text: root.label.length > 0 ? root.label.trim().charAt(0).toUpperCase() : "?"

@@ -63,6 +63,7 @@ Rectangle {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: item.modelData.label
                         font.family: Theme.fontUi

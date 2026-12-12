@@ -63,9 +63,9 @@ TEST_CASE("a giftable pool offers Give and a received gift can be used from the 
     REQUIRE(app.shown(QStringLiteral("giftsStrip")));
     app.click(app.wait(QStringLiteral("useGift_gift_1")));
     pump(300);
-    CHECK(vm->receivedGifts().at(0).toMap().value("uses").toInt() == 1);
+    CHECK(vm->play()->receivedGifts().at(0).toMap().value("uses").toInt() == 1);
     app.click(app.wait(QStringLiteral("useGift_gift_1")));
     pump(300);
-    CHECK(vm->receivedGifts().isEmpty());
+    CHECK(vm->play()->receivedGifts().isEmpty());
     CHECK_FALSE(app.shown(QStringLiteral("giftsStrip")));
 }

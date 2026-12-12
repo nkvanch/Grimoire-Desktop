@@ -14,3 +14,7 @@ The desktop app uses these libraries. None of their code is kept in this reposit
 
 A build of the program that bundles Qt's libraries passes on Qt's LGPL terms for them: the user may replace those libraries with their own
 build of Qt.
+
+The Linux AppImage also carries the shared libraries it needs that a distribution may not have (such as ICU and some X11 helper
+libraries), each under its own licence. They are in `usr/lib` inside it: `--appimage-extract` unpacks it, and the unpacked folder's
+`AppRun` starts the program with any library replaced.

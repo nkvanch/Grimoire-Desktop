@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(grimoire VERSION 0.1.1 LANGUAGES C CXX)
+project(grimoire VERSION 0.1.2 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -73,6 +73,18 @@ else()
     add_compile_options(-Wall -Wextra)
 endif()
 
+# A build for a test run only: the JSON library's unchecked misuse throws, so a test names it (core/io/JsonChecks.h)
+option(GRIMOIRE_JSON_CHECKS "Make the JSON library's unchecked misuse throw, for a test run" OFF)
+if(GRIMOIRE_JSON_CHECKS)
+    if(MSVC)
+        # /Z7 and /DEBUG: debug information, so a failed check names the calls that led to it
+        add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/FI${CMAKE_SOURCE_DIR}/core/io/JsonChecks.h>" /Z7)
+        add_link_options(/DEBUG)
+    else()
+        add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-include>" "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/core/io/JsonChecks.h>")
+    endif()
+endif()
+
 enable_testing()
 
 add_subdirectory(core)
@@ -84,9 +96,6 @@ find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
     add_test(NAME architecture_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/architecture/check.py)
     add_test(NAME architecture_check_tests COMMAND ${Python3_EXECUTABLE} -m unittest discover -s ${CMAKE_SOURCE_DIR}/tools/architecture)
-    # backlog/ keeps its shape: three severity folders, items numbered from 01 with no gaps, every item with its five sections (backlog/README.md)
-    add_test(NAME backlog_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/backlog/check.py)
-    add_test(NAME backlog_check_tests COMMAND ${Python3_EXECUTABLE} -m unittest discover -s ${CMAKE_SOURCE_DIR}/tools/backlog)
 endif()
 
 option(GRIMOIRE_BUILD_UI "Build the Qt desktop window (needs Qt 6)" OFF)

@@ -188,7 +188,7 @@ SummonResult summonCreature(CharacterDocument& character, const std::string& fea
         summon["name"] = textMember(row, "name");
         summon["hp"] = hpMax;
         summon["hpMax"] = hpMax;
-        summon["capacity"] = row["capacity"].value("name", featureId);
+        summon["capacity"] = textMember(row["capacity"], "name", featureId);
         summon["weight"] = intMember(row, "weight", 1);
         entity["summons"].push_back(summon);
         result.ok = true;
@@ -256,7 +256,7 @@ void syncSummons(OrderedJson& entity, const FormulaInputs& inputs) {
     if (summons == entity.end() || !summons->is_array()) return;
     const auto templates = templatesOf(entity);
     const auto ws = entity.find("wildShapeState");
-    const bool inForm = ws != entity.end() && ws->is_object() && ws->value("active", false);
+    const bool inForm = ws != entity.end() && ws->is_object() && flagMember(*ws, "active", false);
     OrderedJson kept = OrderedJson::array();
     for (auto s : *summons) {
         const auto t = templates.find(textMember(s, "featureId"));

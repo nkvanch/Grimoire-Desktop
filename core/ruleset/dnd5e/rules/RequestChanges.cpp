@@ -5,13 +5,14 @@
 #include "core/ruleset/dnd5e/rules/Sheet.h"
 
 #include <algorithm>
+#include <climits>
 
 namespace grimoire {
 
 namespace {
 
-std::string text(const OrderedJson& j) { return j.is_string() ? j.get<std::string>() : std::string(); }
-int intOf(const OrderedJson& j, int fallback = 0) { return j.is_number() ? j.get<int>() : fallback; }
+// a number already on the character plus one from the message: added in 64 bits and held to what an int carries, never run over
+int sum(int a, int b) { return static_cast<int>(std::clamp<long long>(static_cast<long long>(a) + b, INT_MIN, INT_MAX)); }
 
 } // namespace
 
@@ -21,32 +22,32 @@ void applyRequestedChanges(CharacterDocument& character, const OrderedJson& chan
 
     for (const auto& change : changes) {
         if (!change.is_object()) continue;
-        const std::string kind = text(change.value("kind", OrderedJson()));
+        const std::string kind = textMember(change, "kind");
 
         if (kind == "hp") {
             OrderedJson& hp = entity["resources"]["hp"];
-            const int maximum = intOf(hp["maximum"], 1);
-            hp["current"] = std::clamp(intOf(hp["current"]) + intOf(change["delta"]), 0, maximum);
+            const int maximum = std::max(0, intMember(hp, "maximum", 1));
+            hp["current"] = std::clamp(sum(intMember(hp, "current"), intMember(change, "delta")), 0, maximum);
         } else if (kind == "max_hp") {
             OrderedJson& hp = entity["resources"]["hp"];
-            const int maximum = std::max(1, intOf(hp["maximum"]) + intOf(change["delta"]));
+            const int maximum = std::max(1, sum(intMember(hp, "maximum"), intMember(change, "delta")));
             hp["maximum"] = maximum;
-            hp["current"] = std::clamp(intOf(hp["current"]), 0, maximum);
+            hp["current"] = std::clamp(intMember(hp, "current"), 0, maximum);
         } else if (kind == "temp_hp") {
             OrderedJson& hp = entity["resources"]["hp"];
-            hp["temp"] = std::max(intOf(hp["temp"]), intOf(change["amount"]));
+            hp["temp"] = std::max(intMember(hp, "temp"), intMember(change, "amount"));
         } else if (kind == "ability") {
-            const std::string ability = text(change.value("ability", OrderedJson()));
+            const std::string ability = textMember(change, "ability");
             if (!ability.empty() && entity["stats"].contains(ability)) {
-                entity["stats"][ability] = std::max(1, intOf(entity["stats"][ability]) + intOf(change["delta"]));
+                entity["stats"][ability] = std::max(1, sum(intMember(entity["stats"], ability.c_str()), intMember(change, "delta")));
             }
         } else if (kind == "exhaustion") {
             OrderedJson& monitor = entity["conditionMonitor"];
-            monitor["exhaustion"] = std::clamp(intOf(monitor["exhaustion"]) + intOf(change["delta"]), 0, 6);
+            monitor["exhaustion"] = std::clamp(sum(intMember(monitor, "exhaustion"), intMember(change, "delta")), 0, 6);
         } else if (kind == "condition_add") {
-            applyCondition(character, text(change.value("conditionId", OrderedJson())), std::nullopt, items);
+            applyCondition(character, textMember(change, "conditionId"), std::nullopt, items);
         } else if (kind == "condition_remove") {
-            removeCondition(character, text(change.value("conditionId", OrderedJson())), items);
+            removeCondition(character, textMember(change, "conditionId"), items);
         } else if (kind == "concentration_break") {
             endConcentration(character, items);
         } else if (kind == "stabilize") {

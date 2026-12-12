@@ -17,15 +17,28 @@ set(GRIMOIRE_UI_SOURCES
     AppSettings.h
     BackupViewModel.cpp
     BackupViewModel.h
+    CharacterBag.cpp
+    CharacterBag.h
+    CharacterCreation.cpp
+    CharacterCreation.h
+    CharacterEdits.cpp
+    CharacterEdits.h
+    CharacterPlay.cpp
+    CharacterPlay.h
+    CharacterProgression.cpp
+    CharacterProgression.h
+    CharacterRules.cpp
+    CharacterRules.h
+    CharacterSpells.cpp
+    CharacterSpells.h
+    CharacterVersions.cpp
+    CharacterVersions.h
     CharacterViewModel.cpp
     CharacterViewModel.h
-    CharacterViewModelCreation.cpp
-    CharacterViewModelHouseRules.cpp
-    CharacterViewModelItems.cpp
+    CharacterViewModelCampaigns.cpp
+    CharacterViewModelExploration.cpp
     CharacterViewModelParts.h
-    CharacterViewModelPlay.cpp
-    CharacterViewModelProgression.cpp
-    CharacterViewModelSpells.cpp
+    CharacterViewModelRules.cpp
     CharacterViewModelStore.cpp
     ContentService.cpp
     ContentService.h
@@ -33,6 +46,8 @@ set(GRIMOIRE_UI_SOURCES
     GenericFormModel.h
     HomebrewViewModel.cpp
     HomebrewViewModel.h
+    KeptCharacters.cpp
+    KeptCharacters.h
     LibraryViewModel.cpp
     LibraryViewModel.h
     PreparedPicture.cpp
@@ -78,6 +93,19 @@ set(GRIMOIRE_UI_QML
     qml/PushButton.qml
     qml/NavRail.qml
     qml/CharacterSheet.qml
+    qml/SheetHeader.qml
+    qml/SheetNotices.qml
+    qml/SheetLeftColumn.qml
+    qml/SheetMiddleColumn.qml
+    qml/SheetSideColumn.qml
+    qml/DiagnosticsDialog.qml
+    qml/ExportChoiceDialog.qml
+    qml/GiftDialog.qml
+    qml/HitDiceRecoveryDialog.qml
+    qml/HitPointDialog.qml
+    qml/LevelUpDialog.qml
+    qml/ResourceAdjustDialog.qml
+    qml/UseCardDialog.qml
     qml/CardRow.qml
     qml/SheetBag.qml
     qml/SettingsPage.qml
@@ -94,6 +122,7 @@ set(GRIMOIRE_UI_QML
     qml/ChoicePanel.qml
     qml/ChoiceDialog.qml
     qml/AuditDialog.qml
+    qml/AskDialog.qml
     qml/HistoryDialog.qml
     qml/PrepareFightDialog.qml
     qml/PreviewDialog.qml
@@ -115,10 +144,58 @@ set(GRIMOIRE_UI_QML
     qml/CreationDetailDialog.qml
     qml/CharactersPage.qml
     qml/BuilderPage.qml
+    qml/BuilderFlow.qml
+    qml/BuilderStepRail.qml
+    qml/BuilderBasicsStep.qml
+    qml/BuilderHouseRules.qml
+    qml/BuilderSpeciesStep.qml
+    qml/BuilderClassStep.qml
+    qml/BuilderSubclassStep.qml
+    qml/BuilderLevelsStep.qml
+    qml/BuilderBackgroundStep.qml
+    qml/BuilderScoresStep.qml
+    qml/BuilderChoicesStep.qml
+    qml/BuilderChosenSpells.qml
+    qml/BuilderSummary.qml
+    qml/ChoiceCard.qml
+    qml/ListBar.qml
+    qml/FilterPanel.qml
+    qml/FilterRow.qml
+    qml/ActiveFilters.qml
+    qml/ExtraItemDialog.qml
+    qml/CustomItemDialog.qml
+    qml/ExtraSpellDialog.qml
+    qml/ExtraSkillDialog.qml
+    qml/ExtraLanguageDialog.qml
+    qml/ExtraToolDialog.qml
     qml/DeleteCharacterDialog.qml
     qml/HomebrewPage.qml
+    qml/HomebrewHub.qml
+    qml/HomebrewImportReview.qml
+    qml/HomebrewBuilder.qml
+    qml/HomebrewBasicsSection.qml
+    qml/HomebrewFeatSection.qml
+    qml/HomebrewFeatureSection.qml
+    qml/HomebrewSpellSection.qml
+    qml/HomebrewItemSection.qml
+    qml/HomebrewClassSection.qml
+    qml/HomebrewSubclassSection.qml
+    qml/HomebrewRaceSection.qml
+    qml/HomebrewSubraceSection.qml
+    qml/HomebrewMonsterSection.qml
+    qml/HomebrewSpellListSection.qml
+    qml/HomebrewConditionSection.qml
+    qml/HomebrewBackgroundSection.qml
+    qml/HomebrewLivePreview.qml
+    qml/DraftPicture.qml
+    qml/DeleteHomebrewDialog.qml
     qml/LibraryPage.qml
     qml/LivePlayPage.qml
+    qml/LivePlayCombatantDetail.qml
+    qml/LivePlayRoomHosting.qml
+    qml/LivePlayRoomJoining.qml
+    qml/AddCombatantsDialog.qml
+    qml/SecretRollDialog.qml
     qml/CampaignsPage.qml
     qml/RoomTools.qml
     qml/RecordDetail.qml
@@ -178,8 +255,16 @@ set_target_properties(grimoire_ui PROPERTIES WIN32_EXECUTABLE ON)
 
 # the content packs that ship beside the program. One target copies them: grimoire_ui and grimoire_ui_tests are built into the same
 # folder, and a copy step on each ran at the same time and collided ("Error copying directory", 2026-11-25).
+# A generator with a folder per configuration (Visual Studio) builds the programs into <build>/<config>; ninja and make into <build>. Not
+# $<TARGET_FILE_DIR:grimoire_ui>: naming the program here would make this target depend on it, and it depends on this one.
+get_property(GRIMOIRE_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(GRIMOIRE_MULTI_CONFIG)
+    set(GRIMOIRE_UI_PACKS_DIR ${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/packs)
+else()
+    set(GRIMOIRE_UI_PACKS_DIR ${CMAKE_CURRENT_BINARY_DIR}/packs)
+endif()
 add_custom_target(grimoire_ui_packs
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/content/packs ${CMAKE_CURRENT_BINARY_DIR}/packs)
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/content/packs ${GRIMOIRE_UI_PACKS_DIR})
 add_dependencies(grimoire_ui grimoire_ui_packs)
 
 

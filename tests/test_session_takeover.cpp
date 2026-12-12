@@ -413,6 +413,9 @@ TEST_CASE("dm.restore takes the fights and effects only, once, from a DM of the 
     OrderedJson bad = kept;
     bad["encounters"]["e"]["id"] = "not-e";
     CHECK(restore("d", bad).reason == "malformed");
+    OrderedJson noTurn = kept;   // a fight with no turn pointer at all: the phone's check refuses it too (cohost.ts)
+    noTurn["encounters"]["e"].erase("currentTurnIndex");
+    CHECK(restore("d", noTurn).reason == "malformed");
     CHECK(restore("d", kept).status == "applied");
     CHECK(t.host->state()["encounters"]["e"]["combatants"][0]["name"] == "Kept");
     CHECK(t.host->state()["ended"] == false);   // the room's own
@@ -441,4 +444,18 @@ TEST_CASE("a room taken over takes sealed connections only", "[session][takeover
     plain.toHost.push_back(plain.client->openingFrame());
     t.settle();
     CHECK(plain.client->status() != SessionPeerClient::Status::Connected);
+}
+
+// The old host's "taken over" check: something answering where the co-host said it would be counts only when it answers as this very room
+// (its peek_result names the same session and it has not ended), so a stale address, or another room there now, says nothing (backlog: the
+// check was firmed up as the phone's runtime.checkTakenOver did)
+TEST_CASE("a peek answer shows the room taken over only when it is the same session, not ended", "[session][takeover]") {
+    const OrderedJson same = OrderedJson::parse(R"({"type":"peek_result","sessionId":"s1","ended":false,"roomName":"Table"})");
+    CHECK(peekShowsRoom(same, "s1"));
+    CHECK(peekShowsRoom(OrderedJson::parse(R"({"type":"peek_result","sessionId":"s1"})"), "s1"));   // an old room that says nothing of ending
+    CHECK_FALSE(peekShowsRoom(same, "s2"));   // another room answers at that address now
+    CHECK_FALSE(peekShowsRoom(OrderedJson::parse(R"({"type":"peek_result","sessionId":"s1","ended":true})"), "s1"));
+    CHECK_FALSE(peekShowsRoom(OrderedJson::parse(R"({"type":"error","message":"hello required"})"), "s1"));
+    CHECK_FALSE(peekShowsRoom(OrderedJson(nullptr), "s1"));
+    CHECK_FALSE(peekShowsRoom(same, ""));
 }

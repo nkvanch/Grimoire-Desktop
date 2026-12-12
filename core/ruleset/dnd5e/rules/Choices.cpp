@@ -102,15 +102,6 @@ std::pair<std::string, int> parseStartingItem(const std::string& entry) {
     return {entry, 1};
 }
 
-bool canAutoResolve(const OrderedJson& choice) {
-    const std::string kind = textMember(choice, "kind");
-    if (kind == "asi" || kind == "feat" || kind == "spell") return false;
-    if (isArray(choice, "pool") && choice.contains("count") && choice["count"].is_number()) {
-        return static_cast<int>(choice["pool"].size()) == intMember(choice, "count");
-    }
-    return false;
-}
-
 // ── prerequisites (src/engine/prerequisites.ts) ──────────────────────────────────────────────────────────────────────────────
 
 struct SpellTraits {
@@ -304,6 +295,15 @@ bool skillTrained(const OrderedJson& entity, const std::string& skill) {
 
 } // namespace
 
+bool canAutoResolve(const OrderedJson& choice) {
+    const std::string kind = textMember(choice, "kind");
+    if (kind == "asi" || kind == "feat" || kind == "spell") return false;
+    if (isArray(choice, "pool") && choice.contains("count") && choice["count"].is_number()) {
+        return static_cast<int>(choice["pool"].size()) == intMember(choice, "count");
+    }
+    return false;
+}
+
 // ── resolveChoice ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 // The options of a choice that lists them. A skill choice open to any skill ("pool": "all", the 2014 bard's) lists every skill the sheet has, so that it is
@@ -424,7 +424,12 @@ ChoiceResult resolveChoice(CharacterDocument& character, IdSource& ids, const st
         }
         if (kind == "skill") {
             const std::string skill = option->contains("value") && (*option)["value"].is_string() ? (*option)["value"].get<std::string>() : std::string();
-            if (!skill.empty() && isObject(entity["skills"], "skills") && entity["skills"]["skills"].contains(skill)) {
+            // a skill the character has, or one the vocabulary knows (a pack's: the recompute gives it its entry, as the phone app does)
+            const auto known = [&] {
+                const auto pack = dnd5e::dnd5eVocabulary(catalog).skills;
+                return std::any_of(pack.begin(), pack.end(), [&](const dnd5e::VocabularyEntry& e) { return e.id == skill; });
+            };
+            if (!skill.empty() && isObject(entity["skills"], "skills") && (entity["skills"]["skills"].contains(skill) || known())) {
                 OrderedJson rec = OrderedJson::object();
                 rec["kind"] = "skill_proficiency";
                 rec["key"] = skill;
@@ -480,9 +485,10 @@ ChoiceResult resolveEquipmentChoice(CharacterDocument& character, IdSource& ids,
             return refuse("Expected " + std::to_string(quantity) + " item(s), got " + std::to_string(itemIds.size()) + ".");
         }
         const ItemConstraint constraint = isObject(filter, "constraint") ? constraintFromJson(filter["constraint"]) : ItemConstraint{};
+        const dnd5e::Vocabulary vocabulary = dnd5e::dnd5eVocabulary(catalog);   // as itemsMatching offers them
         for (const auto& itemId : itemIds) {
             const OrderedJson* found = catalog.find(itemId);
-            if (!found || !itemMatchesConstraint(itemEntryOf(*found), constraint)) {
+            if (!found || !itemMatchesConstraint(itemEntryOf(*found), constraint, &vocabulary)) {
                 return refuse("\"" + itemId + "\" does not satisfy the required constraint for this choice.");
             }
         }
@@ -1997,12 +2003,150 @@ OrderedJson preparedClassRows(const CharacterDocument& character, const ItemCata
     return out;
 }
 
+namespace {
+
+// a tool or language choice's options: those not held, from its own list, or else every one a person may choose
+void addToolOrLanguageOptions(OrderedJson& options, const OrderedJson& def, const OrderedJson& entity, const std::string& kind, bool literal,
+                              const dnd5e::Vocabulary& vocabulary) {
+    std::set<std::string> held;
+    const char* listKey = kind == "tool" ? "tools" : "languages";
+    if (isObject(entity, "proficiencies") && isArray(entity["proficiencies"], listKey)) {
+        for (const auto& t : entity["proficiencies"][listKey]) {
+            if (t.is_string()) held.insert(t.get<std::string>());
+        }
+    }
+    std::set<std::string> restrictTo;
+    if (literal) {
+        for (const auto& o : def["pool"])
+            restrictTo.insert(o.contains("value") && o["value"].is_string() ? o["value"].get<std::string>() : textMember(o, "id"));
+    }
+    for (const auto& entry : kind == "tool" ? vocabulary.tools : vocabulary.languages) {
+        if (held.count(entry.id)) continue;
+        if (literal) {
+            if (!restrictTo.count(entry.id)) continue;
+        } else if (kind == "language") {
+            const auto& selectable = vocabulary.selectableLanguageGroups;
+            if (std::find(selectable.begin(), selectable.end(), entry.group) == selectable.end()) continue;
+        }
+        options.push_back(option(entry.id, entry.name, prettify(entry.group)));
+    }
+}
+
+// a feature pool's options: a repeatable one once per target left, the others unless already held, each with what it lacks
+void addFeaturePoolOptions(OrderedJson& options, const OrderedJson& def, const OrderedJson& entity, const std::string& owner, const ItemCatalog& catalog,
+                           const std::set<std::string>& knownFeatureIds, const std::set<std::string>& takenSelections) {
+    for (const auto& o : def["pool"]) {
+        const std::string id = textMember(o, "id");
+        const OrderedJson feature = o.contains("value") && o["value"].is_object() ? o["value"] : OrderedJson::object();
+        const bool repeatable = isObject(o, "repeatable");
+        if (repeatable) {
+            // the option's OWN prerequisites (e.g. "Level 2+, a damage-dealing cantrip") gate whether it's
+            // offered at all; which cantrip/feat it can be taken FOR is a separate, per-target narrowing
+            const OrderedJson* needs = isArray(o, "requires") ? &o["requires"] : nullptr;
+            const std::vector<std::string> unmet = checkPrerequisites(entity, needs, {}, owner, catalog).unmet;
+            if (!unmet.empty()) {
+                options.push_back(option(id, textMember(o, "label"), textMember(feature, "description"), unmet));
+                continue;
+            }
+            bool any = false;
+            for (const auto& t : repeatableTargetsOf(entity, o, catalog)) {
+                const std::string sel = id + "::" + t.id;
+                if (takenSelections.count(sel)) continue;
+                any = true;
+                options.push_back(option(sel, textMember(o, "label") + " (" + t.label + ")", textMember(feature, "description"), {}));
+            }
+            if (!any) options.push_back(option(id, textMember(o, "label"), textMember(feature, "description"), {"No eligible target left for this option."}));
+            continue;
+        }
+        if (knownFeatureIds.count(textMember(feature, "id"))) continue;
+        const OrderedJson* needs = isArray(o, "requires") ? &o["requires"] : nullptr;
+        const std::vector<std::string> unmet = checkPrerequisites(entity, needs, {}, owner, catalog).unmet;
+        options.push_back(option(id, textMember(o, "label"), textMember(feature, "description"), unmet));
+        if (!unmet.empty()) options.back()["blockedBy"] = unmetRestrictions(unmet);   // what a person may overrule to take it anyway
+    }
+}
+
+// a pick from a fixed list (skills, equipment, a casting ability): its options and, for skills, how many picks those already held leave
+void addPickOptions(OrderedJson& options, OrderedJson& row, const OrderedJson& def, const OrderedJson& entity, const std::string& kind,
+                    const ItemCatalog& catalog, const std::string& skillOverlapMode) {
+    const OrderedJson pool = literalPoolOf(def, entity);
+    for (const auto& o : pool) {
+        std::string detail;
+        OrderedJson items = OrderedJson::array();   // what an equipment option gives, for a card: the same item twice is one entry with a count
+        if (kind == "equipment" && isArray(o, "value")) {
+            for (const auto& item : o["value"]) {
+                if (!item.is_string()) continue;
+                const auto [baseId, quantity] = parseStartingItem(item.get<std::string>());
+                const OrderedJson* itemDef = catalog.find(itemIdForCharacter(baseId, textMember(entity, "rulesetId"), catalog));
+                std::string name = itemDef ? textMember(*itemDef, "name") : std::string();
+                if (name.empty()) name = prettify(baseId);
+                bool merged = false;
+                for (auto& held : items) {
+                    if (textMember(held, "id") != baseId) continue;
+                    held["quantity"] = intMember(held, "quantity", 0) + quantity;
+                    merged = true;
+                }
+                if (!merged) items.push_back(OrderedJson{{"id", baseId}, {"name", name}, {"quantity", quantity}});
+                if (quantity > 1) name += " x" + std::to_string(quantity);
+                detail += (detail.empty() ? "" : ", ") + name;
+            }
+        }
+        OrderedJson entry = option(textMember(o, "id"), textMember(o, "label"), detail);
+        if (kind == "equipment") entry["items"] = items;
+        if (kind == "equipment" && isObject(o, "itemFilter")) {
+            const OrderedJson& filter = o["itemFilter"];
+            const int quantity = intMember(filter, "quantity", 1);
+            const std::string weaponClass = isObject(filter, "constraint") ? textMember(filter["constraint"], "weaponClass") : std::string();
+            std::string note =
+                "choose " + std::to_string(quantity) + " " + (weaponClass.empty() ? "" : weaponClass + " ") + "weapon" + (quantity > 1 ? "s" : "");
+            detail += (detail.empty() ? "" : " + ") + note;
+            entry["detail"] = detail;
+            entry["filterNote"] = note;   // the pick still to make, apart from the items it gives
+            entry["itemFilter"] = filter;   // raw {quantity, constraint:{category,weaponClass,weaponRange}} for the QML picker
+        }
+        if (kind == "skill") {
+            const std::string skill = o.contains("value") && o["value"].is_string() ? o["value"].get<std::string>() : std::string();
+            entry["alreadyTrained"] = skillTrained(entity, skill);
+        }
+        options.push_back(entry);
+    }
+    if (kind == "skill") {
+        // the background (or species) may already hold some of the class's skills: how many picks that leaves, by the table's rule
+        int pickable = 0;
+        std::set<std::string> listed;
+        for (const auto& o : pool) {
+            const std::string skill = o.contains("value") && o["value"].is_string() ? o["value"].get<std::string>() : std::string();
+            listed.insert(skill);
+            if (!skillTrained(entity, skill)) ++pickable;
+        }
+        const int count = intMember(def, "count");
+        const int shortfall = std::max(0, count - pickable);
+        row["achievable"] = skillOverlapMode == "warn" ? std::min(count, pickable) : count;
+        row["held"] = static_cast<int>(listed.size()) - pickable;   // listed skills the character already has
+        int replacementsOpened = 0;
+        if (skillOverlapMode != "warn" && shortfall > 0 && isObject(entity["skills"], "skills")) {
+            for (const auto& [name, skill] : entity["skills"]["skills"].items()) {
+                if (listed.count(name) || truthyMember(skill, "trained")) continue;
+                OrderedJson entry = option("repl_" + name, prettify(name), "Replacement");
+                entry["alreadyTrained"] = false;
+                entry["replacement"] = true;
+                options.push_back(entry);
+                ++replacementsOpened;
+            }
+        }
+        row["replacements"] = replacementsOpened;
+    }
+}
+
+}   // namespace
+
 OrderedJson describePendingChoices(const CharacterDocument& character, const ItemCatalog& catalog, bool featsEnabled, const std::string& skillOverlapMode) {
     const OrderedJson& entity = character.entity();
     OrderedJson out = OrderedJson::array();
     if (!isArray(entity, "choices")) return out;
     std::string ruleset = textMember(entity, "rulesetId");
     if (ruleset.empty()) ruleset = dnd5e::defaultRulesetId();
+    const dnd5e::Vocabulary vocabulary = dnd5e::dnd5eVocabulary(catalog);   // once for every tool and language choice below
 
     std::set<std::string> knownFeatureIds;
     if (isArray(entity, "features")) {
@@ -2072,29 +2216,7 @@ OrderedJson describePendingChoices(const CharacterDocument& character, const Ite
             }
         } else if (kind == "tool" || kind == "language") {
             mode = kind;
-            std::set<std::string> held;
-            const char* listKey = kind == "tool" ? "tools" : "languages";
-            if (isObject(entity, "proficiencies") && isArray(entity["proficiencies"], listKey)) {
-                for (const auto& t : entity["proficiencies"][listKey]) {
-                    if (t.is_string()) held.insert(t.get<std::string>());
-                }
-            }
-            std::set<std::string> restrictTo;
-            if (literal) {
-                for (const auto& o : def["pool"])
-                    restrictTo.insert(o.contains("value") && o["value"].is_string() ? o["value"].get<std::string>() : textMember(o, "id"));
-            }
-            const dnd5e::Vocabulary vocabulary = dnd5e::dnd5eVocabulary(catalog);
-            for (const auto& entry : kind == "tool" ? vocabulary.tools : vocabulary.languages) {
-                if (held.count(entry.id)) continue;
-                if (literal) {
-                    if (!restrictTo.count(entry.id)) continue;
-                } else if (kind == "language") {
-                    const auto& selectable = vocabulary.selectableLanguageGroups;
-                    if (std::find(selectable.begin(), selectable.end(), entry.group) == selectable.end()) continue;
-                }
-                options.push_back(option(entry.id, entry.name, prettify(entry.group)));
-            }
+            addToolOrLanguageOptions(options, def, entity, kind, literal, vocabulary);
         } else if (kind == "allocate") {
             if (!literal) {
                 reason = "This choice has no fixed list of entries.";
@@ -2117,108 +2239,12 @@ OrderedJson describePendingChoices(const CharacterDocument& character, const Ite
                 reason = "This choice has no fixed list of options.";
             } else {
                 mode = "pool";
-                for (const auto& o : def["pool"]) {
-                    const std::string id = textMember(o, "id");
-                    const OrderedJson feature = o.contains("value") && o["value"].is_object() ? o["value"] : OrderedJson::object();
-                    const bool repeatable = isObject(o, "repeatable");
-                    if (repeatable) {
-                        // the option's OWN prerequisites (e.g. "Level 2+, a damage-dealing cantrip") gate whether it's
-                        // offered at all; which cantrip/feat it can be taken FOR is a separate, per-target narrowing
-                        const OrderedJson* needs = isArray(o, "requires") ? &o["requires"] : nullptr;
-                        const std::vector<std::string> unmet = checkPrerequisites(entity, needs, {}, owner, catalog).unmet;
-                        if (!unmet.empty()) {
-                            options.push_back(option(id, textMember(o, "label"), textMember(feature, "description"), unmet));
-                            continue;
-                        }
-                        bool any = false;
-                        for (const auto& t : repeatableTargetsOf(entity, o, catalog)) {
-                            const std::string sel = id + "::" + t.id;
-                            if (takenSelections.count(sel)) continue;
-                            any = true;
-                            options.push_back(option(sel, textMember(o, "label") + " (" + t.label + ")", textMember(feature, "description"), {}));
-                        }
-                        if (!any)
-                            options.push_back(
-                                option(id, textMember(o, "label"), textMember(feature, "description"), {"No eligible target left for this option."}));
-                        continue;
-                    }
-                    if (knownFeatureIds.count(textMember(feature, "id"))) continue;
-                    const OrderedJson* needs = isArray(o, "requires") ? &o["requires"] : nullptr;
-                    const std::vector<std::string> unmet = checkPrerequisites(entity, needs, {}, owner, catalog).unmet;
-                    options.push_back(option(id, textMember(o, "label"), textMember(feature, "description"), unmet));
-                    if (!unmet.empty()) options.back()["blockedBy"] = unmetRestrictions(unmet);   // what a person may overrule to take it anyway
-                }
+                addFeaturePoolOptions(options, def, entity, owner, catalog, knownFeatureIds, takenSelections);
             }
         } else if ((literal || (kind == "skill" && !literalPoolOf(def, entity).empty())) &&
                    (kind == "skill" || kind == "equipment" || kind == "spellcasting_ability")) {
             mode = "pick";
-            const OrderedJson pool = literalPoolOf(def, entity);
-            for (const auto& o : pool) {
-                std::string detail;
-                OrderedJson items = OrderedJson::array();   // what an equipment option gives, for a card: the same item twice is one entry with a count
-                if (kind == "equipment" && isArray(o, "value")) {
-                    for (const auto& item : o["value"]) {
-                        if (!item.is_string()) continue;
-                        const auto [baseId, quantity] = parseStartingItem(item.get<std::string>());
-                        const OrderedJson* itemDef = catalog.find(itemIdForCharacter(baseId, textMember(entity, "rulesetId"), catalog));
-                        std::string name = itemDef ? textMember(*itemDef, "name") : std::string();
-                        if (name.empty()) name = prettify(baseId);
-                        bool merged = false;
-                        for (auto& held : items) {
-                            if (textMember(held, "id") != baseId) continue;
-                            held["quantity"] = intMember(held, "quantity", 0) + quantity;
-                            merged = true;
-                        }
-                        if (!merged) items.push_back(OrderedJson{{"id", baseId}, {"name", name}, {"quantity", quantity}});
-                        if (quantity > 1) name += " x" + std::to_string(quantity);
-                        detail += (detail.empty() ? "" : ", ") + name;
-                    }
-                }
-                OrderedJson entry = option(textMember(o, "id"), textMember(o, "label"), detail);
-                if (kind == "equipment") entry["items"] = items;
-                if (kind == "equipment" && isObject(o, "itemFilter")) {
-                    const OrderedJson& filter = o["itemFilter"];
-                    const int quantity = intMember(filter, "quantity", 1);
-                    const std::string weaponClass = isObject(filter, "constraint") ? textMember(filter["constraint"], "weaponClass") : std::string();
-                    std::string note =
-                        "choose " + std::to_string(quantity) + " " + (weaponClass.empty() ? "" : weaponClass + " ") + "weapon" + (quantity > 1 ? "s" : "");
-                    detail += (detail.empty() ? "" : " + ") + note;
-                    entry["detail"] = detail;
-                    entry["filterNote"] = note;   // the pick still to make, apart from the items it gives
-                    entry["itemFilter"] = filter;   // raw {quantity, constraint:{category,weaponClass,weaponRange}} for the QML picker
-                }
-                if (kind == "skill") {
-                    const std::string skill = o.contains("value") && o["value"].is_string() ? o["value"].get<std::string>() : std::string();
-                    entry["alreadyTrained"] = skillTrained(entity, skill);
-                }
-                options.push_back(entry);
-            }
-            if (kind == "skill") {
-                // the background (or species) may already hold some of the class's skills: how many picks that leaves, by the table's rule
-                int pickable = 0;
-                std::set<std::string> listed;
-                for (const auto& o : pool) {
-                    const std::string skill = o.contains("value") && o["value"].is_string() ? o["value"].get<std::string>() : std::string();
-                    listed.insert(skill);
-                    if (!skillTrained(entity, skill)) ++pickable;
-                }
-                const int count = intMember(def, "count");
-                const int shortfall = std::max(0, count - pickable);
-                row["achievable"] = skillOverlapMode == "warn" ? std::min(count, pickable) : count;
-                row["held"] = static_cast<int>(listed.size()) - pickable;   // listed skills the character already has
-                int replacementsOpened = 0;
-                if (skillOverlapMode != "warn" && shortfall > 0 && isObject(entity["skills"], "skills")) {
-                    for (const auto& [name, skill] : entity["skills"]["skills"].items()) {
-                        if (listed.count(name) || truthyMember(skill, "trained")) continue;
-                        OrderedJson entry = option("repl_" + name, prettify(name), "Replacement");
-                        entry["alreadyTrained"] = false;
-                        entry["replacement"] = true;
-                        options.push_back(entry);
-                        ++replacementsOpened;
-                    }
-                }
-                row["replacements"] = replacementsOpened;
-            }
+            addPickOptions(options, row, def, entity, kind, catalog, skillOverlapMode);
         } else {
             reason = "The native app cannot take this kind of choice yet (" + kind + ").";
         }

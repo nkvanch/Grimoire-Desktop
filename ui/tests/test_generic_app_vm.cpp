@@ -256,9 +256,9 @@ struct PackToolInstalled {
     }
 };
 
-TEST_CASE("the builder offers only the tools its compiler accepts", "[ui][homebrew][vocabulary]") {
-    // The homebrew compiler checks a choice's pool against the books' vocabulary (it has no catalog: backlog 2/03), so the builder must
-    // not offer a pack's tool or group the compiler would then refuse ("Unknown ids in restricted pool").
+TEST_CASE("the builder offers a pack's tools, and its compiler accepts them", "[ui][homebrew][vocabulary]") {
+    // The builder and the compiler read the same vocabulary, the installed packs' entries with the books' (backlog: a pack's skill or
+    // weapon type did not reach everywhere): a pack's tool and its group are offered, and a choice of them is not refused.
     const PackToolInstalled installed;
     HomebrewViewModel vm;
     QStringList ids;
@@ -266,6 +266,51 @@ TEST_CASE("the builder offers only the tools its compiler accepts", "[ui][homebr
     QStringList groups;
     for (const QVariant& row : vm.choiceCategories(QStringLiteral("tool"))) groups << row.toMap().value(QStringLiteral("id")).toString();
     CHECK(ids.contains(QStringLiteral("thieves_tools")));
-    CHECK_FALSE(ids.contains(QStringLiteral("astrolabe")));
-    CHECK_FALSE(groups.contains(QStringLiteral("optics")));
+    CHECK(ids.contains(QStringLiteral("astrolabe")));
+    CHECK(groups.contains(QStringLiteral("optics")));
+    const QVariantMap draft{{"localId", "t"}, {"kind", "tool"}, {"count", "1"}, {"poolMode", "restricted"}, {"restrictedIds", QStringList{"astrolabe"}}};
+    CHECK(vm.choiceErrors(draft).isEmpty());
+}
+
+// Backlog 2/03's leftover, as the phone app does: a record whose category is chosen as Import As Copy goes with the copy whatever is chosen
+// for it, so the review says so instead of asking, and a record of it that is the same as one here is not counted as skipped.
+TEST_CASE("the review does not ask about records of a category imported as a copy", "[ui][app][import]") {
+    clearLibrary();
+    QTemporaryDir dir;
+    HomebrewViewModel vm;
+    library().save("schema", OrderedJson::parse(kCredit));
+    library().save("schema", OrderedJson::parse(kOccupation));
+    library().save("coc.occupation", OrderedJson::parse(kGood));
+    const char* const kSame = R"({"id":"dilettante","name":"Dilettante","era":"modern","credit":{"min":50,"max":99}})";
+    library().save("coc.occupation", OrderedJson::parse(kSame));
+    ContentService::instance().reloadHomebrew();
+
+    OrderedJson theirs = OrderedJson::parse(kOccupation);
+    theirs["label"] = "Their occupation";
+    OrderedJson antiquarian = OrderedJson::parse(kGood);
+    antiquarian["name"] = "Their Antiquarian";
+    vm.reviewPackage(writePack(dir, {record("schema", kCredit), record("schema", theirs.dump().c_str()), record("coc.occupation", antiquarian.dump().c_str()),
+                                     record("coc.occupation", kSame)}));
+    REQUIRE(vm.importReview().value("open").toBool());
+    REQUIRE(vm.importReview().value("blocking").toStringList().isEmpty());
+    auto row = [&](const QString& key) {
+        for (const auto& c : vm.importReview().value("conflicts").toList())
+            if (c.toMap().value("key").toString() == key) return c.toMap();
+        return QVariantMap();
+    };
+    auto identicalIds = [&] {
+        QStringList ids;
+        for (const auto& c : vm.importReview().value("identical").toList()) ids << c.toMap().value("id").toString();
+        ids.sort();
+        return ids;
+    };
+    CHECK_FALSE(row(QStringLiteral("coc.occupation:antiquarian")).value("withCopy").toBool());
+    CHECK(identicalIds() == QStringList{QStringLiteral("coc.credit"), QStringLiteral("dilettante")});
+
+    vm.setImportChoice(QStringLiteral("schema:coc.occupation"), QStringLiteral("copy"));
+    CHECK(row(QStringLiteral("coc.occupation:antiquarian")).value("withCopy").toBool());
+    CHECK_FALSE(row(QStringLiteral("schema:coc.occupation")).value("withCopy").toBool());   // the category itself is still a choice
+    CHECK(identicalIds() == QStringList{QStringLiteral("coc.credit")});
+    vm.cancelImport();
+    clearLibrary();
 }

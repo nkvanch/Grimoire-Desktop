@@ -1,4 +1,5 @@
 #include "core/schema/FormDocument.h"
+#include "core/io/JsonParse.h"
 
 #include <cerrno>
 #include <cmath>
@@ -322,7 +323,7 @@ Result<void> FormDocument::setNumberText(const std::string& path, const std::str
 Result<void> FormDocument::setRaw(const std::string& path, const std::string& jsonText) {
     OrderedJson parsed;
     try {
-        parsed = OrderedJson::parse(jsonText);
+        parsed = parseJson(jsonText);
     } catch (const std::exception& e) {
         pending_[path] = jsonText;
         return fail(ErrorCode::InvalidSchema, std::string("that is not valid JSON: ") + e.what(), path);

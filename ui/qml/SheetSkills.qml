@@ -68,6 +68,7 @@ Card {
                         }
                         Label { text: row.modelData.ability; color: Theme.dim; font.pixelSize: Theme.fontFine; font.letterSpacing: 1 }
                         Text {
+                            textFormat: Text.PlainText
                             text: row.modelData.bonus
                             color: Theme.text
                             font.family: Theme.fontMono
@@ -83,7 +84,7 @@ Card {
                         name: "Roll " + row.modelData.name + ", " + row.modelData.bonus
                         description: "The menu key or a right click explains the number"
                         secondaryEnabled: true
-                        onClicked: root.character.rollSkill(row.modelData.id)
+                        onClicked: root.character.play.rollSkill(row.modelData.id)
                         onSecondaryClicked: root.explainRequested(row.modelData.id, row.modelData.name)
                     }
                 }

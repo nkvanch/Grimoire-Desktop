@@ -46,7 +46,7 @@ Item {
             radius: Theme.radiusMd
             color: root.checked ? Theme.gold : Theme.surface
             border.color: root.checked ? Theme.gold : Theme.borderStrong
-            Text { anchors.centerIn: parent; visible: root.checked; text: "✓"; color: Theme.goldInk; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.DemiBold }
+            Text { textFormat: Text.PlainText; anchors.centerIn: parent; visible: root.checked; text: "✓"; color: Theme.goldInk; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.DemiBold }
         }
         Label { Layout.fillWidth: true; text: root.text; color: Theme.text; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap; elide: Text.ElideNone }
     }

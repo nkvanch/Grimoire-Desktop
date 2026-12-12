@@ -60,14 +60,14 @@ TEST_CASE("the sheet summons a creature and says when its room is full", "[app][
     REQUIRE(app.shown(QStringLiteral("summonsStrip")));
     CHECK(app.wait(QStringLiteral("summonCapacity_raise_skeleton"))->property("text").toString().contains(QStringLiteral("0 of 1")));
     app.click(app.wait(QStringLiteral("summon_raise_skeleton")));
-    waitFor([&] { return vm->summons().size() == 1; });
-    REQUIRE(vm->summons().size() == 1);
+    waitFor([&] { return vm->play()->summons().size() == 1; });
+    REQUIRE(vm->play()->summons().size() == 1);
     CHECK(app.wait(QStringLiteral("summonCapacity_raise_skeleton"))->property("text").toString().contains(QStringLiteral("full")));
     CHECK_FALSE(app.wait(QStringLiteral("summon_raise_skeleton"))->property("enabled").toBool());
-    const QString id = vm->summons().at(0).toMap().value("id").toString();
+    const QString id = vm->play()->summons().at(0).toMap().value("id").toString();
     app.click(app.wait(QStringLiteral("dismiss_") + id));
-    waitFor([&] { return vm->summons().isEmpty(); });
-    CHECK(vm->summons().isEmpty());
+    waitFor([&] { return vm->play()->summons().isEmpty(); });
+    CHECK(vm->play()->summons().isEmpty());
 }
 
 TEST_CASE("the sheet offers the forms a feature allows and takes one", "[app][transform]") {
@@ -76,8 +76,8 @@ TEST_CASE("the sheet offers the forms a feature allows and takes one", "[app][tr
     CharacterViewModel* vm = viewModelOf(app);
     REQUIRE(app.shown(QStringLiteral("transformStrip")));
     app.click(app.wait(QStringLiteral("takeForm_wolf")));
-    waitFor([&] { return vm->wildShape().value("active").toBool(); });
-    CHECK(vm->wildShape().value("active").toBool());
-    CHECK(vm->wildShape().value("formName").toString() == QStringLiteral("Wolf"));
+    waitFor([&] { return vm->play()->wildShape().value("active").toBool(); });
+    CHECK(vm->play()->wildShape().value("active").toBool());
+    CHECK(vm->play()->wildShape().value("formName").toString() == QStringLiteral("Wolf"));
     CHECK_FALSE(app.shown(QStringLiteral("transformStrip")));   // a form is taken: the Wild Shape panel shows it and ends it
 }

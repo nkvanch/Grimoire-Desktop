@@ -49,7 +49,7 @@ TEST_CASE("the Level up dialog says what a new class asks for and offers to over
     QTemporaryDir dir;
     App app(madeFighter(dir));
     CharacterViewModel* vm = viewModelOf(app);
-    REQUIRE(vm->levelTargets().size() == 1);
+    REQUIRE(vm->progression()->levelTargets().size() == 1);
 
     app.click(QStringLiteral("actLevelUp"));
     pump(300);
@@ -62,8 +62,8 @@ TEST_CASE("the Level up dialog says what a new class asks for and offers to over
     REQUIRE(take != nullptr);
     CHECK_FALSE(take->property("enabled").toBool());
     app.click(app.wait(QStringLiteral("overruleRequirements")));
-    waitFor([&] { return vm->levelTargets().size() == 2; });
-    CHECK(vm->levelTargets().size() == 2);
+    waitFor([&] { return vm->progression()->levelTargets().size() == 2; });
+    CHECK(vm->progression()->levelTargets().size() == 2);
 }
 
 TEST_CASE("a class the character meets the requirement for has no Overrule", "[app][multiclass][prerequisites][cre-01]") {
@@ -147,7 +147,7 @@ TEST_CASE("a card that is stopped offers Overrule, says what stands, and goes ah
     QTemporaryDir dir;
     App app(madeFighter(dir));
     CharacterViewModel* vm = viewModelOf(app);
-    vm->useCard(QStringLiteral("action_surge"), QString(), QString(), QString(), QString(), QString(), QStringList(), false);   // the one use
+    vm->play()->useCard(QStringLiteral("action_surge"), QString(), QString(), QString(), QString(), QString(), QStringList(), false);   // the one use
     pump(300);
 
     QQuickItem* button = app.findAny(QStringLiteral("cardAct_action_surge"));
@@ -171,16 +171,16 @@ TEST_CASE("a refused attunement shows an Overrule button on the sheet, and it at
     QString fourth;
     App app(madeWithThreeAttuned(dir, &fourth));
     CharacterViewModel* vm = viewModelOf(app);
-    REQUIRE(vm->attunedCount() == 3);
+    REQUIRE(vm->bag()->attunedCount() == 3);
     CHECK_FALSE(app.shown(QStringLiteral("overruleLast")));
 
-    vm->toggleAttunement(QStringLiteral("quarterstaff"), fourth);
+    vm->bag()->toggleAttunement(QStringLiteral("quarterstaff"), fourth);
     pump(300);
-    CHECK(vm->attunedCount() == 3);
+    CHECK(vm->bag()->attunedCount() == 3);
     QQuickItem* overrule = app.wait(QStringLiteral("overruleLast"));
     app.click(overrule);
-    waitFor([&] { return vm->attunedCount() == 4; });
-    CHECK(vm->attunedCount() == 4);
+    waitFor([&] { return vm->bag()->attunedCount() == 4; });
+    CHECK(vm->bag()->attunedCount() == 4);
     CHECK_FALSE(app.shown(QStringLiteral("overruleLast")));
 }
 
@@ -259,7 +259,7 @@ QUrl fighterWithPoolWaiting(QTemporaryDir& dir, bool second = false) {
 }
 
 bool holdsOption(CharacterViewModel* vm, const QString& optionId) {
-    for (const QVariant& row : vm->replaceablePoolOptions())
+    for (const QVariant& row : vm->progression()->replaceablePoolOptions())
         if (row.toMap().value("optionId").toString() == optionId) return true;
     return false;
 }
@@ -270,10 +270,10 @@ TEST_CASE("a hit die button with none left reads Overrule, and the sheet offers 
     QTemporaryDir dir;
     App app(madeFighter(dir));   // third level: three hit dice
     CharacterViewModel* vm = viewModelOf(app);
-    for (int i = 0; i < 3; ++i) vm->spendHitDie(0, 3);
-    vm->damage(10, QString());
+    for (int i = 0; i < 3; ++i) vm->play()->spendHitDie(0, 3);
+    vm->play()->damage(10, QString());
     pump(300);
-    auto remaining = [&] { return vm->hitDicePools().first().toMap().value("remaining").toInt(); };
+    auto remaining = [&] { return vm->play()->hitDicePools().first().toMap().value("remaining").toInt(); };
     REQUIRE(remaining() == 0);
 
     QQuickItem* button = app.findAny(QStringLiteral("spendHitDie_10"));
@@ -295,26 +295,27 @@ TEST_CASE("a beast form chosen while in one is refused in the Use dialog, and th
     App app(madeDruid(dir));
     CharacterViewModel* vm = viewModelOf(app);
     QVariantList options;
-    for (const QVariant& row : vm->actionCards())
+    for (const QVariant& row : vm->play()->actionCards())
         if (row.toMap().value("featureId").toString() == QStringLiteral("wild_shape")) options = row.toMap().value("options").toList();
     REQUIRE(options.size() >= 2);
     // the second form first; the dialog offers the first, which is then the one to change to
-    vm->useCard(QStringLiteral("wild_shape"), QString(), options[1].toMap().value("id").toString(), QString(), QString(), QString(), QStringList(), false);
-    REQUIRE(vm->wildShape().value("active").toBool());
-    const QString worn = vm->wildShape().value("formName").toString();
-    vm->endTurn();   // a new turn, so only the form is in the way
+    vm->play()->useCard(QStringLiteral("wild_shape"), QString(), options[1].toMap().value("id").toString(), QString(), QString(), QString(), QStringList(),
+                        false);
+    REQUIRE(vm->play()->wildShape().value("active").toBool());
+    const QString worn = vm->play()->wildShape().value("formName").toString();
+    vm->play()->endTurn();   // a new turn, so only the form is in the way
     pump(300);
 
     app.click(app.wait(QStringLiteral("cardAct_wild_shape")));
     pump(400);
     app.click(app.wait(QStringLiteral("useGo")));
     pump(400);   // stays: what follows must still be so after a while, so the wait is the point
-    CHECK(vm->wildShape().value("formName").toString() == worn);        // refused
+    CHECK(vm->play()->wildShape().value("formName").toString() == worn);        // refused
     CHECK(vm->message().contains(QStringLiteral("Already in a beast form")));
     app.click(app.wait(QStringLiteral("overruleLast")));
-    waitFor([&] { return vm->wildShape().value("active").toBool(); });
-    CHECK(vm->wildShape().value("active").toBool());
-    CHECK(vm->wildShape().value("formName").toString() != worn);        // the form was changed for the next
+    waitFor([&] { return vm->play()->wildShape().value("active").toBool(); });
+    CHECK(vm->play()->wildShape().value("active").toBool());
+    CHECK(vm->play()->wildShape().value("formName").toString() != worn);        // the form was changed for the next
     CHECK(vm->message().contains(QStringLiteral("Overruled")));
 }
 
@@ -323,7 +324,7 @@ TEST_CASE("an option whose prerequisites are not met is shown with the reason an
     QTemporaryDir dir;
     App app(fighterWithPoolWaiting(dir));
     CharacterViewModel* vm = viewModelOf(app);
-    REQUIRE(vm->pendingChoices().size() == 1);
+    REQUIRE(vm->progression()->pendingChoices().size() == 1);
 
     app.clickText(QStringLiteral("Choose…"));
     pump(400);
@@ -365,7 +366,7 @@ TEST_CASE("a swap to an option that needs something not held offers Overrule on 
     QTemporaryDir dir;
     App app(fighterWithPoolWaiting(dir));
     CharacterViewModel* vm = viewModelOf(app);
-    vm->resolvePending(QStringLiteral("waiting_pool"), QStringLiteral("pool"), {QStringLiteral("opt_a")});
+    vm->progression()->resolvePending(QStringLiteral("waiting_pool"), QStringLiteral("pool"), {QStringLiteral("opt_a")});
     REQUIRE(holdsOption(vm, QStringLiteral("opt_a")));
     pump(300);
 
@@ -387,7 +388,7 @@ TEST_CASE("a swap refused for the prerequisite it takes away says so in the dial
     QTemporaryDir dir;
     App app(fighterWithPoolWaiting(dir));
     CharacterViewModel* vm = viewModelOf(app);
-    vm->resolvePending(QStringLiteral("waiting_pool"), QStringLiteral("pool"), {QStringLiteral("opt_a")});
+    vm->progression()->resolvePending(QStringLiteral("waiting_pool"), QStringLiteral("pool"), {QStringLiteral("opt_a")});
     REQUIRE(holdsOption(vm, QStringLiteral("opt_a")));
     pump(300);
 
@@ -434,7 +435,7 @@ bool inAnOverlay(QQuickItem* item) {
 TEST_CASE("a waiting choice opens in its row on the sheet, one at a time, and closes again", "[app][sheet][choices][inplace]") {
     QTemporaryDir dir;
     App app(fighterWithPoolWaiting(dir, true));
-    REQUIRE(viewModelOf(app)->pendingChoices().size() == 2);
+    REQUIRE(viewModelOf(app)->progression()->pendingChoices().size() == 2);
     CHECK(showingPanels(app) == 0);
 
     QQuickItem* first = app.wait(QStringLiteral("chooseWaiting_waiting_pool"));
@@ -468,7 +469,7 @@ TEST_CASE("a waiting choice taken in its row is settled there and leaves the lis
     app.click(app.wait(QStringLiteral("choiceConfirm")));
     waitFor([&] { return holdsOption(vm, QStringLiteral("opt_a")); });
     CHECK(holdsOption(vm, QStringLiteral("opt_a")));
-    CHECK(vm->pendingChoices().size() == 1);
+    CHECK(vm->progression()->pendingChoices().size() == 1);
     CHECK(showingPanels(app) == 0);   // settled: nothing is left open
     CHECK(app.findAny(QStringLiteral("characterSheet"))->property("openChoiceId").toString().isEmpty());
 }
@@ -492,7 +493,7 @@ TEST_CASE("an ability score improvement or feat waiting on the sheet is also tak
     App app(writtenCharacter(dir, made.character->serialize(), "improver.json"));
     CharacterViewModel* vm = viewModelOf(app);
     QString asi;
-    for (const QVariant& row : vm->pendingChoices())
+    for (const QVariant& row : vm->progression()->pendingChoices())
         if (row.toMap().value("mode").toString() == QStringLiteral("asi")) asi = row.toMap().value("id").toString();
     REQUIRE_FALSE(asi.isEmpty());
 
@@ -517,7 +518,7 @@ TEST_CASE("a pick made in a waiting choice survives something else being done on
     pump(200);
     REQUIRE(app.find(QStringLiteral("choiceConfirm"))->isEnabled());
 
-    vm->damage(1, QString());   // another action on the sheet while the panel is open
+    vm->play()->damage(1, QString());   // another action on the sheet while the panel is open
     waitFor([&] { return showingPanels(app) == 1; });
     REQUIRE(showingPanels(app) == 1);
     CHECK(app.find(QStringLiteral("choiceConfirm"))->isEnabled());   // the pick is still there
@@ -533,7 +534,7 @@ TEST_CASE("Cancel in a waiting choice closes its panel and leaves the choice wai
     app.clickText(QStringLiteral("Cancel"));
     pump(300);
     CHECK(showingPanels(app) == 0);
-    CHECK(vm->pendingChoices().size() == 1);
+    CHECK(vm->progression()->pendingChoices().size() == 1);
 }
 
 // ── the trip to Homebrew from a choice waiting on the sheet ────────────────────────────────────────────────────────────────
@@ -560,7 +561,7 @@ QUrl madeWizard(QTemporaryDir& dir) {
 
 // the wizard's waiting cantrip choice: its id, and the label of its first option
 QString cantripChoice(CharacterViewModel* vm, QString* firstLabel) {
-    for (const QVariant& row : vm->pendingChoices()) {
+    for (const QVariant& row : vm->progression()->pendingChoices()) {
         const QVariantMap c = row.toMap();
         if (c.value("kind").toString() != QStringLiteral("spell") || !c.value("id").toString().contains(QStringLiteral("cantrip"))) continue;
         *firstLabel = c.value("options").toList().first().toMap().value("label").toString();
@@ -603,7 +604,7 @@ TEST_CASE("Create a new homebrew spell from a choice on the sheet goes to Homebr
               ->property("text")
               .toString()
               .contains(QStringLiteral(" 1 of ")));   // and the pick made before leaving is still there
-    CHECK(vm->pendingChoices().size() >= 1);
+    CHECK(vm->progression()->pendingChoices().size() >= 1);
 }
 
 TEST_CASE("a homebrew spell made for a choice on the sheet is saved, and the pick is reopened where it was left", "[app][sheet][choices][homebrew-trip]") {
@@ -628,7 +629,7 @@ TEST_CASE("a homebrew spell made for a choice on the sheet is saved, and the pic
     CHECK_FALSE(app.shown(QStringLiteral("returnBanner")));
     // and what was just made is among the picks the panel was opened with
     bool listed = false;
-    for (const QVariant& row : vm->pendingChoices())
+    for (const QVariant& row : vm->progression()->pendingChoices())
         if (row.toMap().value("id").toString() == choiceId)
             for (const QVariant& o : row.toMap().value("options").toList())
                 listed = listed || o.toMap().value("label").toString() == QStringLiteral("Sheet Zap");
@@ -693,7 +694,7 @@ TEST_CASE("the forms past a Druid's limits are shown on asking, and one is taken
     App app(madeDruid(dir));
     CharacterViewModel* vm = viewModelOf(app);
     QVariantMap past;
-    for (const QVariant& row : vm->actionCards()) {
+    for (const QVariant& row : vm->play()->actionCards()) {
         if (row.toMap().value("featureId").toString() != QStringLiteral("wild_shape")) continue;
         for (const QVariant& o : row.toMap().value("options").toList())
             if (past.isEmpty() && !o.toMap().value("overruleReason").toString().isEmpty()) past = o.toMap();
@@ -715,9 +716,9 @@ TEST_CASE("the forms past a Druid's limits are shown on asking, and one is taken
     QQuickItem* go = app.wait(QStringLiteral("useGo"));
     CHECK(go->property("text").toString() == QStringLiteral("Overrule"));
     app.click(go);
-    waitFor([&] { return vm->wildShape().value("active").toBool(); });
-    CHECK(vm->wildShape().value("active").toBool());
-    CHECK(past.value("label").toString().startsWith(vm->wildShape().value("formName").toString()));
+    waitFor([&] { return vm->play()->wildShape().value("active").toBool(); });
+    CHECK(vm->play()->wildShape().value("active").toBool());
+    CHECK(past.value("label").toString().startsWith(vm->play()->wildShape().value("formName").toString()));
     CHECK(vm->message().contains(QStringLiteral("Overruled")));
     // the history says which form and that it was overruled, in the phone's words
     CHECK(vm->timeline().first().toMap().value("label").toString() ==
@@ -730,16 +731,17 @@ TEST_CASE("an improvement refused at the cap offers Raise the cap, which asks fi
     App app(madeFighter(dir));
     CharacterViewModel* vm = viewModelOf(app);
     const int str = vm->abilities().at(0).toMap().value("score").toInt();
-    const QVariantMap saved = vm->saveRuleProfile(QString(), QVariantMap{{"name", "Low cap"}, {"baseRulesetId", "dnd5e-2014"}, {"maxAbilityScore", str}});
+    const QVariantMap saved =
+        vm->rules()->saveRuleProfile(QString(), QVariantMap{{"name", "Low cap"}, {"baseRulesetId", "dnd5e-2014"}, {"maxAbilityScore", str}});
     REQUIRE(saved.value("ok").toBool());
-    vm->selectRuleProfile(saved.value("id").toString());
-    vm->levelUp(QStringLiteral("fighter"), 0);   // fourth level: an improvement
+    vm->rules()->selectRuleProfile(saved.value("id").toString());
+    vm->progression()->levelUp(QStringLiteral("fighter"), 0);   // fourth level: an improvement
     QString asi;
-    for (const QVariant& c : vm->pendingChoices())
+    for (const QVariant& c : vm->progression()->pendingChoices())
         if (c.toMap().value("kind").toString() == QStringLiteral("asi") || c.toMap().value("id").toString().contains(QStringLiteral("asi")))
             asi = c.toMap().value("id").toString();
     REQUIRE_FALSE(asi.isEmpty());
-    vm->takeAsi(asi, {QStringLiteral("str"), QStringLiteral("str")});
+    vm->progression()->takeAsi(asi, {QStringLiteral("str"), QStringLiteral("str")});
     pump(300);
 
     QQuickItem* raise = app.wait(QStringLiteral("raiseCap"));

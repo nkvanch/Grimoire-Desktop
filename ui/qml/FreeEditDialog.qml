@@ -33,7 +33,7 @@ C.Popup {
     // convention, not by EffectPipeline.cpp like every other stat above (a custom resource isn't one of its stats).
     readonly property var customResourceOptions: {
         const out = []
-        for (const r of (freeEditDialog.character ? freeEditDialog.character.resourcePools : [])) {
+        for (const r of (freeEditDialog.character ? freeEditDialog.character.play.resourcePools : [])) {
             out.push({ id: "resource." + r.id + ".current", label: r.name + " (current)" })
             out.push({ id: "resource." + r.id + ".maximum", label: r.name + " (max)" })
         }
@@ -54,7 +54,7 @@ C.Popup {
         const v = parseFloat(valueField.text)
         if (isNaN(v)) return
         const label = labelField.text.trim().length > 0 ? labelField.text.trim() : (statLabel(stat) + " override")
-        freeEditDialog.character.applyCharacterOverride(stat, operation, v, label)
+        freeEditDialog.character.edits.applyCharacterOverride(stat, operation, v, label)
         valueField.text = ""
         labelField.text = ""
     }
@@ -64,7 +64,7 @@ C.Popup {
 
     contentItem: ColumnLayout {
         spacing: Theme.space6
-        Text { text: "Free Edit"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
+        Text { textFormat: Text.PlainText; text: "Free Edit"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
         Label { text: "A manual correction, tracked and cancelable — not a raw edit."; color: Theme.dim; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; Layout.fillWidth: true }
 
         Label { text: "STAT"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
@@ -131,11 +131,11 @@ C.Popup {
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
         Label { text: "ACTIVE OVERRIDES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
         Label {
-            visible: freeEditDialog.character && freeEditDialog.character.characterOverrides.length === 0
+            visible: freeEditDialog.character && freeEditDialog.character.edits.characterOverrides.length === 0
             text: "None right now."; color: Theme.dim; font.pixelSize: Theme.fontBody
         }
         Repeater {
-            model: freeEditDialog.character ? freeEditDialog.character.characterOverrides : []
+            model: freeEditDialog.character ? freeEditDialog.character.edits.characterOverrides : []
             delegate: RowLayout {
                 id: overrideRow
                 required property var modelData
@@ -146,7 +146,7 @@ C.Popup {
                           + (overrideRow.modelData.operation === "set" ? "= " : "+") + overrideRow.modelData.value + ")"
                     color: Theme.muted; font.pixelSize: Theme.fontBody; elide: Text.ElideRight
                 }
-                PushButton { text: "Cancel"; implicitHeight: 26; onClicked: freeEditDialog.character.cancelCharacterOverride(overrideRow.modelData.id) }
+                PushButton { text: "Cancel"; implicitHeight: 26; onClicked: freeEditDialog.character.edits.cancelCharacterOverride(overrideRow.modelData.id) }
             }
         }
         PushButton { Layout.alignment: Qt.AlignHCenter; text: "Close"; onClicked: freeEditDialog.close() }

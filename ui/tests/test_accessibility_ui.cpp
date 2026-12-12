@@ -10,6 +10,7 @@
 #include <QCoreApplication>
 #include <QKeyEvent>
 #include <QSet>
+#include <QSettings>
 #include <QQmlEngine>
 
 #include <functional>
@@ -266,11 +267,17 @@ TEST_CASE("every page's clickable areas can be reached from the keyboard and are
     CHECK(all.isEmpty());
 }
 
-// not a check: renders Home, the Builder and the sheet to PNG files in GRIMOIRE_SHOT_DIR, to compare the look before and after a colour change
+// not a check: renders Home, the Builder and the sheet to PNG files in GRIMOIRE_SHOT_DIR, to compare the look before and after a colour change;
+// GRIMOIRE_SHOT_PALETTE names a palette trial pick (private builds only, e.g. p3) to render them in
 TEST_CASE("screenshots of the main pages", "[.][screenshots]") {
     const QString dir = qEnvironmentVariable("GRIMOIRE_SHOT_DIR");
     REQUIRE_FALSE(dir.isEmpty());
     const QString tag = qEnvironmentVariable("GRIMOIRE_SHOT_TAG", QStringLiteral("shot"));
+    const QString palette = qEnvironmentVariable("GRIMOIRE_SHOT_PALETTE");
+    QSettings settings;
+    settings.setValue(QStringLiteral("paletteTrial/on"), !palette.isEmpty());
+    settings.setValue(QStringLiteral("paletteTrial/pick"), palette);
+    settings.sync();
     {
         App app(QUrl::fromLocalFile(QStringLiteral(GRIMOIRE_FIXTURES_DIR "/synthetic/choices-5e-fighter-L1.json")));
         pump(500);
@@ -284,6 +291,7 @@ TEST_CASE("screenshots of the main pages", "[.][screenshots]") {
                                                 QStringLiteral(".png")));
         }
     }
+    settings.remove(QStringLiteral("paletteTrial"));
 }
 
 // ── after the review ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -314,7 +322,7 @@ bool inView(QQuickItem* item, QQuickItem* area) {
 TEST_CASE("the resume question puts the focus on Resume, so Enter keeps the unfinished character", "[app][a11y][a11y-review]") {
     {
         CharacterViewModel vm;
-        vm.saveBuilderDraft(QStringLiteral("{\"name\":\"Rowan Vale\",\"stepId\":\"equipment\"}"));
+        vm.creation()->saveBuilderDraft(QStringLiteral("{\"name\":\"Rowan Vale\",\"stepId\":\"equipment\"}"));
     }
     App app;   // the question is asked when the Builder is first shown, from the rail
     app.click(QStringLiteral("navBuilder"));
@@ -324,8 +332,8 @@ TEST_CASE("the resume question puts the focus on Resume, so Enter keeps the unfi
     QTest::keyClick(app.window, Qt::Key_Return);
     pump(300);
     CharacterViewModel after;
-    CHECK(after.savedBuilderDraft().value("exists").toBool());
-    after.clearSavedBuilderDraft();
+    CHECK(after.creation()->savedBuilderDraft().value("exists").toBool());
+    after.creation()->clearSavedBuilderDraft();
 }
 
 TEST_CASE("a dialog opened from the keyboard shows where the focus is, one opened with the mouse does not", "[app][a11y][a11y-review]") {
@@ -506,8 +514,8 @@ TEST_CASE("a held key presses a control once, not over and over", "[app][a11y][a
 
 TEST_CASE("the Builder's step list says which step is current, and About's links say what they are", "[app][a11y][a11y-small]") {
     App app(QUrl(), QStringLiteral("builder"));
-    QQuickItem* page = app.wait(QStringLiteral("builderPage"));
-    page->setProperty("stepId", "basics");
+    QObject* flow = builderFlow(app);
+    flow->setProperty("stepId", "basics");
     pump(300);
     QQuickItem* basics = app.wait(QStringLiteral("stepTap_basics"));
     CHECK(basics->property("checkable").toBool());
@@ -523,4 +531,35 @@ TEST_CASE("the Builder's step list says which step is current, and About's links
     const QString name = a->text(QAccessible::Name);
     CHECK_FALSE(name.startsWith(QStringLiteral("http")));
     CHECK(name.contains(QStringLiteral("browser")));
+}
+
+// FieldText says what is typed only through `edited`: its `text` changes only when the page sets it. A page that reads a field's text and does not
+// take `edited` reads what it put there itself, never what was typed. Found 2026-12-05: Room tools' effect name (so "Put it on them" stayed off for
+// a named effect) and the secret roll's reason and modifier (the modifier was always 0). Read from the QML, so a dialog no test opens is covered.
+TEST_CASE("every text field whose text a page reads takes what is typed", "[app][fields]") {
+    const QDir qml(QStringLiteral(GRIMOIRE_FIXTURES_DIR "/../../ui/qml"));
+    REQUIRE(qml.exists());
+    QStringList offenders;
+    const QRegularExpression fieldRe(QStringLiteral("FieldText\\s*\\{"));
+    const QRegularExpression idRe(QStringLiteral("\\bid:\\s*(\\w+)"));
+    int found = 0;
+    for (const QString& name : qml.entryList({QStringLiteral("*.qml")})) {
+        QFile f(qml.filePath(name));
+        REQUIRE(f.open(QIODevice::ReadOnly));
+        const QString text = QString::fromUtf8(f.readAll());
+        for (auto it = fieldRe.globalMatch(text); it.hasNext();) {
+            const auto m = it.next();
+            qsizetype end = m.capturedEnd();   // the block, to its closing brace
+            for (int depth = 1; depth > 0 && end < text.size(); ++end) depth += text[end] == u'{' ? 1 : text[end] == u'}' ? -1 : 0;
+            const QString block = text.mid(m.capturedStart(), end - m.capturedStart());
+            ++found;
+            const auto id = idRe.match(block);
+            if (!id.hasMatch() || block.contains(QStringLiteral("onEdited"))) continue;
+            if (text.contains(QRegularExpression(QStringLiteral("\\b") + id.captured(1) + QStringLiteral("\\.text\\b"))))
+                offenders << name + QStringLiteral(":") + id.captured(1);
+        }
+    }
+    CHECK(found > 40);   // the fields were found: QML written another way must not pass by matching nothing
+    INFO(offenders.join(QStringLiteral(", ")).toStdString());
+    CHECK(offenders.isEmpty());
 }

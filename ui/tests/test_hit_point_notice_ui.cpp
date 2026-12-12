@@ -50,7 +50,7 @@ TEST_CASE("a character made with the placeholder is told of it on its sheet", "[
     QTemporaryDir dir;
     App app(madeWithThePlaceholder(dir, 10, "Old"));
     CharacterViewModel* vm = viewModelOf(app);
-    CHECK(vm->hitPointExcess() == 10);
+    CHECK(vm->edits()->hitPointExcess() == 10);
     QQuickItem* notice = app.wait(QStringLiteral("hitPointNotice"));
     CHECK(notice->isVisible());
     app.wait(QStringLiteral("hitPointFix"));
@@ -60,7 +60,7 @@ TEST_CASE("a character made with the placeholder is told of it on its sheet", "[
 TEST_CASE("a character made as new ones are made is not told anything", "[app][hitpoints][cre-01]") {
     QTemporaryDir dir;
     App app(madeWithThePlaceholder(dir, 0, "New"));
-    CHECK(viewModelOf(app)->hitPointExcess() == 0);
+    CHECK(viewModelOf(app)->edits()->hitPointExcess() == 0);
     CHECK_FALSE(app.shown(QStringLiteral("hitPointNotice")));
 }
 
@@ -73,7 +73,7 @@ TEST_CASE("taking the ten off lowers the maximum, can be undone, and the notice 
     pump(300);
     CHECK(vm->maxHp() == before - 10);
     CHECK(vm->hp() == before - 10);   // it was at full health
-    CHECK(vm->hitPointExcess() == 0);
+    CHECK(vm->edits()->hitPointExcess() == 0);
     CHECK_FALSE(app.shown(QStringLiteral("hitPointNotice")));
 
     // it is a step like any other: Undo puts it back, notice and all
@@ -81,7 +81,7 @@ TEST_CASE("taking the ten off lowers the maximum, can be undone, and the notice 
     vm->undo();
     pump(300);
     CHECK(vm->maxHp() == before);
-    CHECK(vm->hitPointExcess() == 10);
+    CHECK(vm->edits()->hitPointExcess() == 10);
     CHECK(app.shown(QStringLiteral("hitPointNotice")));
 }
 
@@ -93,7 +93,7 @@ TEST_CASE("keeping the hit points changes nothing and is not asked again", "[app
     app.click(QStringLiteral("hitPointKeep"));
     pump(300);
     CHECK(vm->maxHp() == before);
-    CHECK(vm->hitPointExcess() == 0);
+    CHECK(vm->edits()->hitPointExcess() == 0);
     CHECK_FALSE(app.shown(QStringLiteral("hitPointNotice")));
 }
 
@@ -107,8 +107,8 @@ TEST_CASE("a person can ask what the levels give, and set the maximum to it, for
     {
         App first(file);
         right = viewModelOf(first)->maxHp();
-        CHECK(viewModelOf(first)->hitPointCheck().value("difference").toInt() == 0);
-        CHECK_FALSE(viewModelOf(first)->hitPointCheck().value("canRecalculate").toBool());
+        CHECK(viewModelOf(first)->edits()->hitPointCheck().value("difference").toInt() == 0);
+        CHECK_FALSE(viewModelOf(first)->edits()->hitPointCheck().value("canRecalculate").toBool());
     }
     {
         auto parsed = CharacterDocument::parse(readAll(file.toLocalFile()).toStdString());
@@ -124,7 +124,7 @@ TEST_CASE("a person can ask what the levels give, and set the maximum to it, for
     CharacterViewModel* vm = viewModelOf(app);
     pump(300);
     CHECK_FALSE(app.shown(QStringLiteral("hitPointNotice")));   // seven is not the placeholder
-    const QVariantMap check = vm->hitPointCheck();
+    const QVariantMap check = vm->edits()->hitPointCheck();
     CHECK(check.value("known").toBool());
     CHECK(check.value("difference").toInt() == 7);
     CHECK(check.value("fromLevels").toInt() == right);

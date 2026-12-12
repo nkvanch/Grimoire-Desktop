@@ -122,7 +122,7 @@ TEST_CASE("hit point operations produce the state TypeScript produces", "[parity
         const std::string type = op["args"].value("damageType", std::string());
 
         HpChange change;
-        if (name == "applyDamage") change = applyDamage(doc, amount, type, nullptr, false, false);   // the phone app's order: halved, then reduced
+        if (name == "applyDamage") change = applyDamage(doc, amount, type);
         else if (name == "applyHealing") change = applyHealing(doc, amount);
         else if (name == "applyTempHP") change = applyTempHp(doc, amount);
         else FAIL("unknown operation " << name);
@@ -297,7 +297,6 @@ TEST_CASE("leveling leaves the character as TypeScript does", "[parity][leveling
         LevelRules rules;
         rules.fillSrdSpellGaps = false;   // the phone app has the gap; this compares with what it did
         rules.multiclassPrerequisites = false;   // and no requirement for a second class
-        rules.halfCastersRoundUp = false;        // and a 2024 half caster's levels rounded down
         rules.hpMode = op["rules"]["hpMode"].get<std::string>();
         const auto& custom = op["rules"]["customRules"];
         rules.hpMinHalfDie = custom.value("hpMinHalfDie", false);
@@ -395,8 +394,7 @@ TEST_CASE("resolving pending choices leaves the character as TypeScript does", "
             else if (name == "asi") {
                 std::vector<std::pair<std::string, int>> increases;
                 for (const auto& [ability, amount] : op["increases"].items()) increases.emplace_back(ability, amount.get<int>());
-                result =
-                    applyAsi(doc, choiceId, increases, maxScore, srdItems(), false, false);   // as the phone app did: no limits checked, trimmed at the cap
+                result = applyAsi(doc, choiceId, increases, maxScore, srdItems());
             } else if (name == "feat") {
                 FeatPick pick;
                 pick.featId = op["featId"].get<std::string>();
@@ -1029,6 +1027,7 @@ TEST_CASE("a new character is made as the phone app makes it", "[parity][creatio
         // so the desktop's table of missing spells fills nothing here and its starting hit points are the same as the phone's.
         phoneRules.multiclassPrerequisites = false;
         phoneRules.halfCastersRoundUp = false;
+        phoneRules.soleCasterOwnTable = false;
         const CreationResult made = createCharacter(spec, testsupport::ids(), catalog, phoneRules);
         INFO("error: " << made.error);
         REQUIRE(made.character.has_value());

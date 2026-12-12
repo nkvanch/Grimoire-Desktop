@@ -16,8 +16,11 @@ constexpr int kHitPointStartRevision = 3;
 // (MulticlassRules, CRE-01). A character pinned to revision 1 or 2 goes on without the requirement until it is upgraded.
 constexpr int kMulticlassPrerequisiteRevision = 3;
 // The revision of `dnd5e.level_up` from which a 2024 half caster's (Paladin, Ranger) levels count half rounded up toward multiclass spell slots, as SRD
-// 5.2.1 says; before it, and in the phone app, they round down as SRD 5.1's do. A character pinned to an earlier revision keeps rounding down.
+// 5.2.1 says; before it they round down as SRD 5.1's do. A character pinned to an earlier revision keeps rounding down.
 constexpr int kHalfCasterRoundUpRevision = 4;
+// The revision of `dnd5e.level_up` from which a multiclass character with only one class that casts (Pact Magic aside) has that class's own spell slots at
+// its own level, as SRD 5.1 and 5.2.1 say (Multiclassing, Spell Slots); before it the combined table was used for any two classes.
+constexpr int kSoleCasterOwnTableRevision = 5;
 // The revision of `dnd5e.apply_damage` and `dnd5e.wild_shape_damage` from which a flat reduction is taken before resistance or vulnerability, and in a
 // beast form too, as the SRD orders it. Before it (and in the phone app) the reduction came after the halving, and a form took none.
 constexpr int kDamageReductionFirstRevision = 2;
@@ -28,8 +31,11 @@ constexpr int kAsiCheckedRevision = 2;
 // which a person may overrule for that improvement: decision 10 of 2026-11-25), not trimmed to the cap as revision 2 and the phone app before did.
 constexpr int kAsiCapAskedRevision = 3;
 // The revision of `dnd5e.short_rest` from which a spent hit die heals with the character's own Constitution modifier as the hit point maximum counts it
-// (a DM's override of Constitution included; ownConModifier). Before it, and in the phone app, the effects alone were read, overrides left out.
+// (a DM's override of Constitution included; hp.conModApplied). Before it the effects alone were read, overrides left out.
 constexpr int kHitDieOwnConRevision = 2;
+// The revision of `dnd5e.long_rest` from which a long rest gives back every spent Hit Point Die where the edition says so (SRD 5.2.1; the 2024 rules
+// block's `longRestRestoresAllHitDice`); before it half the level, as SRD 5.1 has it, unless a house rule said all.
+constexpr int kLongRestAllHitDiceRevision = 2;
 
 // The spell choices a 2014 (SRD 5.1) class gives at a class level that its content record does not carry (CRE-05).
 //

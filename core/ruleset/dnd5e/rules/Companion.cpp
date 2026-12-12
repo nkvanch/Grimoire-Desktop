@@ -12,7 +12,7 @@ namespace {
 
 bool activeOf(const OrderedJson& entity) {
     const auto it = entity.find("companionState");
-    return it != entity.end() && it->is_object() && it->value("active", false);
+    return it != entity.end() && it->is_object() && flagMember(*it, "active", false);
 }
 
 } // namespace
@@ -57,7 +57,7 @@ bool dismissCompanion(CharacterDocument& character, const ItemCatalog* items) {
 
 void syncCompanionFromOwner(OrderedJson& entity, int ownerLevel) {
     const auto it = entity.find("companionState");
-    if (it == entity.end() || !it->is_object() || !it->value("active", false)) return;
+    if (it == entity.end() || !it->is_object() || !flagMember(*it, "active", false)) return;
     const std::string templateId = textMember(*it, "templateId");
     const CompanionTemplate* tmpl = nullptr;
     for (const auto& t : companionTemplates()) {
@@ -81,7 +81,7 @@ HpChange applyCompanionDamage(CharacterDocument& character, int amount, const st
     HpChange result;
     OrderedJson& entity = character.entity();
     const auto it = entity.find("companionState");
-    if (amount <= 0 || it == entity.end() || !it->is_object() || !it->value("active", false)) return result;
+    if (amount <= 0 || it == entity.end() || !it->is_object() || !flagMember(*it, "active", false)) return result;
 
     const std::string templateId = textMember(*it, "templateId");
     const CompanionTemplate* tmpl = nullptr;
@@ -123,7 +123,7 @@ HpChange healCompanion(CharacterDocument& character, int amount) {
     HpChange result;
     OrderedJson& entity = character.entity();
     const auto it = entity.find("companionState");
-    if (amount <= 0 || it == entity.end() || !it->is_object() || !it->value("active", false)) return result;
+    if (amount <= 0 || it == entity.end() || !it->is_object() || !flagMember(*it, "active", false)) return result;
 
     const int hp = intMember(*it, "hp");
     const int hpMax = intMember(*it, "hpMax");

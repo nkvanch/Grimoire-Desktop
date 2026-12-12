@@ -43,7 +43,7 @@ std::vector<PreparedAllowance> preparedAllowances(const CharacterDocument& chara
     for (const auto& [classId, level] : classes) {
         const OrderedJson* record = catalog.findClass(classId);
         if (!record || level < 1) continue;
-        const std::string policy = record->value("spellPreparationPolicy", std::string());
+        const std::string policy = textMember(*record, "spellPreparationPolicy");
         if (policy != "full_list_prepared" && policy != "spellbook_prepared") continue;
 
         PreparedAllowance a;
@@ -57,7 +57,7 @@ std::vector<PreparedAllowance> preparedAllowances(const CharacterDocument& chara
                 derived = recomputeDerived(character, &catalog);
                 haveDerived = true;
             }
-            const std::string ability = record->value("spellcastingAbility", std::string("int"));
+            const std::string ability = textMember(*record, "spellcastingAbility", std::string("int"));
             const int score = derived.abilityScores.is_object() && derived.abilityScores.contains(ability) && derived.abilityScores[ability].is_number()
                                   ? derived.abilityScores[ability].get<int>()
                                   : 10;
@@ -94,7 +94,7 @@ PreparedStatus preparedStatus(const CharacterDocument& character, const ItemCata
     for (const auto& id : entity["spellcasting"]["prepared"]) {
         if (!id.is_string() || always.count(id.get<std::string>())) continue;
         const OrderedJson* spell = catalog.findSpell(id.get<std::string>(), ruleset);
-        if (spell && spell->value("level", 0) == 0) continue;   // a cantrip is not prepared
+        if (spell && intMember(*spell, "level") == 0) continue;   // a cantrip is not prepared
         ++status.prepared;
     }
     return status;

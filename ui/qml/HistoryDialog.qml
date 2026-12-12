@@ -27,7 +27,7 @@ C.Popup {
 
     contentItem: ColumnLayout {
         spacing: Theme.space5
-        Text { text: "History"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
+        Text { textFormat: Text.PlainText; text: "History"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
         Label {
             visible: historyDialog.entries.length === 0
             text: "Nothing has happened to this character yet."
@@ -52,9 +52,9 @@ C.Popup {
                     anchors.leftMargin: Theme.space6
                     anchors.rightMargin: Theme.space6
                     spacing: 0
-                    Text { text: row.modelData.label; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; elide: Text.ElideRight; Layout.fillWidth: true }
-                    Text { visible: row.modelData.summary.length > 0; text: row.modelData.summary; color: Theme.muted; font.pixelSize: Theme.fontBody; elide: Text.ElideRight; Layout.fillWidth: true }
-                    Text { text: row.modelData.timestamp; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
+                    Text { textFormat: Text.PlainText; text: row.modelData.label; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; elide: Text.ElideRight; Layout.fillWidth: true }
+                    Text { textFormat: Text.PlainText; visible: row.modelData.summary.length > 0; text: row.modelData.summary; color: Theme.muted; font.pixelSize: Theme.fontBody; elide: Text.ElideRight; Layout.fillWidth: true }
+                    Text { textFormat: Text.PlainText; text: row.modelData.timestamp; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
                 }
             }
         }

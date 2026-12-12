@@ -101,7 +101,7 @@ C.Popup {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: Theme.space4
-            Text { text: "Installed packages"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold }
+            Text { textFormat: Text.PlainText; text: "Installed packages"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold }
             Label {
                 text: "What arrived together, last import first. A package can be switched off and on; removing one removes the records only it brought in."
                 color: Theme.dim; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; Layout.fillWidth: true
@@ -132,7 +132,7 @@ C.Popup {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: Theme.space1
-                                    Text { text: pkgRow.modelData.name + (pkgRow.modelData.disabled ? "  (switched off)" : ""); color: pkgRow.modelData.disabled ? Theme.dim : Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.fillWidth: true }
+                                    Text { textFormat: Text.PlainText; text: pkgRow.modelData.name + (pkgRow.modelData.disabled ? "  (switched off)" : ""); color: pkgRow.modelData.disabled ? Theme.dim : Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.fillWidth: true }
                                     Label {
                                         text: [pkgRow.modelData.version, pkgRow.modelData.author].filter(s => s && s.length > 0).join(" · ")
                                               + (pkgRow.modelData.version || pkgRow.modelData.author ? " · " : "") + installedDialog.formatDate(pkgRow.modelData.importedAt)
@@ -163,7 +163,7 @@ C.Popup {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: Theme.space5
-            Text { text: installedDialog.reportTitle; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            Text { textFormat: Text.PlainText; text: installedDialog.reportTitle; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold; wrapMode: Text.Wrap; Layout.fillWidth: true }
             C.ScrollView {
                 id: scroll2
                 Layout.fillWidth: true
@@ -192,6 +192,7 @@ C.Popup {
             Layout.fillHeight: true
             spacing: Theme.space5
             Text {
+                textFormat: Text.PlainText
                 text: "Remove " + (installedDialog.pendingPackage ? installedDialog.pendingPackage.name : "") + "?"
                 color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold
                 wrapMode: Text.Wrap; Layout.fillWidth: true
@@ -217,7 +218,7 @@ C.Popup {
                 PushButton {
                     text: "Remove"
                     background: Rectangle { radius: Theme.radiusLg; color: Theme.red }
-                    contentItem: Text { text: parent.text; color: "white"; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.Medium; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    contentItem: Text { textFormat: Text.PlainText; text: parent.text; color: "white"; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.Medium; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                     onClicked: installedDialog.confirmRemove()
                 }
             }

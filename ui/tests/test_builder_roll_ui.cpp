@@ -19,21 +19,21 @@ const QStringList kAbilities = {"str", "dex", "con", "int", "wis", "cha"};
 
 struct Builder {
     App app{QUrl(), QStringLiteral("builder")};
-    QQuickItem* page = nullptr;
+    QObject* flow = nullptr;
     CharacterViewModel* character = nullptr;
     Builder() {
-        page = app.wait("builderPage");
-        character = qobject_cast<CharacterViewModel*>(page->property("character").value<QObject*>());
+        flow = builderFlow(app);
+        character = qobject_cast<CharacterViewModel*>(flow->property("character").value<QObject*>());
         REQUIRE(character != nullptr);
     }
     void toScores() {
-        page->setProperty("stepId", "scores");
+        flow->setProperty("stepId", "scores");
         pump(250);
     }
-    QVariantMap scores() const { return page->property("scores").toMap(); }
+    QVariantMap scores() const { return flow->property("scores").toMap(); }
     QList<int> rolled() const {
         QList<int> out;
-        for (const QVariant& v : page->property("rolled").toList()) out << v.toInt();
+        for (const QVariant& v : flow->property("rolled").toList()) out << v.toInt();
         return out;
     }
     QList<int> scoreValues() const {
@@ -43,10 +43,10 @@ struct Builder {
     }
     // the five choices that make a character ready, short of the scores
     void fillIn() {
-        page->setProperty("raceId", "human");
-        page->setProperty("backgroundId", "acolyte");
-        REQUIRE(QMetaObject::invokeMethod(page, "pickClass", Q_ARG(QVariant, QStringLiteral("fighter"))));
-        page->setProperty("charName", "Roller");
+        flow->setProperty("raceId", "human");
+        flow->setProperty("backgroundId", "acolyte");
+        REQUIRE(QMetaObject::invokeMethod(flow, "pickClass", Q_ARG(QVariant, QStringLiteral("fighter"))));
+        flow->setProperty("charName", "Roller");
         pump(200);
     }
 };
@@ -62,12 +62,12 @@ TEST_CASE("the Scores step offers rolling, and nothing is made until the scores 
     Builder b;
     b.toScores();
     b.app.clickIn(QStringLiteral("scoreMethodChips"), QStringLiteral("Roll (4d6)"));
-    CHECK(b.page->property("method").toString() == QStringLiteral("roll"));
+    CHECK(b.flow->property("method").toString() == QStringLiteral("roll"));
     CHECK(b.rolled().isEmpty());
     // nothing rolled: the scores are not a rolled set, so the character cannot be made yet
     b.fillIn();
-    CHECK_FALSE(b.page->property("scoresValid").toBool());
-    CHECK_FALSE(b.page->property("ready").toBool());
+    CHECK_FALSE(b.flow->property("scoresValid").toBool());
+    CHECK_FALSE(b.flow->property("ready").toBool());
 
     b.app.click(QStringLiteral("rollScores"));
     const QList<int> rolled = b.rolled();
@@ -78,8 +78,8 @@ TEST_CASE("the Scores step offers rolling, and nothing is made until the scores 
     }
     // the results are given out in the order rolled, and the set is valid
     CHECK(b.scoreValues() == rolled);
-    CHECK(b.page->property("scoresValid").toBool());
-    CHECK(b.page->property("ready").toBool());
+    CHECK(b.flow->property("scoresValid").toBool());
+    CHECK(b.flow->property("ready").toBool());
     // the tiles show them
     for (int i = 0; i < 6; ++i) CHECK(b.app.find(QStringLiteral("rolledResult_%1").arg(i)) != nullptr);
 }
@@ -100,7 +100,7 @@ TEST_CASE("a rolled result is given to another ability by picking it and then th
     CHECK(after[0] == rolled[5]);
     CHECK(after[5] == rolled[0]);
     CHECK(sorted(after) == sorted(rolled));
-    CHECK(b.page->property("scoresValid").toBool());
+    CHECK(b.flow->property("scoresValid").toBool());
     CHECK(sorted(before) == sorted(after));
 
     // picking a tile with no result picked changes nothing
@@ -122,7 +122,7 @@ TEST_CASE("rolling again gives a new set, and the old assignment is gone", "[app
     }
     CHECK(changed);
     CHECK(b.scoreValues() == b.rolled());
-    CHECK(b.page->property("scoresValid").toBool());
+    CHECK(b.flow->property("scoresValid").toBool());
 }
 
 TEST_CASE("a table that rolls its scores starts the Scores step on rolling", "[app][builder][cre-09]") {
@@ -131,50 +131,50 @@ TEST_CASE("a table that rolls its scores starts the Scores step on rolling", "[a
     draft.insert("name", "CRE09 Dice table");
     draft.insert("baseRulesetId", "dnd5e-2014");
     draft.insert("abilityGenerationMode", "roll");
-    const QVariantMap saved = b.character->saveRuleProfile(QString(), draft);
+    const QVariantMap saved = b.character->rules()->saveRuleProfile(QString(), draft);
     REQUIRE(saved.value("ok").toBool());
 
-    b.page->setProperty("stepId", "species");
+    b.flow->setProperty("stepId", "species");
     pump(100);
-    b.page->setProperty("stepId", "basics");
+    b.flow->setProperty("stepId", "basics");
     pump(250);
-    CHECK(b.page->property("method").toString() == QStringLiteral("standard"));   // as written first
+    CHECK(b.flow->property("method").toString() == QStringLiteral("standard"));   // as written first
     b.app.clickIn(QStringLiteral("ruleProfileChips"), QStringLiteral("CRE09 Dice table"));
-    CHECK(b.page->property("method").toString() == QStringLiteral("roll"));
-    CHECK_FALSE(b.page->property("scoresValid").toBool());
+    CHECK(b.flow->property("method").toString() == QStringLiteral("roll"));
+    CHECK_FALSE(b.flow->property("scoresValid").toBool());
     // the player can still take another way
     b.toScores();
     b.app.clickIn(QStringLiteral("scoreMethodChips"), QStringLiteral("Standard array"));
-    CHECK(b.page->property("method").toString() == QStringLiteral("standard"));
-    CHECK(b.page->property("scoresValid").toBool());
+    CHECK(b.flow->property("method").toString() == QStringLiteral("standard"));
+    CHECK(b.flow->property("scoresValid").toBool());
     // going back to the book's own rules leaves the way the player had taken: only a table that is chosen names one
     b.app.clickIn(QStringLiteral("scoreMethodChips"), QStringLiteral("Roll (4d6)"));
-    CHECK(b.page->property("method").toString() == QStringLiteral("roll"));
-    b.page->setProperty("stepId", "basics");
+    CHECK(b.flow->property("method").toString() == QStringLiteral("roll"));
+    b.flow->setProperty("stepId", "basics");
     pump(250);
     b.app.clickIn(QStringLiteral("ruleProfileChips"), QStringLiteral("As written"));
-    CHECK(b.page->property("method").toString() == QStringLiteral("roll"));
+    CHECK(b.flow->property("method").toString() == QStringLiteral("roll"));
     // and choosing a table that names nothing starts the step on the standard array, as the phone app does
     QVariantMap plain;
     plain.insert("name", "CRE09 Plain table");
     plain.insert("baseRulesetId", "dnd5e-2014");
-    REQUIRE(b.character->saveRuleProfile(QString(), plain).value("ok").toBool());
-    b.page->setProperty("stepId", "species");
+    REQUIRE(b.character->rules()->saveRuleProfile(QString(), plain).value("ok").toBool());
+    b.flow->setProperty("stepId", "species");
     pump(100);
-    b.page->setProperty("stepId", "basics");
+    b.flow->setProperty("stepId", "basics");
     pump(250);
     b.app.clickIn(QStringLiteral("ruleProfileChips"), QStringLiteral("CRE09 Plain table"));
-    CHECK(b.page->property("method").toString() == QStringLiteral("standard"));
+    CHECK(b.flow->property("method").toString() == QStringLiteral("standard"));
 }
 
 TEST_CASE("looking at another way of making the scores loses nothing: each way keeps what was set", "[app][builder][scores]") {
     Builder b;
     b.toScores();
     auto give = [&](const char* ability, int value) {
-        REQUIRE(QMetaObject::invokeMethod(b.page, "giveValue", Q_ARG(QVariant, QString::fromLatin1(ability)), Q_ARG(QVariant, value)));
+        REQUIRE(QMetaObject::invokeMethod(b.flow, "giveValue", Q_ARG(QVariant, QString::fromLatin1(ability)), Q_ARG(QVariant, value)));
     };
     auto buy = [&](const char* ability, int times) {
-        for (int i = 0; i < times; ++i) REQUIRE(QMetaObject::invokeMethod(b.page, "bump", Q_ARG(QVariant, QString::fromLatin1(ability)), Q_ARG(QVariant, 1)));
+        for (int i = 0; i < times; ++i) REQUIRE(QMetaObject::invokeMethod(b.flow, "bump", Q_ARG(QVariant, QString::fromLatin1(ability)), Q_ARG(QVariant, 1)));
     };
     // the standard array, arranged for a wizard: Intelligence takes the 15
     give("int", 15);
@@ -204,17 +204,17 @@ TEST_CASE("looking at another way of making the scores loses nothing: each way k
     b.app.clickIn(QStringLiteral("scoreMethodChips"), QStringLiteral("Roll (4d6)"));
     CHECK(b.rolled() == rolled);
     CHECK(b.scores() == rolledScores);
-    CHECK(b.page->property("scoresValid").toBool());
+    CHECK(b.flow->property("scoresValid").toBool());
     b.app.clickIn(QStringLiteral("scoreMethodChips"), QStringLiteral("Point buy"));
     CHECK(b.scores() == bought);
     // picking the way already shown changes nothing either
     b.app.clickIn(QStringLiteral("scoreMethodChips"), QStringLiteral("Point buy"));
     CHECK(b.scores() == bought);
     // and what each way was left at is kept with the unfinished character
-    CHECK(b.page->property("stateJson").toString().contains(QStringLiteral("\"scoreMemory\":{")));
+    CHECK(b.flow->property("stateJson").toString().contains(QStringLiteral("\"scoreMemory\":{")));
 
     // starting over forgets all of it
-    REQUIRE(QMetaObject::invokeMethod(b.page, "startOver"));
+    REQUIRE(QMetaObject::invokeMethod(b.flow, "startOver"));
     pump(200);
     b.toScores();
     CHECK(b.scores().value("str").toInt() == 15);
@@ -226,20 +226,20 @@ TEST_CASE("a point buy with points still to spend is not finished, and nothing i
     Builder b;
     b.toScores();
     b.fillIn();
-    REQUIRE(b.page->property("ready").toBool());   // the standard array is a finished set
+    REQUIRE(b.flow->property("ready").toBool());   // the standard array is a finished set
     b.app.clickIn(QStringLiteral("scoreMethodChips"), QStringLiteral("Point buy"));
     // nothing bought: six 8s and 27 points in hand
-    CHECK_FALSE(b.page->property("scoresValid").toBool());
-    CHECK_FALSE(b.page->property("ready").toBool());
+    CHECK_FALSE(b.flow->property("scoresValid").toBool());
+    CHECK_FALSE(b.flow->property("ready").toBool());
     QQuickItem* left = b.app.wait(QStringLiteral("pointBuyLeft"));
     CHECK(left->property("text").toString().contains(QStringLiteral("27 points left")));
 
     // 15 15 15 8 8 8 is the whole 27
     for (const char* ability : {"str", "dex", "con"}) {
-        for (int i = 0; i < 7; ++i) REQUIRE(QMetaObject::invokeMethod(b.page, "bump", Q_ARG(QVariant, QString::fromLatin1(ability)), Q_ARG(QVariant, 1)));
+        for (int i = 0; i < 7; ++i) REQUIRE(QMetaObject::invokeMethod(b.flow, "bump", Q_ARG(QVariant, QString::fromLatin1(ability)), Q_ARG(QVariant, 1)));
     }
-    CHECK(b.page->property("scoresValid").toBool());
-    CHECK(b.page->property("ready").toBool());
+    CHECK(b.flow->property("scoresValid").toBool());
+    CHECK(b.flow->property("ready").toBool());
     CHECK_FALSE(b.app.shown(QStringLiteral("pointBuyLeft")));
 }
 
@@ -248,7 +248,7 @@ TEST_CASE("the rolled set is kept with the unfinished character", "[app][builder
     b.toScores();
     b.app.clickIn(QStringLiteral("scoreMethodChips"), QStringLiteral("Roll (4d6)"));
     b.app.click(QStringLiteral("rollScores"));
-    const QString state = b.page->property("stateJson").toString();
+    const QString state = b.flow->property("stateJson").toString();
     // saved under its own key, so that resuming gives back the same set
     CHECK(state.contains(QStringLiteral("\"rolled\":[")));
     CHECK(state.contains(QStringLiteral("\"method\":\"roll\"")));
@@ -262,17 +262,17 @@ TEST_CASE("typed-in scores go as high as the table's cap allows: 20 as written, 
         draft.insert("name", name);
         draft.insert("baseRulesetId", "dnd5e-2014");
         draft.insert("maxAbilityScore", cap);
-        REQUIRE(b.character->saveRuleProfile(QString(), draft).value("ok").toBool());
-        b.page->setProperty("stepId", "species");
+        REQUIRE(b.character->rules()->saveRuleProfile(QString(), draft).value("ok").toBool());
+        b.flow->setProperty("stepId", "species");
         pump(100);
-        b.page->setProperty("stepId", "basics");
+        b.flow->setProperty("stepId", "basics");
         pump(250);
         b.app.clickIn(QStringLiteral("ruleProfileChips"), name);
     };
     auto raiseStrength = [&](int times) {
         b.toScores();
         b.app.clickIn(QStringLiteral("scoreMethodChips"), QStringLiteral("Manual"));
-        for (int i = 0; i < times; ++i) REQUIRE(QMetaObject::invokeMethod(b.page, "bump", Q_ARG(QVariant, QStringLiteral("str")), Q_ARG(QVariant, 1)));
+        for (int i = 0; i < times; ++i) REQUIRE(QMetaObject::invokeMethod(b.flow, "bump", Q_ARG(QVariant, QStringLiteral("str")), Q_ARG(QVariant, 1)));
         return b.scores().value("str").toInt();
     };
     CHECK(raiseStrength(20) == 20);   // as written
@@ -309,24 +309,24 @@ TEST_CASE("changing a score after skills were picked keeps the picks", "[app][bu
     b.toScores();
     b.app.clickIn(QStringLiteral("scoreMethodChips"), QStringLiteral("Manual"));
     pump(150);
-    REQUIRE(QMetaObject::invokeMethod(b.page, "goTo", Q_ARG(QVariant, QStringLiteral("skills"))));
+    REQUIRE(QMetaObject::invokeMethod(b.flow, "goTo", Q_ARG(QVariant, QStringLiteral("skills"))));
     pump(300);
     REQUIRE(b.character->drafting());
     QString skillChoice;
-    for (const QVariant& c : b.character->pendingChoices())
+    for (const QVariant& c : b.character->progression()->pendingChoices())
         if (c.toMap().value("kind").toString() == QStringLiteral("skill")) skillChoice = c.toMap().value("id").toString();
     REQUIRE_FALSE(skillChoice.isEmpty());
-    b.character->resolvePending(skillChoice, QStringLiteral("pick"), QStringList{QStringLiteral("athletics"), QStringLiteral("perception")});
+    b.character->progression()->resolvePending(skillChoice, QStringLiteral("pick"), QStringList{QStringLiteral("athletics"), QStringLiteral("perception")});
     pump(200);
     auto picked = [&] {
-        for (const QVariant& c : b.character->pendingChoices())
+        for (const QVariant& c : b.character->progression()->pendingChoices())
             if (c.toMap().value("id").toString() == skillChoice) return false;
         return true;
     };
     REQUIRE(picked());
 
     b.toScores();
-    REQUIRE(QMetaObject::invokeMethod(b.page, "bump", Q_ARG(QVariant, QStringLiteral("con")), Q_ARG(QVariant, 2)));
+    REQUIRE(QMetaObject::invokeMethod(b.flow, "bump", Q_ARG(QVariant, QStringLiteral("con")), Q_ARG(QVariant, 2)));
     pump(300);
     CHECK(b.character->drafting());
     CHECK(picked());   // still made

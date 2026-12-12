@@ -179,6 +179,15 @@ inline CharacterViewModel* viewModelOf(App& app) {
     return vm;
 }
 
+// what the character builder knows and does (its BuilderFlow): the state and the steps the builder page shows
+inline QObject* builderFlow(QQuickItem* builderPage) {
+    REQUIRE(builderPage != nullptr);
+    QObject* flow = builderPage->property("flow").value<QObject*>();
+    REQUIRE(flow != nullptr);
+    return flow;
+}
+inline QObject* builderFlow(App& app) { return builderFlow(app.wait(QStringLiteral("builderPage"))); }
+
 // the level-5 wizard of the phone app's own fixtures
 inline QUrl wizard() { return QUrl::fromLocalFile(QStringLiteral(GRIMOIRE_FIXTURES_DIR "/characters/TEST-Wizard-5.json")); }
 

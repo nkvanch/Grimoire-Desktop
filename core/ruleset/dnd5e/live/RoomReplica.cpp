@@ -125,6 +125,11 @@ bool restoreGoesToDm(const OrderedJson& viewNow, const std::string& selfId, cons
     return !trustedHostId.empty() && host == trustedHostId && host != selfId;
 }
 
+bool peekShowsRoom(const OrderedJson& peekAnswer, const std::string& sessionId) {
+    return !sessionId.empty() && textMember(peekAnswer, "type") == "peek_result" && textMember(peekAnswer, "sessionId") == sessionId &&
+           !flagMember(peekAnswer, "ended", false);
+}
+
 bool checkCohostAnnouncement(const sealed::Key32& roomPublicKey, const std::string& sessionId, const OrderedJson& a) {
     if (!a.is_object() || sessionId.empty() || textMember(a, "sessionId") != sessionId) return false;
     const std::string pid = textMember(a, "participantId"), address = textMember(a, "address"), key = textMember(a, "roomPublicKey"),

@@ -53,7 +53,7 @@ Projection projectLevels(const CharacterDocument& character, const std::vector<s
             s.classId = classId;
             s.classLevel = step.classLevel;
             for (const auto& f : doc.entity().value("features", OrderedJson::array())) {
-                if (!had.count(textMember(f, "id"))) s.newFeatures.push_back(f.value("name", textMember(f, "id")));
+                if (!had.count(textMember(f, "id"))) s.newFeatures.push_back(textMember(f, "name", textMember(f, "id")));
             }
             s.newChoices = std::max(0, openChoicesOf(doc.entity()) - openBefore);
             out.steps.push_back(std::move(s));

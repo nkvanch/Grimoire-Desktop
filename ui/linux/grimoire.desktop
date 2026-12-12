@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Grimoire
+Comment=Character sheets, homebrew and live play for fifth edition tabletop games
+Exec=grimoire %f
+Icon=grimoire
+Categories=Game;RolePlaying;
+Terminal=false

@@ -174,6 +174,117 @@ TEST_CASE("a generic record goes from the library, through a package and a revie
     CHECK(target.load("playbook", "hb_a")->name == "The Trickster");
 }
 
+// Backlog 2/03: a category imported as a copy takes the package's records of it along, under the copy's id as their type. Under a new
+// category nothing can clash, so each goes there whatever was chosen for it (the phone app does the same); the local ones stay put.
+TEST_CASE("a category imported as a copy takes the package's records of it along", "[generic][package][import][schema]") {
+    auto category = [](const char* json) {
+        HomebrewRecord r;
+        r.type = kSchemaRecordType;
+        r.id = "playbook";
+        r.name = "playbook";
+        r.rulesetId = "dnd5e-2014";
+        r.json = OrderedJson::parse(json);
+        return r;
+    };
+    const auto mine = category(R"({"id":"playbook","rulesetId":"dnd5e","fields":[{"id":"id","kind":"text"},{"id":"name","kind":"text"}]})");
+    const auto theirs = category(R"({"id":"playbook","rulesetId":"dnd5e","fields":[{"id":"id","kind":"text"},{"id":"name","kind":"text"},
+        {"id":"moves","kind":"opaque","constraints":{"optional":true}}]})");
+    const auto trickster = playbook("hb_a", "The Trickster", OrderedJson::array({"bluff"}));
+    const auto same = playbook("hb_same", "The Same", OrderedJson::array({"wait"}));
+    const auto fresh = playbook("hb_new", "The New One", OrderedJson::array({"arrive"}));
+    const std::string text = packWith({theirs, trickster, same, fresh});
+
+    HomebrewStore target(":memory:");
+    target.save(kSchemaRecordType, mine.json);
+    OrderedJson edited = trickster.json;
+    edited["name"] = "Edited locally";
+    target.save("playbook", edited);
+    target.save("playbook", same.json);
+    // every record is in use, so replacing one would need an acknowledgement
+    HomebrewStoreRegistry registry(
+        target, [](const std::string&, const std::string&) { return false; },
+        [](const std::string&, const std::string&) { return std::vector<std::string>{"Someone's character"}; });
+
+    ImportReview review(text, kKnown, registry, testsupport::copyIds());
+    REQUIRE_FALSE(review.blocked());
+    REQUIRE(review.preview().conflicts.size() == 2);   // the category and hb_a; hb_same is identical
+    review.choose(std::string(kSchemaRecordType) + ":playbook", ImportChoice::Copy);
+    review.choose("playbook:hb_a", ImportChoice::Replace);
+    CHECK_FALSE(review.needsAcknowledgement());   // hb_a goes under the copy, so nothing in use is replaced
+
+    const auto result = review.confirm();
+    REQUIRE(result.outcome == ImportReview::Outcome::Committed);
+    CHECK(result.saved == 4);
+    CHECK(result.copies == 3);   // the category, hb_a and hb_same each sit beside a local version
+    CHECK(result.replaced == 0);
+    CHECK(result.identical == 0);
+
+    std::string copyType;
+    for (const auto& r : target.list(kSchemaRecordType))
+        if (r.id != "playbook") copyType = r.id;
+    REQUIRE(copyType.rfind("playbook_copy_", 0) == 0);
+
+    std::set<std::string> underCopy;
+    for (const auto& r : target.list(copyType)) underCopy.insert(r.id);
+    CHECK(underCopy == std::set<std::string>{"hb_a", "hb_same", "hb_new"});
+    CHECK(target.load(copyType, "hb_a")->name == "The Trickster");
+    CHECK(target.load(copyType, "hb_a")->json.dump() == trickster.json.dump());
+
+    // the local category and its records are as they were
+    CHECK(target.load(kSchemaRecordType, "playbook")->json.dump() == mine.json.dump());
+    CHECK(target.list("playbook").size() == 2);
+    CHECK(target.load("playbook", "hb_a")->name == "Edited locally");
+    CHECK_FALSE(target.load("playbook", "hb_new").has_value());
+}
+
+// The package's categories were written against its own version of a category; when that version comes in as a copy, every category
+// the import saves points at the copy (as the phone app does). The local categories, and the package's that are not saved, are untouched.
+TEST_CASE("the categories an import saves point at the copy of a category imported as a copy", "[generic][package][import][schema]") {
+    auto category = [](const char* json) {
+        HomebrewRecord r;
+        r.type = kSchemaRecordType;
+        r.json = OrderedJson::parse(json);
+        r.id = r.json.value("id", std::string());
+        r.name = r.id;
+        r.rulesetId = "dnd5e-2014";
+        return r;
+    };
+    const auto mine = category(R"({"id":"playbook","rulesetId":"dnd5e","fields":[{"id":"name","kind":"text"}]})");
+    const auto theirs = category(R"({"id":"playbook","rulesetId":"dnd5e","fields":[{"id":"name","kind":"text"},
+        {"id":"rival","kind":"object","constraints":{"schema":"playbook","optional":true}}]})");
+    const auto crew = category(R"({"id":"crew","rulesetId":"dnd5e","fields":[{"id":"members","kind":"list","constraints":{"itemSchema":"playbook"}},
+        {"id":"lead","kind":"fixed_or_choice","constraints":{"valueKind":"object","valueConstraints":{"schema":"playbook"}}},
+        {"id":"other","kind":"object","constraints":{"schema":"std.value_contract"}}]})");
+    const auto gangMine = category(R"({"id":"gang","rulesetId":"dnd5e","fields":[{"id":"boss","kind":"object","constraints":{"schema":"playbook"}}]})");
+    const auto gangTheirs = category(R"({"id":"gang","rulesetId":"dnd5e","fields":[{"id":"boss","kind":"object","constraints":{"schema":"playbook"}},
+        {"id":"turf","kind":"text"}]})");
+    const std::string text = packWith({theirs, crew, gangTheirs});
+
+    HomebrewStore target(":memory:");
+    target.save(kSchemaRecordType, mine.json);
+    target.save(kSchemaRecordType, gangMine.json);
+    HomebrewStoreRegistry registry(target);
+    ImportReview review(text, kKnown, registry, testsupport::copyIds());
+    REQUIRE_FALSE(review.blocked());
+    review.choose(std::string(kSchemaRecordType) + ":playbook", ImportChoice::Copy);   // gang stays Keep Local
+    CHECK(review.categoryCopied("playbook"));
+    CHECK_FALSE(review.categoryCopied("gang"));
+    REQUIRE(review.confirm().outcome == ImportReview::Outcome::Committed);
+
+    std::string copy;
+    for (const auto& r : target.list(kSchemaRecordType))
+        if (r.id.rfind("playbook_copy_", 0) == 0) copy = r.id;
+    REQUIRE_FALSE(copy.empty());
+    const OrderedJson copied = target.load(kSchemaRecordType, copy)->json;
+    CHECK(copied["fields"][1]["constraints"]["schema"] == copy);   // its own pointer at itself
+    const OrderedJson savedCrew = target.load(kSchemaRecordType, "crew")->json;
+    CHECK(savedCrew["fields"][0]["constraints"]["itemSchema"] == copy);
+    CHECK(savedCrew["fields"][1]["constraints"]["valueConstraints"]["schema"] == copy);
+    CHECK(savedCrew["fields"][2]["constraints"]["schema"] == "std.value_contract");   // not a copied one
+    CHECK(target.load(kSchemaRecordType, "playbook")->json.dump() == mine.json.dump());
+    CHECK(target.load(kSchemaRecordType, "gang")->json.dump() == gangMine.json.dump());   // local, not saved over
+}
+
 TEST_CASE("a built-in record that differs from its schema's shape imports with a warning, never a refusal", "[package][import][schema][mig016]") {
     auto item = [](const std::string& id, OrderedJson extra) {
         HomebrewRecord r;

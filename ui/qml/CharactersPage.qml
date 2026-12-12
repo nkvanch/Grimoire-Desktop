@@ -38,11 +38,11 @@ Item {
         else if (sortBy === "level") list.sort((a, b) => (b.level || 0) - (a.level || 0) || (a.name || "").localeCompare(b.name || ""))
         return list
     }
-    function reload() { rows = character.storedCharacters() }
+    function reload() { rows = character.kept.storedCharacters() }
     onVisibleChanged: if (visible) reload()
     Component.onCompleted: reload()
     Connections {
-        target: page.character
+        target: page.character.kept
         function onStoredChanged() { if (page.visible) page.reload() }
     }
     Connections {
@@ -58,7 +58,7 @@ Item {
         fileMode: FileDialog.SaveFile
         nameFilters: ["Grimoire character (*.json)"]
         defaultSuffix: "json"
-        onAccepted: page.exportError = page.character.exportStored(page.exportId, selectedFile)
+        onAccepted: page.exportError = page.character.kept.exportStored(page.exportId, selectedFile)
     }
 
     ColumnLayout {
@@ -75,7 +75,7 @@ Item {
             spacing: Theme.space6
             ColumnLayout {
                 spacing: Theme.space2
-                Text { text: "Characters"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplayLarge; font.weight: Font.DemiBold }
+                Text { textFormat: Text.PlainText; text: "Characters"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplayLarge; font.weight: Font.DemiBold }
                 Label {
                     text: page.rows.length === 0 ? "None kept on this computer yet."
                           : page.rows.length + (page.rows.length === 1 ? " character" : " characters") + " kept on this computer. Pick one to open its sheet."
@@ -89,7 +89,7 @@ Item {
 
         // a character was just deleted: it can be put back
         Rectangle {
-            visible: page.character.lastDeleted.length > 0 && page.hiddenUndoFor !== page.character.lastDeleted
+            visible: page.character.kept.lastDeleted.length > 0 && page.hiddenUndoFor !== page.character.kept.lastDeleted
             Layout.fillWidth: true
             implicitHeight: 48
             radius: Theme.radiusXl
@@ -102,11 +102,11 @@ Item {
                 spacing: Theme.space5
                 Label {
                     Layout.fillWidth: true
-                    text: "Deleted " + page.character.lastDeleted + ". A copy is in " + page.character.deletedFolder() + "."
+                    text: "Deleted " + page.character.kept.lastDeleted + ". A copy is in " + page.character.kept.deletedFolder() + "."
                     elide: Text.ElideMiddle
                 }
                 PushButton { text: "Undo"; primary: true; onClicked: page.deleter.undo() }
-                PushButton { text: "Dismiss"; onClicked: page.hiddenUndoFor = page.character.lastDeleted }
+                PushButton { text: "Dismiss"; onClicked: page.hiddenUndoFor = page.character.kept.lastDeleted }
             }
         }
         Label { visible: page.exportError.length > 0; text: page.exportError; color: Theme.red; font.pixelSize: Theme.fontBodyLarge }
@@ -164,7 +164,7 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: page.emptyStateTop
             spacing: Theme.space6
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "No characters yet"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadline }
+            Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: "No characters yet"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadline }
             Label {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "Build one from scratch, or import a character file exported from the Grimoire phone app."
@@ -217,6 +217,7 @@ Item {
                                     Layout.fillWidth: true
                                     spacing: Theme.hairline
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         text: card.modelData.name
                                         color: Theme.text
@@ -242,7 +243,7 @@ Item {
                                         color: card.modelData.hp * 4 > card.modelData.maxHp ? Theme.green : Theme.red
                                     }
                                 }
-                                Text { text: card.modelData.hp + " / " + card.modelData.maxHp; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
+                                Text { textFormat: Text.PlainText; text: card.modelData.hp + " / " + card.modelData.maxHp; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
                             }
                             RowLayout {
                                 Layout.fillWidth: true

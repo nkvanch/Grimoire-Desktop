@@ -1,5 +1,6 @@
 #include "core/homebrew/PackageImport.h"
 #include "core/io/JsonMembers.h"
+#include "core/io/JsonParse.h"
 
 #include <algorithm>
 #include <chrono>
@@ -224,9 +225,10 @@ OrderedJson rewriteReferences(const PackageCategories& categories, const std::st
 }
 
 PackagePreview previewPackage(const std::string& text, const PackageCategories& categories, const std::set<std::string>& knownRulesets,
-                              const LocalLookup& local, const OfficialLookup& official, const GenericCheck& generic, const GenericDescribes& described) {
+                              const LocalLookup& local, const OfficialLookup& official, const GenericCheck& generic, const GenericDescribes& described,
+                              bool ownBackup) {
     PackagePreview out;
-    if (text.size() > kMaxFileBytes) {
+    if (!ownBackup && text.size() > kMaxFileBytes) {
         const long mb = std::lround(static_cast<double>(text.size()) / 1024.0 / 1024.0);
         out.blocking.push_back("That file is " + std::to_string(mb) + "MB, which is larger than a real homebrew package should be (limit: " +
                                std::to_string(kMaxFileBytes / 1024 / 1024) + "MB). It may be corrupted.");
@@ -234,7 +236,7 @@ PackagePreview previewPackage(const std::string& text, const PackageCategories& 
     }
     OrderedJson pack;
     try {
-        pack = OrderedJson::parse(text);
+        pack = parseJson(text);
     } catch (const std::exception&) {
         out.blocking.push_back("That file isn\xE2\x80\x99t valid JSON \xE2\x80\x94 is it really a .grimoire-pack file?");
         return out;
@@ -248,11 +250,12 @@ PackagePreview previewPackage(const std::string& text, const PackageCategories& 
         out.blocking.push_back("This is an official content pack. This app already includes the official content, so there is nothing to import.");
         return out;
     }
-    return previewPackage(pack, categories, knownRulesets, local, official, generic, described);
+    return previewPackage(pack, categories, knownRulesets, local, official, generic, described, ownBackup);
 }
 
 PackagePreview previewPackage(const OrderedJson& pack, const PackageCategories& categories, const std::set<std::string>& knownRulesets,
-                              const LocalLookup& local, const OfficialLookup& official, const GenericCheck& generic, const GenericDescribes& described) {
+                              const LocalLookup& local, const OfficialLookup& official, const GenericCheck& generic, const GenericDescribes& described,
+                              bool ownBackup) {
     PackagePreview out;
     auto block = [&](const std::string& message) {
         out.blocking.push_back(message);
@@ -325,7 +328,7 @@ PackagePreview previewPackage(const OrderedJson& pack, const PackageCategories& 
             }
         }
     }
-    if (static_cast<int>(entries.size()) > kMaxEntries) {
+    if (!ownBackup && static_cast<int>(entries.size()) > kMaxEntries) {
         return block("This package contains " + std::to_string(entries.size()) +
                      " content entries, which is far more than a real homebrew package should have (limit: " + std::to_string(kMaxEntries) +
                      "). It may be corrupted or malformed.");
@@ -465,14 +468,18 @@ PackagePreview previewPackage(const OrderedJson& pack, const PackageCategories& 
         }
     }
 
-    // what already exists here
+    // what already exists here: the person's own record, or official content, which a record of the same id would take the place of
+    // everywhere (homebrew wins by id), so that is the person's choice too, as on the phone (audit finding 19); a backup's own records
+    // are restored as they were
     for (const auto& e : entries) {
-        if (!local) break;
-        const auto record = local(e.type, e.id());
-        if (!record) continue;
-        PackageConflictRow row{e.type, e.id(), textMember(*record, "name"), e.name()};
-        if (sameContent(*record, e.item)) out.identical.push_back(row);
-        else out.conflicts.push_back(row);
+        const auto record = local ? local(e.type, e.id()) : std::nullopt;
+        if (record) {
+            PackageConflictRow row{e.type, e.id(), textMember(*record, "name"), e.name()};
+            if (sameContent(*record, e.item)) out.identical.push_back(row);
+            else out.conflicts.push_back(row);
+        } else if (!ownBackup && official && official(e.type, e.id())) {
+            out.conflicts.push_back(PackageConflictRow{e.type, e.id(), "Official content", e.name(), true});   // the phone's words
+        }
     }
 
     out.entries = std::move(entries);
@@ -492,6 +499,25 @@ PackagePreview previewPackage(const OrderedJson& pack, const PackageCategories& 
     return out;
 }
 
+namespace {
+
+// every pointer at a category ("schema", "itemSchema" members, anywhere in a category's fields, as dependenciesOf reads them) that names a
+// copied category moved to the copy
+void repointAtCopies(OrderedJson& node, const std::map<std::string, std::string>& copies) {
+    if (node.is_array())
+        for (auto& element : node) repointAtCopies(element, copies);
+    if (!node.is_object()) return;
+    for (auto it = node.begin(); it != node.end(); ++it) {
+        if ((it.key() == "schema" || it.key() == "itemSchema") && it.value().is_string()) {
+            if (auto to = copies.find(it.value().get<std::string>()); to != copies.end()) it.value() = to->second;
+        } else {
+            repointAtCopies(it.value(), copies);
+        }
+    }
+}
+
+}   // namespace
+
 std::string copyIdFrom(const std::string& id, IdSource& ids) {
     std::string unique = ids.next();
     unique.erase(std::remove(unique.begin(), unique.end(), ':'), unique.end());
@@ -508,11 +534,18 @@ ImportPlan planImport(const PackagePreview& preview, const PackageCategories& ca
         return it != choices.end() ? it->second : ImportChoice::KeepLocal;
     };
 
-    // every copy gets its new id first, so a record that refers to another copy sees that one's new id too
+    // every copy gets its new id first, so a record that refers to another copy sees that one's new id too. A category (a
+    // "schema" record) copied takes the package's records of it along under the copy's id as their type: nothing can clash under
+    // a new category, so they keep their ids whatever was chosen for them (backlog 2/03, as the phone app does)
     Remap remap;
+    std::map<std::string, std::string> copiedCategory;   // category id -> its copy's id
     for (const auto& c : preview.conflicts) {
         const std::string key = keyOf(c.type, c.id);
-        if (choiceFor(key) == ImportChoice::Copy) remap[key] = newIdFor(c.type, c.id);
+        if (c.type == "schema" && choiceFor(key) == ImportChoice::Copy) copiedCategory[c.id] = remap[key] = newIdFor(c.type, c.id);
+    }
+    for (const auto& c : preview.conflicts) {
+        const std::string key = keyOf(c.type, c.id);
+        if (c.type != "schema" && !copiedCategory.count(c.type) && choiceFor(key) == ImportChoice::Copy) remap[key] = newIdFor(c.type, c.id);
     }
 
     ImportPlan plan;
@@ -522,6 +555,14 @@ ImportPlan planImport(const PackagePreview& preview, const PackageCategories& ca
         entry.type = e.type;
         entry.originalId = e.id();
         entry.finalId = e.id();
+        auto moved = copiedCategory.find(e.type);
+        if (moved != copiedCategory.end()) {
+            entry.type = moved->second;
+            entry.item = rewriteReferences(categories, e.type, e.item, remap);
+            entry.resolution = conflictKeys.count(key) || identicalKeys.count(key) ? "copy" : "no_conflict";
+            plan.toSave.push_back(entry);
+            continue;
+        }
         if (identicalKeys.count(key)) {
             entry.resolution = "identical";
             plan.skipped.push_back(entry);
@@ -546,7 +587,11 @@ ImportPlan planImport(const PackagePreview& preview, const PackageCategories& ca
         entry.resolution = resolution;
         plan.toSave.push_back(entry);
     }
+    // the package's categories were written against its version of a copied one, which is now the copy (as the phone app does)
+    if (!copiedCategory.empty())
+        for (auto& entry : plan.toSave)
+            if (entry.type == "schema" && entry.item.contains("fields")) repointAtCopies(entry.item["fields"], copiedCategory);
     return plan;
 }
 
-} // namespace grimoire
+}   // namespace grimoire

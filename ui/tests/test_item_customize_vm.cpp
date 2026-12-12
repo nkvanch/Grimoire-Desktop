@@ -44,7 +44,7 @@ int strOf(const CharacterViewModel& vm) {
 }
 
 QVariantMap rowOf(const CharacterViewModel& vm, const QString& instanceId) {
-    for (const QVariant& r : vm.inventory()) {
+    for (const QVariant& r : vm.bag()->inventory()) {
         if (r.toMap().value("instanceId").toString() == instanceId) return r.toMap();
     }
     return {};
@@ -52,16 +52,16 @@ QVariantMap rowOf(const CharacterViewModel& vm, const QString& instanceId) {
 
 // a kept fighter wearing the belt; returns the owned copy's id
 QString wearingBelt(CharacterViewModel& vm) {
-    REQUIRE(vm.createNew(newSpec()).isEmpty());
+    REQUIRE(vm.creation()->createNew(newSpec()).isEmpty());
     ContentService::instance().library()->save("item", belt());
     ContentService::instance().reloadHomebrew();
-    vm.addItem(QStringLiteral("ui_belt_of_giant_strength"));
+    vm.bag()->addItem(QStringLiteral("ui_belt_of_giant_strength"));
     QString instance;
-    for (const QVariant& r : vm.inventory()) {
+    for (const QVariant& r : vm.bag()->inventory()) {
         if (r.toMap().value("itemId").toString() == QStringLiteral("ui_belt_of_giant_strength")) instance = r.toMap().value("instanceId").toString();
     }
     REQUIRE_FALSE(instance.isEmpty());
-    vm.equip(QStringLiteral("ui_belt_of_giant_strength"), instance);
+    vm.bag()->equip(QStringLiteral("ui_belt_of_giant_strength"), instance);
     REQUIRE(rowOf(vm, instance).value("worn").toBool());
     return instance;
 }
@@ -70,13 +70,13 @@ QString wearingBelt(CharacterViewModel& vm) {
 
 TEST_CASE("a character is renamed after it is made, and Undo gives the old name back", "[ui][customize][rename]") {
     CharacterViewModel vm;
-    REQUIRE(vm.createNew(newSpec()).isEmpty());
+    REQUIRE(vm.creation()->createNew(newSpec()).isEmpty());
     CHECK(vm.name() == "Brakka");
 
     CHECK(vm.renameCharacter("  Brakka Stonehand ").isEmpty());
     CHECK(vm.name() == "Brakka Stonehand");
     bool listed = false;
-    for (const QVariant& r : vm.storedCharacters()) listed = listed || r.toMap().value("name").toString() == QStringLiteral("Brakka Stonehand");
+    for (const QVariant& r : vm.kept()->storedCharacters()) listed = listed || r.toMap().value("name").toString() == QStringLiteral("Brakka Stonehand");
     CHECK(listed);
 
     CHECK_FALSE(vm.renameCharacter("   ").isEmpty());   // a blank name is refused and says why
@@ -91,7 +91,7 @@ TEST_CASE("a worn belt is made the person's own: Strength one higher, the origin
     const QString instance = wearingBelt(vm);
     const int with21 = strOf(vm);
 
-    const QVariantMap form = vm.itemForCustomizing(QStringLiteral("ui_belt_of_giant_strength"));
+    const QVariantMap form = vm.bag()->itemForCustomizing(QStringLiteral("ui_belt_of_giant_strength"));
     REQUIRE(form.value("found").toBool());
     const QVariantList effects = form.value("effects").toList();
     REQUIRE(effects.size() == 1);
@@ -100,13 +100,13 @@ TEST_CASE("a worn belt is made the person's own: Strength one higher, the origin
 
     // nothing changed: refused, and nothing is left in the library
     const int libraryBefore = static_cast<int>(ContentService::instance().library()->list("item").size());
-    CHECK(vm.customizeItem(instance, QVariantMap{{"name", form.value("name")}}) == QStringLiteral("Nothing was changed."));
+    CHECK(vm.bag()->customizeItem(instance, QVariantMap{{"name", form.value("name")}}) == QStringLiteral("Nothing was changed."));
     CHECK(static_cast<int>(ContentService::instance().library()->list("item").size()) == libraryBefore);
 
     const QString key = effects[0].toMap().value("key").toString();
     QVariantMap values{
         {"name", "Gorrak's Belt"}, {"description", "Won from a giant."}, {"effects", QVariantMap{{key, 22}}}, {"usesMaximum", 2}, {"usesRecharge", "dawn"}};
-    REQUIRE(vm.customizeItem(instance, values).isEmpty());
+    REQUIRE(vm.bag()->customizeItem(instance, values).isEmpty());
 
     CHECK(with21 == 21);   // a set is the final score: the species adds nothing to it
     CHECK(strOf(vm) == 22);
@@ -117,12 +117,12 @@ TEST_CASE("a worn belt is made the person's own: Strength one higher, the origin
     CHECK(static_cast<int>(ContentService::instance().library()->list("item").size()) == libraryBefore + 1);
 
     // the item it was made from is as it was
-    const QVariantMap original = vm.itemForCustomizing(QStringLiteral("ui_belt_of_giant_strength"));
+    const QVariantMap original = vm.bag()->itemForCustomizing(QStringLiteral("ui_belt_of_giant_strength"));
     CHECK(original.value("effects").toList()[0].toMap().value("value").toInt() == 21);
     CHECK(original.value("description").toString() == QStringLiteral("Sets Strength score to 21 while worn."));
 
     // opening the copy again starts from what was made
-    const QVariantMap again = vm.itemForCustomizing(row.value("itemId").toString());
+    const QVariantMap again = vm.bag()->itemForCustomizing(row.value("itemId").toString());
     CHECK(again.value("description").toString() == QStringLiteral("Won from a giant."));
     CHECK(again.value("usesMaximum").toInt() == 2);
     CHECK(again.value("usesRecharge").toString() == QStringLiteral("dawn"));
@@ -135,7 +135,7 @@ TEST_CASE("a worn belt is made the person's own: Strength one higher, the origin
 TEST_CASE("customizing an item that is not on the character is refused", "[ui][customize]") {
     CharacterViewModel vm;
     wearingBelt(vm);
-    CHECK_FALSE(vm.customizeItem(QStringLiteral("no-such-copy"), QVariantMap{{"name", "x"}}).isEmpty());
+    CHECK_FALSE(vm.bag()->customizeItem(QStringLiteral("no-such-copy"), QVariantMap{{"name", "x"}}).isEmpty());
 }
 
 // ── what the review found (2026-11-13) ───────────────────────────────────────────────────────────────────────────────────────
@@ -147,14 +147,15 @@ TEST_CASE("a table that locks Free Edit does not let an item be changed by hand 
     draft.insert("name", "Locked");
     draft.insert("baseRulesetId", "dnd5e-2014");
     draft.insert("customRules", QVariantMap{{"lockPlayerFreeEdit", true}});
-    const QVariantMap saved = vm.saveRuleProfile(QString(), draft);
+    const QVariantMap saved = vm.rules()->saveRuleProfile(QString(), draft);
     REQUIRE(saved.value("ok").toBool());
-    vm.selectRuleProfile(saved.value("id").toString());
-    REQUIRE(vm.freeEditLocked());
+    vm.rules()->selectRuleProfile(saved.value("id").toString());
+    REQUIRE(vm.rules()->freeEditLocked());
 
     const int libraryBefore = static_cast<int>(ContentService::instance().library()->list("item").size());
-    const QString key = vm.itemForCustomizing(QStringLiteral("ui_belt_of_giant_strength")).value("effects").toList()[0].toMap().value("key").toString();
-    const QString why = vm.customizeItem(instance, QVariantMap{{"effects", QVariantMap{{key, 30}}}});
+    const QString key =
+        vm.bag()->itemForCustomizing(QStringLiteral("ui_belt_of_giant_strength")).value("effects").toList()[0].toMap().value("key").toString();
+    const QString why = vm.bag()->customizeItem(instance, QVariantMap{{"effects", QVariantMap{{key, 30}}}});
     CHECK(why.contains(QStringLiteral("do not let players change their sheets by hand")));
     CHECK(static_cast<int>(ContentService::instance().library()->list("item").size()) == libraryBefore);
     CHECK(rowOf(vm, instance).value("itemId").toString() == QStringLiteral("ui_belt_of_giant_strength"));
@@ -163,23 +164,24 @@ TEST_CASE("a table that locks Free Edit does not let an item be changed by hand 
 TEST_CASE("a number that is far too large is kept to what a sheet can hold", "[ui][customize]") {
     CharacterViewModel vm;
     const QString instance = wearingBelt(vm);
-    const QString key = vm.itemForCustomizing(QStringLiteral("ui_belt_of_giant_strength")).value("effects").toList()[0].toMap().value("key").toString();
-    REQUIRE(vm.customizeItem(instance, QVariantMap{{"effects", QVariantMap{{key, 1e15}}}}).isEmpty());
+    const QString key =
+        vm.bag()->itemForCustomizing(QStringLiteral("ui_belt_of_giant_strength")).value("effects").toList()[0].toMap().value("key").toString();
+    REQUIRE(vm.bag()->customizeItem(instance, QVariantMap{{"effects", QVariantMap{{key, 1e15}}}}).isEmpty());
     const QString copyId = rowOf(vm, instance).value("itemId").toString();
-    CHECK(vm.itemForCustomizing(copyId).value("effects").toList()[0].toMap().value("value").toInt() == 999);
+    CHECK(vm.bag()->itemForCustomizing(copyId).value("effects").toList()[0].toMap().value("value").toInt() == 999);
 }
 
 TEST_CASE("an item whose uses grow with the proficiency bonus says its uses are not a number to type", "[ui][customize]") {
     CharacterViewModel vm;
-    REQUIRE(vm.createNew(newSpec()).isEmpty());
+    REQUIRE(vm.creation()->createNew(newSpec()).isEmpty());
     OrderedJson scaling = belt();
     scaling["id"] = "ui_scaling_belt";
     scaling["resources"] = OrderedJson::array(
         {OrderedJson{{"resourceId", "ui_scaling_dice"}, {"name", "Dice"}, {"maximum", 2}, {"recharge", "long_rest"}, {"perProficiencyBonus", true}}});
     ContentService::instance().library()->save("item", scaling);
     ContentService::instance().reloadHomebrew();
-    CHECK_FALSE(vm.itemForCustomizing(QStringLiteral("ui_scaling_belt")).value("usesEditable").toBool());
-    CHECK(vm.itemForCustomizing(QStringLiteral("ui_belt_of_giant_strength")).value("usesEditable").toBool());
+    CHECK_FALSE(vm.bag()->itemForCustomizing(QStringLiteral("ui_scaling_belt")).value("usesEditable").toBool());
+    CHECK(vm.bag()->itemForCustomizing(QStringLiteral("ui_belt_of_giant_strength")).value("usesEditable").toBool());
 }
 
 // ── the info page ────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -198,7 +200,7 @@ QString infoValue(const QVariantList& sections, const QString& title, const QStr
 
 TEST_CASE("the info page names the game, the species, the background and the class the character was made with", "[ui][info]") {
     CharacterViewModel vm;
-    REQUIRE(vm.createNew(newSpec()).isEmpty());
+    REQUIRE(vm.creation()->createNew(newSpec()).isEmpty());
     const QVariantList sections = vm.characterInfo();
     REQUIRE_FALSE(sections.isEmpty());
     CHECK(sections.front().toMap().value("title").toString() == QStringLiteral("Game"));   // the game comes first
@@ -210,7 +212,7 @@ TEST_CASE("the info page names the game, the species, the background and the cla
 
 TEST_CASE("the info page follows the choices as they are settled", "[ui][info]") {
     CharacterViewModel vm;
-    REQUIRE(vm.createNew(newSpec()).isEmpty());
+    REQUIRE(vm.creation()->createNew(newSpec()).isEmpty());
     auto waiting = [&] {
         for (const QVariant& s : vm.characterInfo()) {
             if (s.toMap().value("title").toString() == QStringLiteral("Still to choose")) return static_cast<int>(s.toMap().value("rows").toList().size());
@@ -219,6 +221,6 @@ TEST_CASE("the info page follows the choices as they are settled", "[ui][info]")
     };
     const int before = waiting();
     CHECK(before > 0);   // a new fighter has its skills and its gear to choose
-    vm.skipRemainingEquipmentChoices();
+    vm.bag()->skipRemainingEquipmentChoices();
     CHECK(waiting() < before);
 }

@@ -8,6 +8,7 @@
 #include "core/mechanics/Timed.h"
 #include "core/ruleset/dnd5e/ConditionLayout.h"
 #include "core/ruleset/dnd5e/Restrictions.h"
+#include "core/io/JsonParse.h"
 
 #include <algorithm>
 #include <cctype>
@@ -54,7 +55,7 @@ int findIndex(const OrderedJson& list, const std::string& itemId, const std::str
 }
 
 // itemMechanics.ts hydrateItemInstanceDefinitionFacts: the definition's facts the engine reads from the copy itself.
-OrderedJson hydrate(const OrderedJson& instance, const OrderedJson* definition) {
+OrderedJson hydrate(const OrderedJson& instance, const OrderedJson* definition, const ItemCatalog* catalog) {
     if (!definition) return instance;
     OrderedJson out = instance;
     OrderedJson features = OrderedJson::array();
@@ -80,8 +81,9 @@ OrderedJson hydrate(const OrderedJson& instance, const OrderedJson* definition) 
     const std::optional<int> chosenBonus = instance.is_object() && instance.contains("magicBonus") && instance["magicBonus"].is_number_integer()
                                                ? std::optional<int>(instance["magicBonus"].get<int>())
                                                : std::nullopt;
-    ArmorWeight weight = armorWeightOf(entry);
-    if (weight == ArmorWeight::None) weight = baseArmorWeight(chosenBase);   // or that of the base the owner picked
+    const dnd5e::Vocabulary vocabulary = catalog ? dnd5e::dnd5eVocabulary(*catalog) : dnd5e::bookVocabulary();   // a pack's armor types too
+    ArmorWeight weight = armorWeightOf(entry, &vocabulary);
+    if (weight == ArmorWeight::None) weight = baseArmorWeight(chosenBase, &vocabulary);   // or that of the base the owner picked
     const bool shield = isShield(entry);
     out["features"] = features;
     out["requiresAttunement"] = itemRequiresAttunement(*definition);
@@ -93,7 +95,7 @@ OrderedJson hydrate(const OrderedJson& instance, const OrderedJson* definition) 
     }
     out["isShield"] = shield;
     // the class an armor states when it has no AC effect of its own, kept like its other facts for when the definition is not installed
-    if (const auto stated = statedArmorAc(*definition, chosenBase, chosenBonus)) {
+    if (const auto stated = statedArmorAc(*definition, chosenBase, chosenBonus, &vocabulary)) {
         out["statedAc"] = *stated;
     } else {
         out.erase("statedAc");
@@ -114,10 +116,10 @@ WornPlace wornPlaceOf(const OrderedJson& hydrated) {
 }
 
 // itemMechanics.ts isStatefulItem: two copies of this must be able to carry their own state.
-bool isStateful(const OrderedJson* definition) {
+bool isStateful(const OrderedJson* definition, const dnd5e::Vocabulary& vocabulary) {
     if (!definition) return false;
     const ItemEntry entry = itemEntryOf(*definition);
-    return itemRequiresAttunement(*definition) || isWeapon(entry) || armorWeightOf(entry) != ArmorWeight::None || isShield(entry) ||
+    return itemRequiresAttunement(*definition) || isWeapon(entry, &vocabulary) || armorWeightOf(entry, &vocabulary) != ArmorWeight::None || isShield(entry) ||
            (definition->contains("features") && (*definition)["features"].is_array() && !(*definition)["features"].empty());
 }
 
@@ -142,7 +144,7 @@ SheetResult equipItem(CharacterDocument& character, IdSource& ids, const std::st
     if (index < 0) return finish(character, catalog, false, "That item is not in the bag.");
 
     const OrderedJson* definition = definitionOf(catalog, itemId);
-    OrderedJson hydrated = hydrate(inv["carried"][index], definition);
+    OrderedJson hydrated = hydrate(inv["carried"][index], definition, catalog);
     if (textMember(hydrated, "id").empty()) hydrated["id"] = itemInstanceId(ids);
 
     // one suit of armor and one shield at a time: what already fills the same place goes back to the bag, as it is. The worn copies are judged
@@ -153,7 +155,7 @@ SheetResult equipItem(CharacterDocument& character, IdSource& ids, const std::st
         OrderedJson kept = OrderedJson::array();
         for (const auto& worn : inv["equipped"]) {
             const OrderedJson* wornDefinition = definitionOf(catalog, textMember(worn, "itemId"));
-            if (wornPlaceOf(hydrate(worn, wornDefinition)) != place) {
+            if (wornPlaceOf(hydrate(worn, wornDefinition, catalog)) != place) {
                 kept.push_back(worn);
                 continue;
             }
@@ -196,7 +198,8 @@ SheetResult setItemChoices(CharacterDocument& character, IdSource& ids, const st
     auto allowed = [](const std::vector<std::string>& list, const std::string& pick) {
         return pick.empty() || std::find(list.begin(), list.end(), pick) != list.end();
     };
-    if (!allowed(baseArmorChoices(*definition), choices.baseArmor))
+    const dnd5e::Vocabulary vocabulary = catalog ? dnd5e::dnd5eVocabulary(*catalog) : dnd5e::bookVocabulary();
+    if (!allowed(baseArmorChoices(*definition, &vocabulary), choices.baseArmor))
         return finish(character, catalog, false, "\"" + choices.baseArmor + "\" is not a base armor this item can have.");
     if (!allowed(baseWeaponChoices(*definition, catalog, textMember(character.entity(), "rulesetId")), choices.baseWeapon))
         return finish(character, catalog, false, "\"" + choices.baseWeapon + "\" is not a weapon this item can be.");
@@ -247,7 +250,7 @@ SheetResult swapItem(CharacterDocument& character, const std::string& instanceId
     const std::string oldId = oldDef ? textMember(*oldDef, "id") : std::string();
     OrderedJson swapped = (*list)[index];
     swapped["itemId"] = newId;
-    (*list)[index] = hydrate(swapped, &newDef);
+    (*list)[index] = hydrate(swapped, &newDef, catalog);
 
     // the pools the old item gave, by their place in the item: what was spent from each; then taken back (unless another copy of that item still holds them)
     OrderedJson& custom = arrayAt(objectAt(entity, "resources"), "custom");
@@ -362,7 +365,8 @@ SheetResult toggleAttunement(CharacterDocument& character, const std::string& it
 SheetResult addItem(CharacterDocument& character, IdSource& ids, const std::string& itemId, const ItemCatalog* catalog) {
     OrderedJson& inv = inventoryOf(character.entity());
     OrderedJson& carried = inv["carried"];
-    if (!isStateful(definitionOf(catalog, itemId))) {
+    const dnd5e::Vocabulary vocabulary = catalog ? dnd5e::dnd5eVocabulary(*catalog) : dnd5e::bookVocabulary();   // a pack's weapon types too
+    if (!isStateful(definitionOf(catalog, itemId), vocabulary)) {
         const int existing = findIndex(carried, itemId, "");
         if (existing >= 0) {
             carried[existing]["quantity"] = intMember(carried[existing], "quantity", 1) + 1;
@@ -523,7 +527,7 @@ Notes readNotes(const OrderedJson& entity) {
     const OrderedJson* raw = entity.is_object() && entity.contains("notes") ? &entity["notes"] : nullptr;
     if (!raw || !raw->is_string()) return out;
     const std::string text = raw->get<std::string>();
-    const OrderedJson parsed = OrderedJson::parse(text, nullptr, false);
+    const OrderedJson parsed = tryParseJson(text);
     if (parsed.is_discarded() || !parsed.is_object()) {
         out.backstory = text;
         return out;

@@ -35,3 +35,55 @@ jobs:
         run: cmake --build build-ui
       - name: Test
         run: ctest --test-dir build-ui --output-on-failure
+
+  # Linux: the window and both UI suites, then the Linux download: an AppImage of the release build (linuxdeploy and its Qt plugin), started
+  # once with no screen to prove the package opens. The AppImage, its checksum and that first picture are kept with the run.
+  linux:
+    runs-on: ubuntu-22.04   # the oldest runner: the AppImage runs on systems with its C library (glibc 2.35) or newer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          cache: true
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1
+      - name: Configure
+        run: cmake -S . -B build-ui -G Ninja -DCMAKE_BUILD_TYPE=Release -DGRIMOIRE_BUILD_UI=ON
+      - name: Build
+        run: cmake --build build-ui
+      - name: Test
+        run: ctest --test-dir build-ui --output-on-failure
+      - name: Package
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1   # the runner cannot mount the tools' own AppImages
+          QML_SOURCES_PATHS: ${{ github.workspace }}/ui/qml
+        run: |
+          version=$(sed -n 's/^project(grimoire VERSION \([0-9.]*\) .*/\1/p' CMakeLists.txt)
+          name=Grimoire-Desktop-$version-alpha-linux-x86_64
+          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage \
+            https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x ./*.AppImage
+          mkdir -p AppDir/usr/bin dist
+          cp build-ui/ui/grimoire_ui AppDir/usr/bin/grimoire
+          cp -r content/packs AppDir/usr/bin/packs   # the program reads the packs beside itself
+          cp LICENSE NOTICE.md THIRD_PARTY_NOTICES.md TRADEMARKS.md AppDir/
+          QMAKE="$QT_ROOT_DIR/bin/qmake" ./linuxdeploy-x86_64.AppImage --appdir AppDir --desktop-file ui/linux/grimoire.desktop \
+            --icon-file ui/linux/grimoire.png --plugin qt
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage AppDir "dist/$name.AppImage"
+          (cd dist && sha256sum "$name.AppImage" > "$name.AppImage.sha256")
+      - name: Start the package once
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+          QT_QPA_PLATFORM: offscreen
+        run: ./dist/*.AppImage --screenshot "$PWD/first-start.png" && test -s first-start.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-download
+          path: |
+            dist/
+            first-start.png

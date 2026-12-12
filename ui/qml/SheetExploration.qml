@@ -190,6 +190,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: Theme.space4
             Text {
+                textFormat: Text.PlainText
                 objectName: "explorationStar"
                 property bool starred: frow.modelData.starred
                 text: starred ? "★" : "☆"
@@ -241,6 +242,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         Text { Layout.fillWidth: true; text: "• " + modelData; textFormat: Text.PlainText; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap }
                         Text {
+                            textFormat: Text.PlainText
                             text: "✕"; color: Theme.dim; font.pixelSize: Theme.fontBody
                             Tappable { anchors.fill: parent; anchors.margins: -Theme.space3; name: "Remove " + modelData; onClicked: { const l = cat.items.slice(); l.splice(index, 1); notesCard.save(cat.modelData.key, l) } }
                         }

@@ -2,6 +2,7 @@
 // on the other, with the desktop's own parts (campaigns, rule profiles, records of its own categories) in a member the phone ignores.
 #include "tests/TestSupport.h"
 #include "core/app/Backup.h"
+#include "core/homebrew/PackageImport.h"
 #include "core/ruleset/dnd5e/homebrew/BuiltInCategories.h"
 #include "core/ruleset/dnd5e/homebrew/Homebrew.h"
 #include "core/ruleset/dnd5e/live/Campaign.h"
@@ -109,6 +110,23 @@ TEST_CASE("a phone backup restores its characters", "[backup]") {
     CHECK(back.createdAtMs == 5);
 }
 
+TEST_CASE("a backup's character that lacks members gets them, as an opened file does", "[backup][robustness]") {
+    OrderedJson phone = {{"formatVersion", 1},
+                         {"packType", "backup"},
+                         {"createdAt", 5},
+                         {"appVersion", "1.0.0"},
+                         {"deviceId", nullptr},
+                         {"characters", OrderedJson::array({OrderedJson{{"id", "bare_backup"}}})},
+                         {"homebrew", OrderedJson::object()}};
+    const BackupContents back = readBackup(phone.dump());
+    REQUIRE(back.error.empty());
+    REQUIRE(back.characters.size() == 1);
+    const OrderedJson& entity = back.characters[0].entity();
+    CHECK(entity["id"] == "bare_backup");
+    REQUIRE(entity.contains("resources"));
+    CHECK(entity["resources"]["hp"]["maximum"] == 0);
+}
+
 TEST_CASE("a backup with an unreadable character reads the rest and names it", "[backup]") {
     OrderedJson phone = {{"formatVersion", 1},
                          {"packType", "backup"},
@@ -208,4 +226,30 @@ TEST_CASE("a phone backup's own-category records reach the import review", "[bac
     phone["desktop"] = {{"genericDefinitions", OrderedJson::array()}};
     back = readBackup(phone.dump());
     CHECK(OrderedJson::parse(back.homebrewPackText)["genericDefinitions"] == OrderedJson::array({record}));
+}
+
+// Audit of 2026-12-07, finding 8: a restore read a backup's homebrew with the limits that tell a broken shared package (2,000 records, 25 MB),
+// which writing a backup does not have. Only the restore says so: the Homebrew import of the same text, which says it is a backup, keeps them.
+TEST_CASE("only a backup being restored is read past the limits of a shared package", "[backup][import]") {
+    BackupInput in;
+    for (int i = 0; i <= 2000; ++i) {
+        HomebrewRecord r;
+        r.type = "playbook";
+        r.id = "bulk_" + std::to_string(i);
+        r.name = r.id;
+        r.json = {{"id", r.id}, {"name", r.name}};
+        in.homebrew.push_back(r);
+    }
+    in.appVersion = "0.1.0";
+    in.nowMs = 1700000000000;
+    const BackupContents contents = readBackup(writeBackup(in));
+    REQUIRE(contents.error.empty());
+    const LocalLookup none = [](const std::string&, const std::string&) { return std::optional<OrderedJson>(); };
+    const OfficialLookup notOfficial = [](const std::string&, const std::string&) { return false; };
+    const PackagePreview imported = previewPackage(contents.homebrewPackText, builtInCategories(), {}, none, notOfficial);
+    REQUIRE_FALSE(imported.blocking.empty());
+    CHECK(imported.blocking.front().find("limit: 2000") != std::string::npos);
+    const PackagePreview restored = previewPackage(contents.homebrewPackText, builtInCategories(), {}, none, notOfficial, nullptr, nullptr, true);
+    CHECK(restored.blocking.empty());
+    CHECK(restored.entries.size() == 2001);
 }

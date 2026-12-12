@@ -57,7 +57,9 @@ TEST_CASE("a class can ask for one 6th-level warlock spell: a spell pick with it
     app.clickIn(QStringLiteral("spellLevels"), QStringLiteral("6th"));
     pump(30);
     app.clickIn(QStringLiteral("spellLevels"), QStringLiteral("7th"));
-    pump(400);
+    // the list waits 200 ms before passing the edit up and the page 200 ms more before saving it: a fixed 400 ms read the draft between the two
+    // when a frame ran late (6th saved, 7th on its way; failed 2 runs in 4, 2026-12-05). A lost pick still fails here, when the wait runs out.
+    waitFor([&] { return page->property("draft").toMap().value("levelChoices").toList().value(0).toMap().value("spellLevels").toList().size() == 2; });
     const QVariantMap choice = firstChoice(page);
     CHECK(choice.value("spellLists").toList() == QVariantList{QStringLiteral("warlock")});
     const QVariantList levels = choice.value("spellLevels").toList();

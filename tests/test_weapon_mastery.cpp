@@ -5,6 +5,7 @@
 #include "core/io/CharacterDocument.h"
 #include "core/ruleset/dnd5e/rules/WeaponMastery.h"
 #include "core/ruleset/dnd5e/rules/Cards.h"
+#include "core/ruleset/dnd5e/rules/EffectPipeline.h"
 #include "core/ruleset/dnd5e/rules/Sheet.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -156,4 +157,112 @@ TEST_CASE("a mastered weapon's card notes its mastery, a magic weapon's by its c
     CHECK(layer3Of(plusOne).find("Mastery: Nick") != std::string::npos);   // the base it was given, not its own id
     const std::string skyMagic = equipNew("magic_weapon", "sky_blade_item");
     CHECK(layer3Of(skyMagic).find("Mastery: Push") != std::string::npos);   // a pack weapon as the base
+}
+
+// The phone's d986c40: a weapon named for a pack weapon ("Katana +1") is that weapon, its attack and its mastery; the longer name wins
+TEST_CASE("a magic weapon named for a pack weapon is that weapon: its attack and its mastery", "[weaponmastery][req-C27][cards][items]") {
+    ItemCatalog catalog = srdItems();
+    catalog.setHomebrew("dnd5e.weapon_type", OrderedJson{{"id", "katana"}, {"name", "Katana"}, {"martial", true}, {"ranged", false}});
+    const OrderedJson attack = OrderedJson::parse(R"([{"id": "hb_katana_1_f", "name": "Katana", "description": "", "source": {"kind": "item",
+        "refId": "hb_katana_1"}, "level": null, "effects": [], "actions": [], "choices": [], "passive": false,
+        "activation": {"actionType": "action", "resourceCost": null, "range": "5 feet", "target": "single", "requiresSave": null},
+        "abilityEffects": [{"type": "damage", "dice": "1d10", "damageType": "slashing"}]}])");
+    catalog.setHomebrew("item", OrderedJson{{"id", "hb_katana_1"},
+                                            {"name", "Katana"},
+                                            {"rulesetId", "dnd5e-2024"},
+                                            {"properties", {"finesse", "martial melee", "mastery: vex"}},
+                                            {"features", attack}});
+    catalog.setHomebrew("item", OrderedJson{{"id", "hb_katana_plus_1"},
+                                            {"name", "Katana +1"},
+                                            {"rulesetId", "dnd5e-2024"},
+                                            {"properties", {"magic item"}},
+                                            {"features", OrderedJson::array()}});
+    OrderedJson ownAttack = attack;   // one the item builder made carries its own attack
+    ownAttack[0]["id"] = "hb_katana_plus_2_f";
+    ownAttack[0]["source"]["refId"] = "hb_katana_plus_2";
+    catalog.setHomebrew(
+        "item",
+        OrderedJson{{"id", "hb_katana_plus_2"}, {"name", "Katana +2"}, {"rulesetId", "dnd5e-2024"}, {"properties", {"magic item"}}, {"features", ownAttack}});
+
+    CharacterDocument doc = loadCharacter("synthetic/choices-5e24-fighter_2024-L8.json");
+    setWeaponMasteryPicks(doc, {"katana"}, &catalog);
+    auto equipNew = [&](const std::string& itemId) {
+        REQUIRE(addItem(doc, testsupport::ids(), itemId, &catalog).changed);
+        std::string copy;
+        for (const auto& i : doc.entity()["inventory"]["carried"])
+            if (i.value("itemId", std::string()) == itemId) copy = i.value("id", std::string());
+        REQUIRE(equipItem(doc, testsupport::ids(), itemId, copy, &catalog).changed);
+        return copy;
+    };
+    auto layer3Of = [&](const std::string& instanceId) {
+        const CardSet set = generateActionCards(doc, &catalog);
+        for (const auto& card : set.cards)
+            if (card.value("sourceId", std::string()) == instanceId && card.value("isWeaponAttack", false)) return card.value("layer3", std::string());
+        return std::string("(no card)");
+    };
+    auto count = [](const std::string& text, const std::string& part) {
+        int n = 0;
+        for (size_t at = text.find(part); at != std::string::npos; at = text.find(part, at + 1)) ++n;
+        return n;
+    };
+
+    const std::string plusOne = equipNew("hb_katana_plus_1");
+    const NativeDerived d = recomputeDerived(doc, &catalog);
+    bool found = false;
+    for (const auto& a : d.derived["attackBonuses"]) {
+        if (a.value("instanceId", std::string()) != plusOne) continue;
+        found = true;
+        CHECK(a.value("damageDice", std::string()) == "1d10");   // the Katana's dice
+        CHECK(a.value("damageType", std::string()) == "slashing");
+    }
+    CHECK(found);
+    CHECK(count(layer3Of(plusOne), "Mastery: Vex") == 1);
+    const std::string plusTwo = equipNew("hb_katana_plus_2");
+    CHECK(count(layer3Of(plusTwo), "Mastery: Vex") == 1);   // its own attack, the mastery of the weapon its name names, once
+
+    // it names its base, so it offers no choice of one
+    OrderedJson named = *catalog.find("magic_weapon");
+    CHECK_FALSE(baseWeaponChoices(named, &catalog, "dnd5e-2024").empty());
+    named["name"] = "Katana +1";
+    CHECK(baseWeaponChoices(named, &catalog, "dnd5e-2024").empty());
+
+    // the longer name wins, the books' or the pack's
+    CHECK_FALSE(packWeaponInName("Elven Katana Longsword", catalog, "dnd5e-2024").has_value());
+    const auto ash = packWeaponInName("Katana of Ash", catalog, "dnd5e-2024");
+    REQUIRE(ash.has_value());
+    CHECK(ash->item->value("id", std::string()) == "hb_katana_1");
+}
+
+// The phone's f959584: a proficiency in the weapon an item's name names counts for it ("katana" for "Katana +1", "longsword" for a
+// homebrew "Longsword +1" whose base was never chosen)
+TEST_CASE("a proficiency in the weapon an item's name names counts for that item", "[items][weapon][proficiency]") {
+    ItemCatalog catalog = srdItems();
+    catalog.setHomebrew("dnd5e.weapon_type", OrderedJson{{"id", "katana"}, {"name", "Katana"}, {"martial", true}, {"ranged", false}});
+    auto weapon = [&](const std::string& id, const std::string& name, const char* kind) {
+        OrderedJson attack = OrderedJson::parse(R"([{"name": "attack", "description": "", "level": null, "effects": [], "actions": [], "choices": [],
+            "passive": false, "activation": {"actionType": "action", "resourceCost": null, "range": "5 feet", "target": "single", "requiresSave": null},
+            "abilityEffects": [{"type": "damage", "dice": "1d10", "damageType": "slashing"}]}])");
+        attack[0]["id"] = id + "_f";
+        attack[0]["source"] = OrderedJson{{"kind", "item"}, {"refId", id}};
+        catalog.setHomebrew("item", OrderedJson{{"id", id}, {"name", name}, {"rulesetId", "dnd5e-2014"}, {"properties", {kind}}, {"features", attack}});
+    };
+    weapon("hb_katana_1", "Katana", "martial melee");
+    weapon("hb_k1", "Katana +1", "magic item");
+    weapon("hb_ls1", "Longsword +1", "magic item");
+    auto bonusWith = [&](const std::string& itemId, const std::string& proficiency) {
+        CharacterDocument doc = loadCharacter("synthetic/choices-5e-wizard-L1.json");   // no martial weapons
+        if (!proficiency.empty()) doc.entity()["entitlements"].push_back(OrderedJson{{"kind", "weapon_proficiency"}, {"key", proficiency}, {"source", "test"}});
+        REQUIRE(addItem(doc, testsupport::ids(), itemId, &catalog).changed);
+        std::string copy;
+        for (const auto& i : doc.entity()["inventory"]["carried"])
+            if (i.value("itemId", std::string()) == itemId) copy = i.value("id", std::string());
+        REQUIRE(equipItem(doc, testsupport::ids(), itemId, copy, &catalog).changed);
+        const NativeDerived d = recomputeDerived(doc, &catalog);
+        for (const auto& a : d.derived["attackBonuses"])
+            if (a.value("instanceId", std::string()) == copy) return a.value("bonus", 0.0);
+        FAIL("no attack for " << itemId);
+        return 0.0;
+    };
+    CHECK(bonusWith("hb_k1", "katana") - bonusWith("hb_k1", "") == 2);
+    CHECK(bonusWith("hb_ls1", "longsword") - bonusWith("hb_ls1", "") == 2);
 }

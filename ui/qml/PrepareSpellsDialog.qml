@@ -28,7 +28,7 @@ C.Popup {
     closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutside
 
     function openDialog() {
-        classRows = character.preparedClasses()
+        classRows = character.spells.preparedClasses()
         error = ""
         if (classRows.length === 0) return
         load(classRows[0].classId)
@@ -38,7 +38,7 @@ C.Popup {
         askingOver = false
         classId = id
         error = ""
-        rows = character.preparableSpells(id)
+        rows = character.spells.preparableSpells(id)
         const next = {}
         for (let i = 0; i < rows.length; ++i) if (rows[i].chosen) next[rows[i].id] = true
         chosen = next
@@ -54,7 +54,7 @@ C.Popup {
     function save(anyway) {
         if (!anyway && chosenCount > limit) { askingOver = true; return }
         askingOver = false
-        const why = character.prepareClassSpells(classId, Object.keys(chosen), anyway === true)
+        const why = character.spells.prepareClassSpells(classId, Object.keys(chosen), anyway === true)
         if (why.length > 0) { error = why; return }
         close()
     }
@@ -65,7 +65,7 @@ C.Popup {
     contentItem: ColumnLayout {
         objectName: "prepareDialogBody"
         spacing: Theme.space5
-        Text { text: "Prepare spells"; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold }
+        Text { textFormat: Text.PlainText; text: "Prepare spells"; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold }
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap

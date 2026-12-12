@@ -20,6 +20,7 @@ Rectangle {
         lineHeight: 1.2
     }
     component Link: Text {
+        textFormat: Text.PlainText
         required property string url
         property string what: ""            // what a screen reader says, instead of the web address read out letter by letter
         text: url
@@ -43,7 +44,7 @@ Rectangle {
             spacing: Theme.space5
 
             Item { Layout.preferredHeight: 18 }
-            Text { text: "About & Legal"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplay; font.weight: Font.DemiBold; Layout.leftMargin: Theme.space12 }
+            Text { textFormat: Text.PlainText; text: "About & Legal"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplay; font.weight: Font.DemiBold; Layout.leftMargin: Theme.space12 }
             Label {
                 objectName: "aboutVersion"
                 Layout.leftMargin: Theme.space12

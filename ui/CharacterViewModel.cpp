@@ -1,12 +1,22 @@
 // CharacterViewModel, the open character: opening, saving and exporting it, the undoable step, and the refresh that fills what the sheet shows.
 #include "ui/CharacterViewModelParts.h"
 #include "core/io/JsonMembers.h"
+#include "core/ruleset/dnd5e/homebrew/Preview.h"
 #include "ui/AppContext.h"
 
 using namespace grimoire;
 
 CharacterViewModel::CharacterViewModel(QObject* parent)
     : QObject(parent), installed_(ContentService::instance().catalog()), resolution_(ContentService::instance().sharedResolution()) {
+    creation_ = new CharacterCreation(*this);
+    kept_ = new KeptCharacters(*this);
+    rules_ = new CharacterRules(*this);
+    bag_ = new CharacterBag(*this);
+    spells_ = new CharacterSpells(*this);
+    progression_ = new CharacterProgression(*this);
+    play_ = new CharacterPlay(*this);
+    edits_ = new CharacterEdits(*this);
+    versions_ = new CharacterVersions(*this);
     connect(&ContentService::instance(), &ContentService::contentChanged, this, [this] { refresh(); });
     // a change made to this character from outside its sheet (a DM's ruling from the tracker) is taken, so the next save does not put the old document back
     connect(&ContentService::instance(), &ContentService::characterChangedElsewhere, this, [this](const QString& id) {
@@ -36,11 +46,6 @@ CharacterViewModel::CharacterViewModel(QObject* parent)
             // the history is a record, not a save point — losing one entry to a write error is not worth refusing the edit
         }
     });
-    {
-        QSettings settings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire"));
-        const QString mode = settings.value(QStringLiteral("hpMode"), QStringLiteral("fixed")).toString();
-        if (mode == QStringLiteral("fixed") || mode == QStringLiteral("max") || mode == QStringLiteral("rolled")) hpMode_ = mode;
-    }
     try {
         const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
         QDir().mkpath(dir);
@@ -57,7 +62,6 @@ CharacterViewModel::CharacterViewModel(QObject* parent)
             if (parsed.ok()) store_->save(parsed.document->id(), parsed.document->name(), parsed.document->level(), parsed.document->serialize());
         }
         moveKeptToCurrentOperations();
-        loadMostRecent();
     } catch (const std::exception& e) {
         message_ = QStringLiteral("Characters cannot be saved on this computer: %1").arg(e.what());
     }
@@ -65,16 +69,32 @@ CharacterViewModel::CharacterViewModel(QObject* parent)
 
 CharacterViewModel::~CharacterViewModel() = default;
 
-void CharacterViewModel::loadMostRecent() {
+void CharacterViewModel::openLast() {
     if (!store_) return;
     const auto list = store_->list();
     if (list.empty()) return;
     if (auto text = store_->load(list.front().id)) {
         auto parsed = CharacterDocument::parse(*text);
-        if (parsed.ok()) {
-            document_ = std::move(parsed.document);
-            refresh();
+        if (parsed.ok()) show(std::move(*parsed.document));
+    }
+}
+
+bool CharacterViewModel::show(CharacterDocument next, bool fromFile) {
+    auto previous = std::move(document_);
+    try {
+        if (fromFile) {
+            completeCharacterShape(next.entity());   // a file can come from anywhere: the members every character has
+            moveToCurrentOperations(next.entity(), operationRegistry());   // a character from a file plays by the corrected rules too (decision 1)
         }
+        document_ = std::move(next);
+        refresh();
+        return true;
+    } catch (const std::exception& e) {
+        document_ = std::move(previous);
+        refresh();   // what was open is shown again, in full
+        message_ = QStringLiteral("This version cannot show that character (%1).").arg(QString::fromUtf8(e.what()));
+        emit changed();
+        return false;
     }
 }
 
@@ -93,12 +113,11 @@ void CharacterViewModel::openFile(const QUrl& file) {
         emit changed();
         return;
     }
-    moveToCurrentOperations(parsed.document->entity(), operationRegistry());   // a character from a file plays by the corrected rules too (decision 1)
-    document_ = std::move(parsed.document);
+    if (!show(std::move(*parsed.document), true)) return;   // shown before it is kept: a file that cannot be shown must not be the one every start loads
     clearHistory();
     message_ = QStringLiteral("Opened %1").arg(name_.isEmpty() ? path : QString::fromStdString(document_->name()));
     persist();
-    refresh();
+    emit changed();
 }
 
 void CharacterViewModel::exportFile(const QUrl& file) {
@@ -121,7 +140,7 @@ QVariantList CharacterViewModel::sheetThemes() const {
 }
 
 QString CharacterViewModel::sheetTheme() const {
-    QSettings settings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire"));
+    QSettings settings;
     return grimoire::sheetpdf::normalizedTheme(settings.value(QStringLiteral("sheetTheme")).toString());
 }
 
@@ -136,7 +155,7 @@ void CharacterViewModel::exportAs(const QString& format, const QUrl& file, const
             if (pages == 0) {
                 message_ = problem.isEmpty() ? QStringLiteral("Could not write %1").arg(path) : problem;
             } else {
-                QSettings settings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire"));
+                QSettings settings;
                 settings.setValue(QStringLiteral("sheetTheme"), look);
                 message_ = QStringLiteral("Saved %1 (%2 pages).").arg(path).arg(pages);
             }
@@ -162,7 +181,7 @@ void CharacterViewModel::persist() {
     if (!store_ || !document_ || drafting_) return;
     try {
         store_->save(document_->id(), document_->name(), document_->level(), document_->serialize());
-        emit storedChanged();
+        emit kept_->storedChanged();
         // the same character may be open in another view model (the sheet, and the one that joined a room with it): each keeps its own copy in memory, and
         // without this the other's next save would put its older copy back over what was just written
         announcingOwnSave_ = true;
@@ -194,6 +213,9 @@ grimoire::state::CommitResult CharacterViewModel::step(const std::string& label,
         if (!check.allowed) pendingRefusal_ = QString::fromStdString(check.message);
     }
     if (result.committed) persist();
+    // undo puts back the whole document as it was before the last recorded step: a change kept without being recorded (a level, an item, a note)
+    // would be taken back with it, so the history ends at such a change
+    if (result.committed && !record && !drafting_) clearHistory();
     // a step refused because its result would have been invalid says why, whatever the caller then says about it
     if (!result.problems.empty()) pendingRefusal_ = QString::fromStdString(result.problems.front());
     return result;
@@ -202,14 +224,14 @@ grimoire::state::CommitResult CharacterViewModel::step(const std::string& label,
 void CharacterViewModel::clearHistory() { state_.clear(); }
 
 void CharacterViewModel::undo() {
-    if (!document_ || !state_.undo(*document_)) return;
+    if (!document_ || !canUndo() || !state_.undo(*document_)) return;
     message_ = QStringLiteral("Undone.");
     persist();
     refresh();
 }
 
 void CharacterViewModel::redo() {
-    if (!document_ || !state_.redo(*document_)) return;
+    if (!document_ || !canRedo() || !state_.redo(*document_)) return;
     message_ = QStringLiteral("Redone.");
     persist();
     refresh();
@@ -239,7 +261,7 @@ QString CharacterViewModel::subtitleOf(const OrderedJson& entity) const {
             QStringList classes;
             for (const auto& c : identity["classes"]) {
                 const QString label = classNameOf(content(), textMember(c, "classId"));
-                classes << QStringLiteral("%1 %2").arg(label, QString::number(c.value("level", 0)));
+                classes << QStringLiteral("%1 %2").arg(label, QString::number(intMember(c, "level")));
             }
             if (!classes.isEmpty()) parts << classes.join(" / ");
         }
@@ -250,6 +272,92 @@ QString CharacterViewModel::subtitleOf(const OrderedJson& entity) const {
         }
     }
     return parts.join(QStringLiteral(" \u00b7 "));
+}
+
+// the numbers at the top of the sheet: armour class and its parts, abilities and saves, passives, the ki number
+void CharacterViewModel::refreshDerivedNumbers(const NativeDerived& native, const OrderedJson& d) {
+    armorClass_ = intMember(d, "ac", 10);
+    proficiency_ = intMember(d, "proficiencyBonus", 2);
+    initiative_ = signed_(intMember(d, "initiative"));
+    speed_ = intMember(d, "speed");
+
+    static const char* const kAbbr[] = {"STR", "DEX", "CON", "INT", "WIS", "CHA"};
+    static const char* const kKey[] = {"str", "dex", "con", "int", "wis", "cha"};
+    abilities_.clear();
+    for (int i = 0; i < 6; ++i) {
+        const int score = intMember(native.abilityScores, kKey[i], 10);
+        QVariantMap row;
+        row["abbr"] = kAbbr[i];
+        row["score"] = score;
+        row["mod"] = signed_(abilityModifier(score));
+        row["save"] = signed_(intMember(memberOrNull(d, "savingThrows"), kKey[i]));
+        abilities_.push_back(row);
+    }
+
+    acBreakdown_.clear();
+    for (const auto& part : native.armorClassBreakdown) {
+        QVariantMap row;
+        row["label"] = QString::fromStdString(part.label);
+        row["value"] = signed_(part.value);
+        acBreakdown_.push_back(row);
+    }
+
+    exploration_ = explorationOf(document_->entity(), d);
+    passives_.clear();
+    passives_["perception"] = intMember(d, "passivePerception", 10);
+    passives_["investigation"] = intMember(d, "passiveInvestigation", 10);
+    passives_["insight"] = intMember(d, "passiveInsight", 10);
+    kiSaveDC_ = optionalNumberIn(d, "kiSaveDC");
+}
+
+// the attacks the derived values list, each with its damage written out
+void CharacterViewModel::refreshAttacks(const OrderedJson& d, bool largeDice) {
+    attacks_.clear();
+    if (d.contains("attackBonuses") && d["attackBonuses"].is_array()) {
+        for (const auto& a : d["attackBonuses"]) {
+            const int damageBonus = intMember(a, "damageBonus");
+            const std::string dice = attackDiceFor(a, largeDice);
+            QString damage = QString::fromStdString(dice);
+            if (damageBonus != 0) damage += QStringLiteral(" %1 %2").arg(damageBonus > 0 ? "+" : "-").arg(std::abs(damageBonus));
+            const QString type = prettify(textMember(a, "damageType"));
+            if (!type.isEmpty()) damage += QStringLiteral(" ") + type.toLower();
+            QVariantMap row;
+            row["name"] = QString::fromStdString(textMember(a, "name"));
+            row["bonus"] = signed_(intMember(a, "bonus"));
+            row["damage"] = damage;
+            row["kind"] = QString::fromStdString(textMember(a, "type"));
+            row["note"] = QString::fromStdString(damageDieRuleNote(textMember(a, "damageDieRule")));   // Great Weapon Fighting: said, not rolled
+            attacks_.push_back(row);
+        }
+    }
+}
+
+// skills and notes
+void CharacterViewModel::refreshSkillsAndNotes(const NativeDerived& native, const OrderedJson& entity) {
+    skills_.clear();
+    for (const auto& [id, check] : native.skillChecks.items()) {
+        QVariantMap row;
+        QString label = QString::fromStdString(id);
+        label.replace('_', ' ');
+        QStringList words = label.split(' ');
+        for (QString& w : words) {
+            if (!w.isEmpty() && w != QStringLiteral("of")) w[0] = w[0].toUpper();
+        }
+        row["id"] = QString::fromStdString(id);
+        row["name"] = words.join(' ');
+        row["ability"] = QString::fromStdString(textMember(check, "ability")).toUpper();
+        row["bonus"] = signed_(intMember(check, "bonus"));
+        row["state"] = QString::fromStdString(textMember(check, "state", "straight"));
+        const OrderedJson& flags = native.skillFlags.contains(id) ? native.skillFlags[id] : OrderedJson::object();
+        row["trained"] = flagMember(flags, "trained", false);
+        row["expertise"] = flagMember(flags, "expertise", false);
+        skills_.push_back(row);
+    }
+    const Notes n = readNotes(entity);
+    notes_.clear();
+    notes_["backstory"] = QString::fromStdString(n.backstory);
+    notes_["sessionNotes"] = QString::fromStdString(n.sessionNotes);
+    notes_["personalNotes"] = QString::fromStdString(n.personalNotes);
 }
 
 void CharacterViewModel::refresh() {
@@ -265,690 +373,45 @@ void CharacterViewModel::refresh() {
     // the catalog this character is resolved with: its pinned revisions over what is installed (MIG-018 step 3)
     resolution_ = ContentService::instance().resolveFor(document_->entity(), revisions());
     const NativeDerived native = recomputeDerived(*document_, &content());
-    hitPointExcess_ = hitPointPlaceholderExcess(*document_, content(), toLevelRules(effectiveRules()));
     const OrderedJson& entity = document_->entity();
 
     name_ = QString::fromStdString(document_->name());
     subtitle_ = subtitleOf(entity);
     portraitUri_ = entity.contains("identity") ? pictureIn(entity["identity"], "portraitUri") : QString();
 
-    activeRuleProfileName_.clear();
-    const std::string activeProfileId = textMember(entity, "customRuleProfileId");
-    if (!activeProfileId.empty()) {
-        for (const auto& p : allRuleProfiles()) {
-            if (p.id == activeProfileId) {
-                activeRuleProfileName_ = QString::fromStdString(p.name);
-                break;
-            }
-        }
-    }
-    ruleProfileWarning_ = QString::fromStdString(ruleProfileStatus(entity, allRuleProfiles()).message);
-    {
-        // what the character was resolved with against what is installed: told, never applied (ADR-005)
-        const auto report = lockReport(entity, installed_, RulesetService::instance().catalog(), operationRegistry());
-        versionsPinned_ = pinnedLockOf(entity).has_value();
-        versionNotice_.clear();
-        QStringList& notices = versionDifferences_;
-        notices.clear();
-        for (const auto& m : report) {   // what differs from what is installed, unless the resolution says it better below
-            const bool said = std::any_of(resolution_.issues.begin(), resolution_.issues.end(), [&](const auto& i) { return i.key == m.key; });
-            if (!said) notices << QString::fromStdString(m.message);
-        }
-        for (const auto& i : resolution_.issues) notices << QString::fromStdString(i.message);   // what could not be resolved exactly
-        unavailableContent_.clear();
-        QStringList unavailable;
-        for (const auto& i : resolution_.issues) {
-            if (i.kind == grimoire::ResolutionIssueKind::NotPinned) continue;   // not unavailable: never pinned
-            QVariantMap row;
-            row["key"] = QString::fromStdString(i.key);
-            row["revision"] = QString::fromStdString(i.revision);
-            row["reason"] = i.kind == grimoire::ResolutionIssueKind::RevisionMissing ? QStringLiteral("the pinned revision is not kept")
-                                                                                     : QStringLiteral("the pinned revision is damaged");
-            row["installedShown"] = i.substituted;
-            unavailableContent_.push_back(row);
-            unavailable << QStringLiteral("%1 (expected %2)").arg(QString::fromStdString(i.key), QString::fromStdString(i.revision.substr(0, 19)));
-        }
-        unavailableContentText_ =
-            unavailable.isEmpty()
-                ? QString()
-                : QStringLiteral("Unavailable pinned content: %1. Automatic steps that need it are off; the installed version, where shown, is for looking at "
-                                 "and is not the pinned one. The sheet can still be viewed and played by hand.")
-                      .arg(unavailable.join(QStringLiteral(", ")));
-        if (!notices.isEmpty()) {
-            versionNotice_ = notices.front();
-            if (notices.size() > 1) versionNotice_ += QStringLiteral(" (and %1 more)").arg(notices.size() - 1);
-        }
-    }
-
     const OrderedJson& hp = entity["resources"]["hp"];
-    hp_ = hp.value("current", 0);
-    maxHp_ = hp.value("maximum", 0);
-    tempHp_ = hp.value("temp", 0);
+    hp_ = intMember(hp, "current");
+    maxHp_ = intMember(hp, "maximum");
+    tempHp_ = intMember(hp, "temp");
     dying_.clear();
     if (hp_ == 0 && maxHp_ > 0 && entity["resources"].contains("deathSaves")) {
         const auto& saves = entity["resources"]["deathSaves"];
-        if (saves.value("failures", 0) >= 3) dying_ = QStringLiteral("Dead (three failed death saves)");
-        else if (saves.value("stable", false)) dying_ = QStringLiteral("Stable at 0 hit points");
-        else dying_ = QStringLiteral("Dying. Death saves: %1 succeeded, %2 failed").arg(saves.value("successes", 0)).arg(saves.value("failures", 0));
+        if (intMember(saves, "failures") >= 3) dying_ = QStringLiteral("Dead (three failed death saves)");
+        else if (flagMember(saves, "stable", false)) dying_ = QStringLiteral("Stable at 0 hit points");
+        else dying_ = QStringLiteral("Dying. Death saves: %1 succeeded, %2 failed").arg(intMember(saves, "successes")).arg(intMember(saves, "failures"));
     }
 
     const auto& d = native.derived;
-    armorClass_ = d.value("ac", 10);
-    proficiency_ = d.value("proficiencyBonus", 2);
-    initiative_ = signed_(d.value("initiative", 0));
-    speed_ = d.value("speed", 0);
-
-    static const char* const kAbbr[] = {"STR", "DEX", "CON", "INT", "WIS", "CHA"};
-    static const char* const kKey[] = {"str", "dex", "con", "int", "wis", "cha"};
-    abilities_.clear();
-    for (int i = 0; i < 6; ++i) {
-        const int score = native.abilityScores.value(kKey[i], 10);
-        QVariantMap row;
-        row["abbr"] = kAbbr[i];
-        row["score"] = score;
-        row["mod"] = signed_(abilityModifier(score));
-        row["save"] = signed_(d["savingThrows"].value(kKey[i], 0));
-        abilities_.push_back(row);
-    }
-
-    acBreakdown_.clear();
-    for (const auto& part : native.armorClassBreakdown) {
-        QVariantMap row;
-        row["label"] = QString::fromStdString(part.label);
-        row["value"] = signed_(part.value);
-        acBreakdown_.push_back(row);
-    }
-
-    exploration_ = explorationOf(document_->entity(), d);
-    passives_.clear();
-    passives_["perception"] = d.value("passivePerception", 10);
-    passives_["investigation"] = d.value("passiveInvestigation", 10);
-    passives_["insight"] = d.value("passiveInsight", 10);
-    auto optionalNumber = [&](const char* key) -> QVariant {
-        const auto it = d.find(key);
-        return (it != d.end() && it->is_number()) ? QVariant(static_cast<int>(it->get<double>())) : QVariant();
-    };
-    spellSaveDC_ = optionalNumber("spellSaveDC");
-    spellAttackBonus_ = optionalNumber("spellAttackBonus");
-    kiSaveDC_ = optionalNumber("kiSaveDC");
+    refreshDerivedNumbers(native, d);
+    spells_->refresh(entity, d);
 
     // the table's rules for this character, read once for everything below that depends on them
     const EffectiveRules tableRules = effectiveRules();
     // a Large creature at a table with the double-dice rule: its weapons' dice are shown doubled (not the unarmed strike's)
     const bool largeDice = tableRules.largeCreatureWeaponDice && isLargeCreature(entity, &content());
-    attacks_.clear();
-    if (d.contains("attackBonuses") && d["attackBonuses"].is_array()) {
-        for (const auto& a : d["attackBonuses"]) {
-            const int damageBonus = a.value("damageBonus", 0);
-            const std::string dice = attackDiceFor(a, largeDice);
-            QString damage = QString::fromStdString(dice);
-            if (damageBonus != 0) damage += QStringLiteral(" %1 %2").arg(damageBonus > 0 ? "+" : "-").arg(std::abs(damageBonus));
-            const QString type = prettify(textMember(a, "damageType"));
-            if (!type.isEmpty()) damage += QStringLiteral(" ") + type.toLower();
-            QVariantMap row;
-            row["name"] = QString::fromStdString(textMember(a, "name"));
-            row["bonus"] = signed_(a.value("bonus", 0));
-            row["damage"] = damage;
-            row["kind"] = QString::fromStdString(textMember(a, "type"));
-            row["note"] = QString::fromStdString(damageDieRuleNote(textMember(a, "damageDieRule")));   // Great Weapon Fighting: said, not rolled
-            attacks_.push_back(row);
-        }
-    }
+    refreshAttacks(d, largeDice);
 
-    // action cards and spell cards
-    actionCards_.clear();
-    spellCards_.clear();
-    concentrating_.clear();
-    QStringList cardNotes;
-    {
-        const CardSet set = generateActionCards(*document_, &content(), tableRules.largeCreatureWeaponDice);
-        const bool preparesSpells = isPreparedCaster(entity, &content());
-        for (const auto& note : set.notes) cardNotes << QString::fromStdString(note);
-        const OrderedJson& sc = entity["spellcasting"];
-        if (sc.is_object() && sc.contains("concentrating") && sc["concentrating"].is_string()) {
-            const std::string id = sc["concentrating"].get<std::string>();
-            const OrderedJson* spell = content().findSpell(id, textMember(entity, "rulesetId"));
-            concentrating_ = spell ? QString::fromStdString(spell->value("name", id)) : QString::fromStdString(id);
-        }
-        for (const auto& card : set.cards) {
-            QVariantMap row;
-            const std::string featureId = textMember(card, "featureId");
-            row["featureId"] = QString::fromStdString(featureId);
-            row["sourceId"] = QString::fromStdString(textMember(card, "sourceId"));
-            row["sourceKind"] = QString::fromStdString(textMember(card, "sourceKind"));
-            row["name"] = QString::fromStdString(card.value("name", featureId));
-            row["favorite"] = isFavoriteCard(entity, card);
-            // which favorites group it goes in: a weapon's attack (its own or an off-hand one), another attack, or another ability
-            const bool weaponCard = truthyMember(card, "isWeaponAttack") || featureId.find("_offhand_attack") != std::string::npos;
-            row["favoriteGroup"] = QString::fromLatin1(weaponCard ? "weapons" : textMember(card, "cardType") == "damage" ? "attacks" : "abilities");
-            row["layer1"] = QString::fromStdString(textMember(card, "layer1"));
-            row["layer2"] = QString::fromStdString(textMember(card, "layer2"));
-            row["layer3"] = QString::fromStdString(textMember(card, "layer3"));   // a note the card carries (a weapon rule, when an off-hand attack applies)
-            row["description"] = QString::fromStdString(textMember(card, "description"));
-            row["available"] = card.value("available", false);
-            row["reason"] = card.contains("unavailableReason") && card["unavailableReason"].is_string()
-                                ? QString::fromStdString(card["unavailableReason"].get<std::string>())
-                                : QString();
-            QVariantList blocks;   // what keeps it from being used that the person may go ahead past, with the id to overrule it by
-            if (card.contains("blockedBy") && card["blockedBy"].is_array()) {
-                for (const auto& b : card["blockedBy"]) {
-                    blocks.push_back(
-                        QVariantMap{{"id", QString::fromStdString(textMember(b, "id"))}, {"reason", QString::fromStdString(textMember(b, "reason"))}});
-                }
-            }
-            row["blocks"] = blocks;
-            row["ritualEligible"] = card.value("ritualEligible", false);
-            row["unsupported"] = QString::fromStdString(textMember(card, "unsupported"));
-            const std::string actionType = card.contains("activation") ? textMember(card["activation"], "actionType") : std::string();
-            row["actionType"] = prettify(actionType);
+    const QStringList cardNotes = play_->refresh(entity, tableRules);
 
-            QVariantList options;
-            if (card.contains("activation") && card["activation"].contains("options") && card["activation"]["options"].is_array()) {
-                for (const auto& o : card["activation"]["options"]) {
-                    QVariantMap om;
-                    om["id"] = QString::fromStdString(textMember(o, "id"));
-                    om["label"] = QString::fromStdString(textMember(o, "label"));
-                    // a beast form past the Druid's limits: why, and the restriction going ahead overrules (decision 10)
-                    if (o.contains("overruleReason")) {
-                        om["overruleReason"] = QString::fromStdString(textMember(o, "overruleReason"));
-                        om["overruleId"] = QString::fromLatin1(restriction::kBeastFormLimit);
-                    }
-                    options.push_back(om);
-                }
-            }
-            row["options"] = options;
-            // the use dialog reads these of every card; only a spell has any
-            row["payments"] = QVariantList();
-            row["contexts"] = QVariantList();
-            row["contextKey"] = QString();
+    rules_->refresh(entity, tableRules, largeDice);
+    edits_->refresh(tableRules);
+    progression_->refresh(entity, tableRules);
 
-            if (card.contains("spellCastingContext")) {
-                row["spellLevel"] = card.value("spellLevel", 0);
-                row["concentration"] = card.value("concentration", false);
-                if (card.contains("spellSaveDC")) row["saveDc"] = card["spellSaveDC"].get<int>();
-                if (card.contains("spellAttackBonus")) row["attackBonus"] = signed_(card["spellAttackBonus"].get<int>());
-                QVariantList payments;
-                for (const auto& p : card["payments"]) {
-                    QVariantMap pm;
-                    pm["kind"] = QString::fromStdString(textMember(p, "kind"));
-                    pm["tier"] = QString::fromStdString(textMember(p, "tier"));
-                    pm["label"] = QStringLiteral("%1 level %2")
-                                      .arg(textMember(p, "kind") == "pact" ? "Pact" : "Level")
-                                      .arg(QString::fromStdString(textMember(p, "tier")));
-                    payments.push_back(pm);
-                }
-                row["payments"] = payments;
-                QVariantList contexts;
-                auto addContext = [&](const OrderedJson& c) {
-                    QVariantMap cm;
-                    cm["key"] = QString::fromStdString(textMember(c, "contextKey"));
-                    QString who = c.contains("classId") ? prettify(textMember(c, "classId")) : prettify(textMember(c, "sourceKind"));
-                    cm["label"] =
-                        QStringLiteral("%1, %2%3")
-                            .arg(who, QString::fromStdString(textMember(c, "castingAbility")).toUpper(), c.value("legal", false) ? "" : " (not prepared)");
-                    cm["legal"] = c.value("legal", false);
-                    contexts.push_back(cm);
-                };
-                if (card.contains("spellCastingContexts") && card["spellCastingContexts"].is_array()) {
-                    for (const auto& c : card["spellCastingContexts"]) addContext(c);
-                }
-                row["contexts"] = contexts;
-                row["contextKey"] = QString::fromStdString(textMember(card["spellCastingContext"], "contextKey"));
-                {
-                    // a character who prepares from a list can prepare or unprepare a leveled spell here
-                    const std::string spellId = textMember(card, "featureId");
-                    bool isPrepared = false;
-                    if (entity.contains("spellcasting") && entity["spellcasting"].is_object() && entity["spellcasting"].contains("prepared") &&
-                        entity["spellcasting"]["prepared"].is_array()) {
-                        for (const auto& p : entity["spellcasting"]["prepared"]) isPrepared = isPrepared || (p.is_string() && p.get<std::string>() == spellId);
-                    }
-                    row["prepared"] = isPrepared;
-                    row["canPrepare"] = preparesSpells && card.value("spellLevel", 0) > 0;
-                }
-                row["favoriteGroup"] = QStringLiteral("spells");
-                spellCards_.push_back(row);
-            } else {
-                actionCards_.push_back(row);
-            }
-        }
-    }
-    // the starred cards, in the order the person asked for them on the sheet: spells, attacks, weapons, then any other ability
-    favoriteGroups_.clear();
-    for (const auto& [group, title] : std::vector<std::pair<QString, QString>>{{QStringLiteral("spells"), QStringLiteral("Favorite spells")},
-                                                                               {QStringLiteral("attacks"), QStringLiteral("Favorite attacks")},
-                                                                               {QStringLiteral("weapons"), QStringLiteral("Favorite weapons")},
-                                                                               {QStringLiteral("abilities"), QStringLiteral("Favorite abilities")}}) {
-        QVariantList cards;
-        for (const QVariantList* list : {&spellCards_, &actionCards_})
-            for (const QVariant& c : *list)
-                if (c.toMap().value("favorite").toBool() && c.toMap().value("favoriteGroup").toString() == group) cards << c;
-        if (!cards.isEmpty()) favoriteGroups_ << QVariantMap{{"group", group}, {"title", title}, {"cards", cards}};
-    }
+    refreshSkillsAndNotes(native, entity);
 
-    // levelling: what each class can do next, the classes that could be added, and the choices waiting
-    levelTargets_.clear();
-    addableClasses_.clear();
-    pendingChoices_.clear();
-    featsEnabled_ = true;   // the book's table, until a character's own rules are read below
-    tableReminders_.clear();
-    freeEditLocked_ = false;
-    flankingNote_.clear();
-    largeDiceNote_.clear();
-    shortRestLength_ = QStringLiteral("1 hour");
-    longRestLength_ = QStringLiteral("8 hours");
-    {
-        auto className = [&](const std::string& id) {
-            const OrderedJson* def = content().findClass(id);
-            return def && def->contains("name") && (*def)["name"].is_string() ? QString::fromStdString((*def)["name"].get<std::string>()) : prettify(id);
-        };
-        struct Held {
-            std::string classId, subclassId;
-            int level;
-        };
-        std::vector<Held> held;
-        const OrderedJson& identity = entity["identity"];
-        if (identity.contains("classes") && identity["classes"].is_array() && !identity["classes"].empty()) {
-            for (const auto& c : identity["classes"]) {
-                held.push_back({textMember(c, "classId"),
-                                c.contains("subclassId") && c["subclassId"].is_string() ? c["subclassId"].get<std::string>() : std::string(),
-                                c.value("level", 0)});
-            }
-        } else if (!textMember(identity, "classId").empty()) {
-            held.push_back({textMember(identity, "classId"),
-                            identity.contains("subclassId") && identity["subclassId"].is_string() ? identity["subclassId"].get<std::string>() : std::string(),
-                            characterLevel(entity)});
-        }
-        auto dieAt = [&](const OrderedJson& entries, int level) -> int {
-            if (!entries.is_array()) return 0;
-            for (const auto& e : entries) {
-                if (e.value("level", 0) == level) return e.value("hpDie", 0);
-            }
-            return 0;
-        };
-        for (const auto& h : held) {
-            QVariantMap row;
-            row["classId"] = QString::fromStdString(h.classId);
-            row["name"] = className(h.classId);
-            row["level"] = h.level;
-            row["next"] = h.level + 1;
-            QString reason;
-            int die = 0;
-            const OrderedJson* def = content().findClass(h.classId);
-            if (!def) {
-                reason = QStringLiteral("This class is not in the installed content packs.");
-            } else {
-                // a pack class has its full progression; a homebrew class's is made from the fields its builder wrote
-                const OrderedJson progression = classProgression(*def);
-                die = dieAt(progression["entries"], h.level + 1);
-                if (!h.subclassId.empty()) {
-                    const OrderedJson* sub = content().findSubclass(h.classId, h.subclassId);
-                    if (!sub) reason = QStringLiteral("Its subclass is not in the installed content packs.");
-                    else if (die == 0 && sub->contains("entries")) die = dieAt((*sub)["entries"], h.level + 1);
-                }
-                if (reason.isEmpty() && die == 0) reason = QStringLiteral("Highest level reached.");
-            }
-            row["hpDie"] = die;
-            row["reason"] = reason;
-            row["canLevel"] = reason.isEmpty();
-            levelTargets_.push_back(row);
-        }
-        // a table of single-class characters offers no other class to take a level in
-        if (!held.empty() && effectiveRules().allowMulticlass) {
-            std::string ruleset = textMember(entity, "rulesetId");
-            for (const OrderedJson* def : content().classesFor(ruleset)) {
-                const std::string id = def->value("id", std::string());
-                bool has = false;
-                for (const auto& h : held) has = has || h.classId == id;
-                if (has) continue;
-                const OrderedJson progression = classProgression(*def);
-                const int die = dieAt(progression["entries"], 1);
-                if (die == 0) continue;
-                QVariantMap row;
-                row["classId"] = QString::fromStdString(id);
-                row["name"] = className(id);
-                row["hpDie"] = die;
-                // what taking this class asks of the character's abilities, when the table asks (the class it would leave counts as much as this one)
-                QStringList needs;
-                if (tableRules.multiclassPrerequisites) {
-                    for (const auto& lack : grimoire::multiclassLacks(*document_, id, content())) needs << QString::fromStdString(lack.text);
-                }
-                row["needs"] = needs.join(QStringLiteral("; "));
-                addableClasses_.push_back(row);
-            }
-        }
-        featsEnabled_ = tableRules.featsEnabled;
-        freeEditLocked_ = !freeEditAllowed(tableRules);
-        tableReminders_.clear();
-        for (const auto& line : tableRules.reminders) tableReminders_ << QString::fromStdString(line);
-        flankingNote_ = QString::fromStdString(grimoire::flankingNote(tableRules.flankingMode));
-        largeDiceNote_ = largeDice ? QStringLiteral("Large creature: weapon damage dice are doubled (table rule)") : QString();
-        shortRestLength_ = QString::fromStdString(restLengthText(tableRules.shortRestMinutes));
-        longRestLength_ = QString::fromStdString(restLengthText(tableRules.longRestHours * 60));
-        OrderedJson pending = describePendingChoices(*document_, content(), featsEnabled_, tableRules.skillOverlapMode);
-        foldSpellGroups(pending, mergedSpellChoices(*document_, content()));
-        markCampaignRefusals(pending, campaignAsk());   // what the campaign's package rules do not allow is shown, and cannot be taken
-        addOptionPictures(pending, content());
-        pendingChoices_ = toVariant(pending).toList();
-    }
+    bag_->refresh(entity);
 
-    hitDicePools_.clear();
-    {
-        const OrderedJson& hd = entity["resources"]["hitDice"];
-        auto addPool = [&](int die, int total, int remaining) {
-            QVariantMap row;
-            row["die"] = die;
-            row["total"] = total;
-            row["remaining"] = remaining;
-            row["faces"] = hitDieFaces(*document_, die, &content());
-            hitDicePools_.push_back(row);
-        };
-        if (hd.contains("pools") && hd["pools"].is_array()) {
-            for (const auto& p : hd["pools"]) addPool(p.value("die", 0), p.value("total", 0), p.value("remaining", 0));
-        } else {
-            addPool(hd.value("die", 0), hd.value("total", 0), hd.value("remaining", 0));
-        }
-        const bool restoreAllHitDice = effectiveRules().fullHitDiceOnLongRest;
-        hitDiceBudget_ = hitDiceRecoveryBudget(*document_, restoreAllHitDice);
-        needsHitDiceChoice_ = hitDiceRecoveryNeedsAllocation(*document_, restoreAllHitDice);
-    }
-    resourcePools_.clear();
-    if (entity["resources"].contains("custom") && entity["resources"]["custom"].is_array()) {
-        for (const auto& r : entity["resources"]["custom"]) {
-            QVariantMap row;
-            row["id"] = QString::fromStdString(textMember(r, "id"));
-            row["name"] = QString::fromStdString(r.value("name", textMember(r, "id")));
-            row["current"] = r.value("current", 0);
-            row["maximum"] = r.value("maximum", 0);
-            row["recharge"] = prettify(textMember(r, "recharge"));
-            row["giftable"] = r.contains("giftable") && r["giftable"].is_object();
-            row["about"] = toVariant(resourceDescription(entity, textMember(r, "id"), textMember(r, "name")));   // [{name, text}], shown on a click
-            resourcePools_.push_back(row);
-        }
-    }
-
-    slots_.clear();
-    if (entity.contains("spellcasting") && entity["spellcasting"].is_object() && entity["spellcasting"].contains("slots")) {
-        for (const auto& [tier, slot] : entity["spellcasting"]["slots"].items()) {
-            const int total = slot.value("total", 0);
-            if (total <= 0) continue;
-            QVariantMap row;
-            row["tier"] = QString::fromStdString(tier);
-            row["total"] = total;
-            row["used"] = slot.value("used", 0);
-            slots_.push_back(row);
-        }
-    }
-
-    // Wild Shape
-    wildShape_.clear();
-    {
-        const OrderedJson& state = entity["wildShapeState"];
-        const bool active = state.is_object() && state.value("active", false);
-        wildShape_["active"] = active;
-        if (active) {
-            const std::string formId = textMember(state, "formId");
-            const OrderedJson* form = activeFormOf(entity, &content());
-            wildShape_["formName"] = form ? QString::fromStdString(form->value("name", formId)) : prettify(formId);
-            wildShape_["beastHp"] = state.value("beastHp", 0);
-            wildShape_["beastHpMax"] = state.value("beastHpMax", 0);
-            const OrderedJson& expires = state.contains("expiresAt") ? state["expiresAt"] : OrderedJson::object();
-            wildShape_["hours"] = expires.is_object() ? expires.value("remaining", 0) : 0;
-            wildShape_["nonmagicalResistance"] = form && form->value("nonmagicalPhysicalResistance", false);
-        }
-    }
-
-    marks_ = toVariant(marksOf(entity)).toList();
-    receivedGifts_ = toVariant(receivedGiftsOf(entity)).toList();
-    heroicInspiration_ = QVariantMap{
-        {"shown", showsHeroicInspiration(entity)}, {"has", hasHeroicInspiration(entity)}, {"resourceful", grantsHeroicInspirationOnLongRest(entity)}};
-    {
-        const NativeDerived summonDerived = recomputeDerived(*document_, &content());
-        summonables_ = toVariant(summonablesOf(entity, formulaInputsFrom(entity, summonDerived.abilityScores))).toList();
-        summons_ = toVariant(summonsOf(entity)).toList();
-        transformations_.clear();
-        const FormulaInputs shapeInputs = formulaInputsFrom(entity, summonDerived.abilityScores);
-        for (const auto& t : transformationsOf(entity)) {
-            QVariantList forms;
-            for (const auto& f : eligibleForms(entity, textMember(t, "featureId"), &content(), shapeInputs)) {
-                forms.push_back(QVariantMap{{"id", QString::fromStdString(textMember(f, "id"))},
-                                            {"name", QString::fromStdString(textMember(f, "name"))},
-                                            {"cr", f.value("challengeRating", 0.0)},
-                                            {"ac", f.value("ac", 0.0)},
-                                            {"hp", f.value("hp", 0.0)}});
-            }
-            transformations_.push_back(QVariantMap{
-                {"featureId", QString::fromStdString(textMember(t, "featureId"))}, {"name", QString::fromStdString(textMember(t, "name"))}, {"forms", forms}});
-        }
-    }
-
-    // a companion (G08)
-    companion_.clear();
-    {
-        const auto stateIt = entity.find("companionState");
-        const bool active = stateIt != entity.end() && stateIt->is_object() && stateIt->value("active", false);
-        const CompanionTemplate* eligible = eligibleCompanionTemplate(entity);
-        companion_["available"] = eligible != nullptr && !active;
-
-        const CompanionTemplate* shown = eligible;   // what could be summoned, shown so the button can say what it would summon
-        if (active) {
-            const std::string activeId = stateIt->value("templateId", std::string());
-            shown = nullptr;
-            for (const auto& t : companionTemplates()) {
-                if (t.id == activeId) {
-                    shown = &t;
-                    break;
-                }
-            }
-        }
-        companion_["active"] = active;
-        if (shown) {
-            companion_["templateId"] = QString::fromStdString(shown->id);
-            companion_["name"] = QString::fromStdString(shown->name);
-            companion_["ac"] = shown->ac;
-            QVariantList attacks;
-            for (const auto& a : shown->attacks) {
-                QVariantMap row;
-                row["name"] = QString::fromStdString(a.name);
-                row["damageDice"] = QString::fromStdString(a.damageDice);
-                row["damageType"] = QString::fromStdString(a.damageType);
-                attacks.push_back(row);
-            }
-            companion_["attacks"] = attacks;
-        }
-        if (active) {
-            companion_["hp"] = stateIt->value("hp", 0);
-            companion_["hpMax"] = stateIt->value("hpMax", 0);
-        }
-    }
-
-    // weapon mastery (C27, 2024 rules)
-    weaponMastery_.clear();
-    {
-        weaponMastery_["capacity"] = weaponMasteryCapacity(*document_, &content());
-        const auto& ruleText = masteryRuleText();
-        // a pack's weapon types are in the eligible list only (masteredWeaponIds keeps eligible ids), so each pick's row is read from there
-        const auto eligibleEntries = eligibleMasteryWeapons(*document_, &content());
-        QVariantList mastered;
-        for (const auto& id : masteredWeaponIds(*document_, &content())) {
-            const auto entry = std::find_if(eligibleEntries.begin(), eligibleEntries.end(), [&](const WeaponMasteryEntry& e) { return e.id == id; });
-            if (entry == eligibleEntries.end()) continue;
-            QVariantMap row;
-            row["id"] = QString::fromStdString(entry->id);
-            row["name"] = QString::fromStdString(entry->name);
-            row["mastery"] = QString::fromStdString(entry->mastery);
-            const auto it = ruleText.find(entry->mastery);
-            row["masteryText"] = it != ruleText.end() ? QString::fromStdString(it->second) : QString();
-            mastered.push_back(row);
-        }
-        weaponMastery_["mastered"] = mastered;
-        QVariantList eligible;
-        for (const auto& entry : eligibleEntries) {
-            QVariantMap row;
-            row["id"] = QString::fromStdString(entry.id);
-            row["name"] = QString::fromStdString(entry.name);
-            row["mastery"] = QString::fromStdString(entry.mastery);
-            eligible.push_back(row);
-        }
-        weaponMastery_["eligible"] = eligible;
-    }
-
-    // skills and notes
-    skills_.clear();
-    for (const auto& [id, check] : native.skillChecks.items()) {
-        QVariantMap row;
-        QString label = QString::fromStdString(id);
-        label.replace('_', ' ');
-        QStringList words = label.split(' ');
-        for (QString& w : words) {
-            if (!w.isEmpty() && w != QStringLiteral("of")) w[0] = w[0].toUpper();
-        }
-        row["id"] = QString::fromStdString(id);
-        row["name"] = words.join(' ');
-        row["ability"] = QString::fromStdString(textMember(check, "ability")).toUpper();
-        row["bonus"] = signed_(check.value("bonus", 0));
-        row["state"] = QString::fromStdString(textMember(check, "state", "straight"));
-        const OrderedJson& flags = native.skillFlags.contains(id) ? native.skillFlags[id] : OrderedJson::object();
-        row["trained"] = flags.value("trained", false);
-        row["expertise"] = flags.value("expertise", false);
-        skills_.push_back(row);
-    }
-    {
-        const Notes n = readNotes(entity);
-        notes_.clear();
-        notes_["backstory"] = QString::fromStdString(n.backstory);
-        notes_["sessionNotes"] = QString::fromStdString(n.sessionNotes);
-        notes_["personalNotes"] = QString::fromStdString(n.personalNotes);
-    }
-
-    // the bag, coin, conditions and death saves
-    inventory_.clear();
-    {
-        const std::string ruleset = textMember(entity, "rulesetId").empty() ? std::string("dnd5e-2014") : textMember(entity, "rulesetId");
-        auto nameOf = [&](const std::string& itemId, const OrderedJson* def) {
-            return def && def->contains("name") && (*def)["name"].is_string() ? QString::fromStdString((*def)["name"].get<std::string>()) : prettify(itemId);
-        };
-        const OrderedJson& inv = entity["inventory"];
-        for (const char* side : {"equipped", "carried"}) {
-            if (!inv.is_object() || !inv.contains(side) || !inv[side].is_array()) continue;
-            for (const auto& inst : inv[side]) {
-                const std::string itemId = textMember(inst, "itemId");
-                const OrderedJson* def = content().find(itemId);
-                QString kind = QStringLiteral("Gear");
-                bool needsAttunement = inst.value("requiresAttunement", false);
-                if (def) {
-                    const ItemEntry entry = itemEntryOf(*def);
-                    if (isShield(entry)) kind = QStringLiteral("Shield");
-                    else if (armorWeightOf(entry) != ArmorWeight::None) kind = QStringLiteral("Armor");
-                    else if (isWeapon(entry)) kind = QStringLiteral("Weapon");
-                    needsAttunement = needsAttunement || itemRequiresAttunement(*def);
-                }
-                QVariantMap row;
-                row["instanceId"] = QString::fromStdString(textMember(inst, "id"));
-                row["itemId"] = QString::fromStdString(itemId);
-                row["name"] = nameOf(itemId, def);
-                row["pinnedUnavailable"] = std::any_of(resolution_.issues.begin(), resolution_.issues.end(), [&](const auto& i) {
-                    return i.kind != grimoire::ResolutionIssueKind::NotPinned && i.key == "item:" + itemId;
-                });
-                row["kind"] = kind;
-                row["quantity"] = inst.value("quantity", 1);
-                row["worn"] = std::string(side) == "equipped";
-                row["attuned"] = inst.value("attuned", false);
-                row["needsAttunement"] = needsAttunement;
-                // a homebrew item may carry a picture (a data: URI); the packs' items never do
-                row["imageUri"] = def ? pictureIn(*def, "imageUri") : QString();
-                row["stackable"] = kind == QStringLiteral("Gear") && !needsAttunement && !(def && def->contains("features") && !(*def)["features"].empty());
-                row["modes"] = def ? modeSwitchesOf(def->value("features", OrderedJson::array()), entity, textMember(inst, "id")) : QVariantList();
-                inventory_.push_back(row);
-            }
-        }
-        attunedCount_ = countAttuned(entity);
-        attunementLimit_ = attunementCap(entity);
-
-        coins_.clear();
-        for (const char* kind : {"pp", "gp", "ep", "sp", "cp"}) {
-            coins_[kind] = inv.is_object() && inv.contains("currency") && inv["currency"].is_object() ? inv["currency"].value(kind, 0) : 0;
-        }
-
-        conditions_.clear();
-        const OrderedJson& monitor = entity["conditionMonitor"];
-        exhaustion_ = monitor.is_object() ? monitor.value("exhaustion", 0) : 0;
-        if (monitor.is_object() && monitor.contains("active") && monitor["active"].is_array()) {
-            for (const auto& c : monitor["active"]) {
-                const std::string id = textMember(c, "id");
-                const OrderedJson* record = content().findCondition(id, ruleset);
-                QVariantMap row;
-                row["id"] = QString::fromStdString(id);
-                row["name"] = record && record->contains("name") && (*record)["name"].is_string() ? QString::fromStdString((*record)["name"].get<std::string>())
-                                                                                                  : prettify(id);
-                bool byDm = false;
-                if (!record) {
-                    // a ruling the DM put on for a time is a condition of its own: it is called what its feature is called
-                    const OrderedJson& features = entity.contains("features") && entity["features"].is_array() ? entity["features"] : OrderedJson::array();
-                    for (const auto& f : features) {
-                        if (!f.is_object() || !f.contains("addedBy") || f["addedBy"] != "dm" || !f.contains("source") || !f["source"].is_object()) continue;
-                        if (f["source"].contains("refId") && f["source"]["refId"] == id && f.contains("name") && f["name"].is_string()) {
-                            row["name"] = QString::fromStdString(f["name"].get<std::string>());
-                            byDm = true;
-                            break;
-                        }
-                    }
-                }
-                row["dm"] = byDm;
-                const bool timed = c.contains("duration") && c["duration"].is_object() && textMember(c["duration"], "unit") == "rounds";
-                row["rounds"] = timed ? c["duration"].value("remaining", 0) : 0;
-                row["untilRest"] =
-                    c.contains("duration") && c["duration"].is_object() && c["duration"].contains("unit") && c["duration"]["unit"] == "until_rest";
-                row["suppressed"] = c.contains("suppressedBy") && c["suppressedBy"].is_array() && !c["suppressedBy"].empty();
-                conditions_.push_back(row);
-            }
-        }
-        conditionChoices_.clear();
-        for (const OrderedJson* record : content().conditionsFor(ruleset)) {
-            const std::string id = record->value("id", std::string());
-            QVariantMap row;
-            row["id"] = QString::fromStdString(id);
-            row["name"] =
-                record->contains("name") && (*record)["name"].is_string() ? QString::fromStdString((*record)["name"].get<std::string>()) : prettify(id);
-            conditionChoices_.push_back(row);
-        }
-        bool hasExhaustion = false;
-        for (const auto& c : conditionChoices_) hasExhaustion = hasExhaustion || c.toMap().value("id").toString() == QStringLiteral("exhaustion");
-        if (!hasExhaustion) conditionChoices_.push_back(QVariantMap{{"id", "exhaustion"}, {"name", "Exhaustion"}});
-
-        deathSaves_.clear();
-        const OrderedJson& saves = entity["resources"]["deathSaves"];
-        const int failures = saves.is_object() ? saves.value("failures", 0) : 0;
-        deathSaves_["atZero"] = hp_ == 0 && maxHp_ > 0;
-        deathSaves_["successes"] = saves.is_object() ? saves.value("successes", 0) : 0;
-        deathSaves_["failures"] = failures;
-        deathSaves_["stable"] = saves.is_object() && saves.value("stable", false);
-        deathSaves_["dead"] = failures >= 3;
-    }
-
-    // content the character refers to that is not installed: reported, never removed from the character
-    missingContent_.clear();
-    for (const auto& ref : unresolvedReferences(document_->entity(), content())) {
-        missingContent_ << QStringLiteral("%1 \u201C%2\u201D").arg(QString::fromStdString(ref.type), QString::fromStdString(ref.id));
-    }
-    // packs this character needs: what it remembers from before and what the installed content says it uses now
-    try {
-        packShortfalls_.clear();
-        for (const auto& s : grimoire::packShortfalls(
-                 mergeRequiredPacks(storedRequiredPacks(document_->entity()), requiredPacksFor(document_->entity(), content())), content())) {
-            packShortfalls_.push_back(
-                QVariantMap{{"id", QString::fromStdString(s.id)}, {"text", QString::fromStdString(s.text)}, {"problem", QString::fromStdString(s.problem)}});
-        }
-        issues_.clear();
-        for (const auto& i : validateCharacter(document_->entity(), content())) {
-            issues_.push_back(QVariantMap{{"severity", QString::fromStdString(i.severity)},
-                                          {"code", QString::fromStdString(i.code)},
-                                          {"message", QString::fromStdString(i.message)},
-                                          {"suggestedFix", QString::fromStdString(i.suggestedFix)}});
-        }
-    } catch (const std::exception&) {   // a character file with something of the wrong kind: no banner and no list, the sheet still opens
-        packShortfalls_.clear();
-        issues_.clear();
-    }
+    versions_->refresh(entity);
     caveats_.clear();
     for (const auto& reason : native.unsupported) caveats_ << QString::fromStdString(reason);
     caveats_ << cardNotes;
@@ -1031,59 +494,6 @@ void CharacterViewModel::installLockServices(grimoire::state::StateService& serv
     service.addFinalizer([this](CharacterDocument& working) { recordRequiredPacks(working.entity(), content()); });
 }
 
-QVariantMap CharacterViewModel::upgradePreview() const {
-    QVariantMap out;
-    QVariantList differences;
-    for (const QString& line : versionDifferences_) differences.push_back(line);
-    out["differences"] = differences;
-    out["needed"] = !versionDifferences_.isEmpty();
-    out["pinned"] = versionsPinned_;
-    out["effects"] = QVariantList();
-    out["canApprove"] = false;
-    out["refusal"] = QString();
-    if (!document_) return out;
-    // what the sheet would show if the installed versions were used: the numbers under the pinned content against the numbers under the installed
-    SimulationResult change{*document_, *document_, recomputeDerived(*document_, &content()), recomputeDerived(*document_, &installed_)};
-    out["effects"] = toVariantRows(buildBackgroundSwapPreviewRows(change));
-    // and whether the pinned result would pass the same checks as any step, on a copy
-    grimoire::state::StateService scratch;
-    installStateValidation(scratch);
-    CharacterDocument copy = *document_;
-    try {
-        grimoire::MemoryRevisionStore throwaway;   // a look keeps nothing: the texts the lock would name go to a store that is dropped
-        const DependencyLock now = currentLockFor(copy.entity(), installed_, RulesetService::instance().catalog(), operationRegistry(),
-                                                  QDateTime::currentSecsSinceEpoch(), &throwaway);
-        const auto r = scratch.run(copy, "Versions pinned", "other", [&](CharacterDocument& working) {
-            attachLock(working, now);
-            return grimoire::state::OperationResult{true, std::string()};
-        });
-        out["canApprove"] = !r.refused;
-        out["refusal"] = QString::fromStdString(r.note);
-    } catch (const std::exception& e) {
-        out["refusal"] = QStringLiteral("The versions could not be kept: %1").arg(e.what());
-    }
-    return out;
-}
-
-void CharacterViewModel::pinToInstalled() {
-    if (!document_) return;
-    DependencyLock now;
-    try {
-        now = currentLockFor(document_->entity(), installed_, RulesetService::instance().catalog(), operationRegistry(), QDateTime::currentSecsSinceEpoch(),
-                             &revisions());
-    } catch (const std::exception& e) {
-        message_ = QStringLiteral("The versions could not be kept: %1").arg(e.what());
-        refresh();
-        return;
-    }
-    step("Versions pinned", "other", {}, [&](CharacterDocument& working) {
-        attachLock(working, now);
-        return grimoire::state::OperationResult{true, std::string()};
-    });
-    message_ = QStringLiteral("This character is now pinned to the installed versions.");
-    refresh();
-}
-
 QString CharacterViewModel::highlightedRules(const QString& text) {
     const auto& rules = textRules();
     struct Hit {
@@ -1123,7 +533,7 @@ QVariantList CharacterViewModel::characterInfo() const {
     // the game and the house rules first, then what the character chose
     QVariantList game;
     game << QVariantMap{{"label", QStringLiteral("Rules")}, {"value", RulesetService::instance().labelOf(rulesetId())}, {"kind", QString()}, {"id", QString()}};
-    for (const QVariant& p : ruleProfiles()) {
+    for (const QVariant& p : rules_->ruleProfiles()) {
         const QVariantMap profile = p.toMap();
         if (profile.value("active").toBool()) {
             game << QVariantMap{{"label", QStringLiteral("House rules")}, {"value", profile.value("name")}, {"kind", QString()}, {"id", QString()}};

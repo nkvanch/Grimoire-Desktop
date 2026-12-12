@@ -65,6 +65,12 @@ An app version says little about whether two devices can talk; what matters is w
   (raised from 20 characters, about 103 bits, on 2026-11-26 after the phone's review).
 - A role is granted by the room's policy or by the host and never by asking: a returning participant may ask for roles and is given none it was not already given (the DM seat waits for the host under the `manual` policy). Every operation is the sender's (the room reads who from the connection, not from the packet). A connection that has not said `hello` has no one to be.
 - Tested in `tests/test_session.cpp` (`req-LIVE-SEC-001`, `req-LIVE-SEC-002`, `req-LIVE-AUTH-002`).
+- **One character, one connected player (2026-12-09, audit finding 14).** The DM's tracker follows a report by its `characterId`, and the
+  DM's sealed sends go to the player whose `hello` named it, so the desktop room refuses a `player.report_character` whose character a
+  connected participant other than the sender holds (by its hello or its last report) with `character-taken`, and turns away a `hello`
+  naming one with an `error` ("That character is already in this room on another device.") and a close. One who has left holds nothing, so
+  the same character can come back from another device. The report's `hp`, `maxHp` and `ac` (and a persona's) must be whole numbers an
+  int holds (`1e300` and `12.5` are malformed). The phone host checks neither yet (`docs/phone/PHONE_APP_TODO.md`).
 
 ### What a player is never told (SESSION-002, LIVE-067)
 
@@ -86,6 +92,16 @@ A connection is TCP, so while it is up packets arrive in order and none is lost 
 - **A lost welcome does not lock a player out (sealed connections).** If a connection is cut after the room registered a participant and before the welcome arrived, the room holds a token the app never received. The app keeps a secret of its own, chosen once, which is never sent. Inside the **sealed** `hello`, once the room's key is known, it sends `"resumeKey"` (16 to 128 characters): BLAKE2b-256 over `"grimoire-session-resume-1"`, the secret and that room's public key, in base64. So each room sees a different key, and none learns one that opens another; and it is never in a plain hello. The room keeps it with the participant (and in the kept room). A `hello` for a known participant with no, or the wrong, token but the right key is the same participant and is given its token again. **Once the app has authenticated with its token the room forgets the key**: it is for the app that never received the token, and cannot be used afterwards. It opens the same identity and nothing else. **On a plain connection there is no resume key**, so a connection cut in that window cannot be recovered, as with the phone app; the person is told (the room's "authentication failed" is shown), and it does not happen on a sealed connection. A peer that sends none (the phone app) is as before.
 - **The person can tell what became of an action.** The app records the room's answer for each (`applied`, `rejected` with the reason, `forbidden`, or `stale` when what it acts on changed first); an action without an answer is waiting, to be sent when the connection is back. The window says how many are waiting and, in words, the room's latest refusal.
 - **What the app shows ends up what the room holds**: a view is replaced whole at each welcome, and a gap in the events asks for a fresh one.
+- **A room's refusal is an answer, not a fault (2026-12-09).** An `error` before the welcome (the room is full, it holds as many devices as it
+  can, the character is held on another device, authentication failed) ends that join: the desktop app shows the room's words with "Press Join to
+  try again." and makes no automatic try, and looks for no co-host. Automatic tries are for a connection that drops; their wait (1 s doubling to
+  15 s, 40 tries) starts again only once a room has let the app in, not at each TCP connect. The phone app's runtime stops only for
+  `unsupported-packet` (`docs/phone/PHONE_APP_TODO.md`).
+- **What a room holds is bounded (2026-12-09, audit finding 18).** The log keeps its last 500 lines, trimmed where every copy applies events (the
+  phone's `MAX_AUDIT_LINES`). A room remembers 32 devices: a new one past that takes the place of the earliest that is gone and did nothing there
+  (the phone's `idleParticipant`, one revision on and every device sent its view again), else it is turned away. A player has at most 20 rule
+  suggestions waiting (`too-many-suggestions`), each with words of at most 2,000 characters; the phone has no such limit yet. A desktop room
+  closes a connection once 16 MB wait unsent for it.
 - **Limits.** The phone app persists its own counter and is not covered here. The room remembers the last 500 answers per participant; an action answered longer ago than that and sent again would be refused as consumed. Nothing was run over a real hotspot.
 
 ### Sealed transport (LIVE-SEC-003)
@@ -203,10 +219,36 @@ desktop builds them, the phone builds the same bytes. Code: `core/schema/DmSide`
   marked `requestedDm` (as if it had asked), while no participant holds `dm` and the room's DM policy is not `never`; the host allows it as
   any request. **It is never seated by the claim alone:** a device id is claimed, not proven, and it travels in every session prep a
   device sends (`from.deviceId`), in campaign files and in backups, so anyone who has one could claim it. (Found by a security review on
-  2026-11-26; the first version seated it at once.) A seat on proof of the device's key (the room challenges it, the device answers with
-  its secret) is desktop backlog 2/05, to be designed with the phone. A room whose host does not hold the campaign cannot do this.
-- When the host seats a DM in a room linked to a campaign it holds, that participant's `deviceId` becomes the campaign's `dmDeviceId`.
+  2026-11-26; the first version seated it at once.) It is seated at once only on proof of its key, below. A room whose host does not hold
+  the campaign cannot do either.
+- When the host seats a DM in a room linked to a campaign it holds, that participant's `deviceId` becomes the campaign's `dmDeviceId`, and
+  its `devicePublicKey` (when its hello gave one) the campaign's **`dmDeviceKey`**, replacing any earlier one (a device set up again has a
+  new key: it fails the proof once, the host allows it, and the proof works again). A campaign made on a device starts with that device's
+  own key. `dmDeviceKey` is optional, base64 of 32 bytes, kept through a round trip by the desktop. The phone neither reads nor keeps it:
+  its campaigns do not travel back to the desktop (its backups carry none), and a desktop backup restored on a phone makes the phone the
+  campaign's DM device.
 - The `deviceId` itself is never shown to other participants (it is not in `participants`, a peek or an event).
+- **Seated on proof of its key** (decision of 2026-11-29, desktop and phone). Two packets, format 1 each: `dm_challenge`, which a joining
+  device reads (both apps), and `dm_answer`, which a room reads; a room lists `dm_answer` only when it sends challenges. Today only the
+  desktop's room does: a phone's room is linked to a campaign only by a DM already seated, normally the phone itself, so it never has a
+  free seat to prove. The box is pinned by the test "the DM challenge box for fixed keys and nonces is this one"
+  (`tests/test_session_sealed.cpp`), which the phone checks byte for byte.
+  1. The room sends a challenge when all of these hold: it is linked to a campaign with a `dmDeviceId` and a `dmDeviceKey`; a `hello` on a
+     **sealed** connection gives that `deviceId`; that hello's `packets` read `dm_challenge` 1 or more; no participant holds `dm`; the DM
+     policy is not `never`. Right after the `welcome` (the hello is still marked `requestedDm`, so the host can allow it by hand as before):
+     `{"type":"dm_challenge","format":1,"box":<sealBox>}`. The box (`sealBox`, the label `grimoire-dm-challenge` in the key and as the
+     associated data) is sealed to the campaign's **stored** `dmDeviceKey`, never to the `devicePublicKey` in the same hello, from a key
+     pair made for this challenge alone. Its text is `{"nonce":<base64 of 32 random bytes>,"room":<base64 of the room's Ed25519 public
+     key, the hostKey of its secure_welcome>}`.
+  2. The device answers only on a sealed connection, only a box it can open with its own device secret, and only when `room` is the
+     hostKey it verified on this very connection (a room that passed another room's challenge along has another key):
+     `{"type":"dm_answer","format":1,"nonce":<the nonce>}`. Anything else it ignores, saying nothing.
+  3. The room takes one answer per challenge, on the connection it challenged, compared in constant time. When it matches, and still no
+     participant holds `dm` and the policy is not `never`, the participant is given `dm` (keeping what it had), `requestedDm` is cleared,
+     and the audit says "<nickname> joined as the campaign's DM". Anything else (a wrong nonce, an answer with no challenge, a second
+     answer) changes nothing and ends the challenge. A connection that closes forgets its challenge.
+  4. A plain connection, a peer that does not read `dm_challenge`, and a campaign with no `dmDeviceKey` stay on the host's click. On a
+     plain connection a device knows nothing that names the room, so a proof there would stop no one the click does not.
 
 ### The co-host (decision 2 of 2026-11-25; D7 Task 2)
 
@@ -320,7 +362,19 @@ When the host's computer goes, the co-host starts the room again from its replic
    asks when that view shows a host other than the announced one, more than one, or itself, a guest never being its own host). Otherwise the DM's app keeps what it hid and asks first
    ("Restore anyway"), since that device would then hold it (security review, 2026-11-26, twice). The rule prefers the DM's device as co-host when the host is not the DM, so this is the uncommon case.
 6. **The old host.** A computer that was the host and finds the room taken over (its guests gone and the announced co-host answering)
-   says so on its page and offers to join the new room as the participant it was; when it was the DM it then sends `dm.restore`.
+   says so on its page and offers to join the new room as the participant it was; when it was the DM it then sends `dm.restore`. It offers
+   at once when someone went on there with the co-host (the peek's `participantCount` is 2 or more). With the co-host alone there, which
+   comes back by itself (point 7), it asks once more 25 seconds later and offers then if it is still the room taken over: a co-host that
+   does not step down (an older app, or one that cannot reach the old host) is not left apart from its table. Offering at once would let
+   both sides move and split the table (agreed with the phone app, 2026-12-06).
+7. **The co-host steps down.** A device that took the room over looks every 10 seconds, while no one is connected to its room but itself,
+   whether the old host answers again at the address and port it joined. It asks over a sealed connection that must show the room key it
+   kept for that address, with a `peek` in place of the `hello` (the session id is no secret: another device answering there with it must
+   not move the co-host), and nothing when it kept no key. A `peek_result` naming the same `sessionId`, not `ended`, means that host was
+   only away: the device closes its room and joins the old one as the participant it was (its id and token there). What was changed in its
+   room alone stays behind. Someone connected to its room, it goes on as the host.
+8. **The room left behind.** A device that joins the room taken over (point 6) or steps down (point 7) closes its room and forgets it:
+   its saved copy is deleted after it is closed, so it is not offered to be opened again as it was left; the room goes on elsewhere.
 
 ## Pictures (photos, 2026-11-09)
 
@@ -350,17 +404,12 @@ When the host's computer goes, the co-host starts the room again from its replic
   lost. No parity case has such an armor. The phone's is the bug (rule 3); it was not changed, the phone repo being read only for that work.
 - **Great Weapon Fighting (2026-11-18).** Both apps put `damageDieRule` on the attack and its card. The phone's dice roller applies it; the desktop
   rolls no dice, so it states the rule on the attack row and on the card.
-- **A 2024 half caster in a multiclass character's spell slots (2026-11-20, level_up revision 4).** SRD 5.2.1 counts a Paladin's or a Ranger's levels
-  as half rounded up; SRD 5.1 rounds down, and the phone app rounds down for both (`multiclassCasterLevel`, `spellSlotTables.ts`). The desktop rounds a
-  class whose record is `dnd5e-2024` up; a character pinned to an earlier level_up revision, and the parity comparison, keep rounding down. The phone's
-  is the bug (rule 3); it is listed in `docs/phone/PHONE_APP_TODO.md`.
-- **The order of a flat damage reduction (2026-11-20, apply_damage and wild_shape_damage revision 2).** The SRD takes a reduction first, then
-  resistance or vulnerability (25, reduced by 5, halved: 10); the phone app halves first and reduces after (`applyDamage`, `combat.ts`), and its beast
-  form takes no reduction. The desktop follows the SRD; a character pinned to revision 1, and the parity comparison
-  (`hp-damage-resist-then-flat.json`), keep the phone's order. Listed in `docs/phone/PHONE_APP_TODO.md`.
-- **An ability score improvement's limits (2026-11-20, ability_score_improvement revision 2).** The SRD's improvement is +2 to one ability or +1 to
-  two. The phone app takes any amounts, and uses up an improvement that raised nothing because every ability named was at the cap. The desktop
-  refuses both and leaves the choice open; a character pinned to revision 1, and the parity comparison, keep the phone's behavior.
+- **Matched since (2026-12-09).** Five rules the desktop corrected by revision now read the same on the phone: a 2024 half caster's levels rounded
+  up for multiclass slots (level_up 4), a flat damage reduction before resistance (apply_damage and wild_shape_damage 2), an improvement's limits
+  (ability_score_improvement 2), all phone `a336a20b` (2026-11-24); one casting class's own slot table (level_up 5) and a 2024 long rest's hit dice
+  (long_rest 2), phone `8bd37898` and `0c18c795` (2026-12-09). A class with no Spellcasting yet (a 2014 Ranger 1) does not count as casting, as on
+  the phone. A character pinned to an earlier revision keeps the earlier rule in both apps; the parity comparison runs the current ones (fixtures
+  re-exported 2026-12-09). A hit die heals with `hp.conModApplied`, the modifier the hit point maximum follows (short_rest 2), as the phone reads it.
 
 ## Parity fixtures
 

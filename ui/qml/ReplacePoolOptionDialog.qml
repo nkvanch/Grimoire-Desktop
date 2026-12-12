@@ -22,16 +22,16 @@ C.Popup {
     function openDialog() {
         picking = null
         error = ""
-        heldList.model = replaceDialog.character ? replaceDialog.character.replaceablePoolOptions() : []   // read when it opens: a plain call is not re-read as choices change
+        heldList.model = replaceDialog.character ? replaceDialog.character.progression.replaceablePoolOptions() : []   // read when it opens: a plain call is not re-read as choices change
         open()
     }
     function pick(row) {
         if (row.blockedBy && row.blockedBy.length > 0) return   // locked: nothing to do until the dependent is gone
         picking = row
-        candidates.model = replaceDialog.character.poolOptionCandidates(row.choiceId, row.optionId)
+        candidates.model = replaceDialog.character.progression.poolOptionCandidates(row.choiceId, row.optionId)
     }
     function confirm(newOptionId, overruled) {
-        const why = replaceDialog.character.replacePoolOption(picking.choiceId, picking.optionId, newOptionId, overruled || [])
+        const why = replaceDialog.character.progression.replacePoolOption(picking.choiceId, picking.optionId, newOptionId, overruled || [])
         if (why.length > 0) { error = why; return }
         close()
     }
@@ -42,6 +42,7 @@ C.Popup {
     contentItem: ColumnLayout {
         spacing: Theme.space5
         Text {
+            textFormat: Text.PlainText
             text: replaceDialog.picking ? "Replace " + replaceDialog.picking.label + " with…" : "Replace an option"
             color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold
         }

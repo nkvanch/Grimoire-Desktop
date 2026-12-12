@@ -75,7 +75,7 @@ C.Popup {
                     Layout.fillWidth: true
                     Label { objectName: "previewRowLabel"; text: modelData.label; textFormat: Text.PlainText; Layout.fillWidth: true; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge }
                     Text { objectName: "previewRowBefore"; text: modelData.before; textFormat: Text.PlainText; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
-                    Text { text: "→"; color: Theme.dim; font.pixelSize: Theme.fontBodyLarge }
+                    Text { textFormat: Text.PlainText; text: "→"; color: Theme.dim; font.pixelSize: Theme.fontBodyLarge }
                     Text { objectName: "previewRowAfter"; text: modelData.after; textFormat: Text.PlainText; color: Theme.gold; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.DemiBold }
                 }
             }

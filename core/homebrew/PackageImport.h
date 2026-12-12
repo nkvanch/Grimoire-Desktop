@@ -33,6 +33,7 @@ struct PackageIssue {
 // A package record that matches one already on the device. Identical ones need no choice; the rest are conflicts.
 struct PackageConflictRow {
     std::string type, id, localName, incomingName;
+    bool official = false;   // the id is the app's own official content (none of the person's): keeping it skips the file's record
 };
 
 struct PackagePreview {
@@ -100,13 +101,15 @@ using GenericCheck = std::function<std::vector<std::string>(const std::string& t
 // as it is and the preview warns that it was not validated, exactly as with no check at all; null = every type is described.
 using GenericDescribes = std::function<bool(const std::string& type)>;
 
+// `ownBackup`: the text is the homebrew of a backup this app is restoring, held to none of the limits that tell a broken shared package (2,000
+// records, 25 MB): writing a backup has none either. A file that only says it is a backup (`packType`) keeps them.
 PackagePreview previewPackage(const std::string& text, const PackageCategories& categories, const std::set<std::string>& knownRulesets,
                               const LocalLookup& local, const OfficialLookup& official, const GenericCheck& generic = nullptr,
-                              const GenericDescribes& described = nullptr);
+                              const GenericDescribes& described = nullptr, bool ownBackup = false);
 // The same for a package already parsed (the checks above, then the conflicts).
 PackagePreview previewPackage(const OrderedJson& pack, const PackageCategories& categories, const std::set<std::string>& knownRulesets,
                               const LocalLookup& local, const OfficialLookup& official, const GenericCheck& generic = nullptr,
-                              const GenericDescribes& described = nullptr);
+                              const GenericDescribes& described = nullptr, bool ownBackup = false);
 
 enum class ImportChoice {
     KeepLocal,

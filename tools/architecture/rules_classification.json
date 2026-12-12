@@ -89,7 +89,8 @@
    "setPreparedFromClassList": "L3",
    "applyExpertise": "L3",
    "applyProficiencyChoice": "L3",
-   "describeFeats": "L3"
+   "describeFeats": "L3",
+   "canAutoResolve": "L3"
   },
   "core/ruleset/dnd5e/rules/FormulaScope.h": {
    "formulaScope": "L3",
@@ -114,6 +115,7 @@
    "receivedGiftsOf": "L3",
    "useGift": "L3",
    "returnGift": "L3",
+   "removeGift": "L3",
    "endGiftsAtRest": "L3"
   },
   "core/ruleset/dnd5e/rules/RecordOverlay.h": {

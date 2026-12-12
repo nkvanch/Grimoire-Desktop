@@ -40,7 +40,7 @@ C.Popup {
         open()
     }
     function confirm() {
-        const why = character.deleteStored(charId)
+        const why = character.kept.deleteStored(charId)
         if (why.length > 0) {
             error = why
             return
@@ -52,7 +52,7 @@ C.Popup {
     }
     // puts the last deleted character back, and back in the parties it was taken out of
     function undo() {
-        if (character.undoDelete()) {
+        if (character.kept.undoDelete()) {
             campaigns.restoreMembership(deletedId, forgotten)
             forgotten = []
         }
@@ -65,7 +65,7 @@ C.Popup {
         nameFilters: ["Grimoire character (*.json)"]
         defaultSuffix: "json"
         onAccepted: {
-            const why = root.character.exportStored(root.charId, selectedFile)
+            const why = root.character.kept.exportStored(root.charId, selectedFile)
             if (why.length > 0) root.error = why
             else root.exportedTo = selectedFile.toString().replace("file:///", "")
         }
@@ -79,6 +79,7 @@ C.Popup {
         spacing: Theme.space6
 
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: "Delete " + root.charName + "?"
             color: Theme.text
@@ -130,7 +131,7 @@ C.Popup {
 
         Label {
             Layout.fillWidth: true
-            text: "A copy is saved to " + root.character.deletedFolder() + " first. Open that file from Characters to get the character back, or choose Undo straight after."
+            text: "A copy is saved to " + root.character.kept.deletedFolder() + " first. Open that file from Characters to get the character back, or choose Undo straight after."
             color: Theme.dim; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
         }
         Label { visible: root.exportedTo.length > 0; Layout.fillWidth: true; text: "Copy saved to " + root.exportedTo; color: Theme.green; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone }
@@ -145,7 +146,7 @@ C.Popup {
             PushButton {
                 text: "Delete character"
                 background: Rectangle { radius: Theme.radiusLg; color: Theme.red }
-                contentItem: Text { text: parent.text; color: "white"; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.Medium; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                contentItem: Text { textFormat: Text.PlainText; text: parent.text; color: "white"; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.Medium; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                 onClicked: root.confirm()
             }
         }

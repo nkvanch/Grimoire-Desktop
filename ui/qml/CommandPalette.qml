@@ -60,7 +60,7 @@ C.Popup {
         const found = lib.search(q, kinds, ruleset, everything ? 5 : 40)
         // the characters kept here, by name or by a spell they know
         if (character !== null && (everything || scope === "characters")) {
-            const people = character.findCharacters(q)
+            const people = character.kept.findCharacters(q)
             if (people.length > 0) {
                 found.push({ category: "characters", label: "Your characters", total: people.length,
                              rows: people.slice(0, everything ? 4 : 40).map(c => ({ category: "characters", id: c.id, name: c.name, a: "Lv " + c.level,
@@ -71,7 +71,7 @@ C.Popup {
         if (hasCharacter && (everything || scope === "actions") && q.trim().length > 0) {
             const needle = q.trim().toLowerCase()
             const acts = []
-            for (const card of character.spellCards) {
+            for (const card of character.play.spellCards) {
                 if (card.name.toLowerCase().indexOf(needle) < 0) continue
                 acts.push({ category: "actions", id: "cast:" + card.featureId, spellId: card.featureId, card: card,
                             name: "Cast " + card.name + " with " + character.name, a: card.spellLevel === 0 ? "C" : String(card.spellLevel),
@@ -129,7 +129,7 @@ C.Popup {
     }
     function addSelected() {
         if (!picked || !hasCharacter) return
-        const why = character.addSpell(picked.id)
+        const why = character.spells.addSpell(picked.id)
         status = why.length === 0 ? "Added " + picked.name + " to " + character.name + "." : why
     }
     // for screenshots: types into the search box
@@ -161,7 +161,7 @@ C.Popup {
             Layout.leftMargin: Theme.space10
             Layout.rightMargin: Theme.space10
             spacing: Theme.space7
-            Text { text: "⌕"; color: Theme.gold; font.pixelSize: Theme.fontHeadline }
+            Text { textFormat: Text.PlainText; text: "⌕"; color: Theme.gold; font.pixelSize: Theme.fontHeadline }
             FieldInput {
                 id: field
                 Layout.fillWidth: true
@@ -186,11 +186,11 @@ C.Popup {
                 radius: Theme.radiusFull
                 color: Theme.surfaceHigh
                 border.color: root.scope.length > 0 ? Theme.goldDim : Theme.border
-                Text { id: scopeText; anchors.centerIn: parent; text: root.scopeLabel; color: root.scope.length > 0 ? Theme.gold : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
+                Text { textFormat: Text.PlainText; id: scopeText; anchors.centerIn: parent; text: root.scopeLabel; color: root.scope.length > 0 ? Theme.gold : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
             }
             Rectangle {
                 Layout.preferredHeight: 20; Layout.preferredWidth: 38; radius: Theme.radiusMd; color: Theme.field; border.color: Theme.border
-                Text { anchors.centerIn: parent; text: "Esc"; color: Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
+                Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "Esc"; color: Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
             }
         }
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
@@ -233,9 +233,9 @@ C.Popup {
                                 anchors.leftMargin: Theme.space7
                                 anchors.rightMargin: Theme.space7
                                 spacing: Theme.space6
-                                Text { Layout.preferredWidth: 64; text: entry.modelData.kind === "row" ? entry.modelData.row.a : ""; color: Theme.gold; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
-                                Text { Layout.fillWidth: true; text: entry.modelData.kind === "row" ? entry.modelData.row.name : ""; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
-                                Text { text: entry.modelData.kind === "row" ? entry.modelData.row.b : ""; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody; elide: Text.ElideRight; Layout.maximumWidth: 230 }
+                                Text { textFormat: Text.PlainText; Layout.preferredWidth: 64; text: entry.modelData.kind === "row" ? entry.modelData.row.a : ""; color: Theme.gold; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
+                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: entry.modelData.kind === "row" ? entry.modelData.row.name : ""; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
+                                Text { textFormat: Text.PlainText; text: entry.modelData.kind === "row" ? entry.modelData.row.b : ""; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody; elide: Text.ElideRight; Layout.maximumWidth: 230 }
                             }
                             MouseArea {
                                 objectName: "pointerOnly"   // the keyboard drives this list from the search field: Up and Down move, Enter opens

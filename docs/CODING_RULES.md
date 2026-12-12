@@ -57,13 +57,14 @@ What the program must do for a person is decided by [GRIMOIRE_CONTRACT.md](GRIMO
 | Id | Rule | Checked by |
 |---|---|---|
 | D-01 | Outside data is checked where it comes in: kind, size, range. What follows may trust it. | review |
-| D-02 | A JSON member from outside is read with `textMember`, `intMember`, `numberMember` or `flagMember`. nlohmann's typed `value("key", default)` throws on a member of another kind and is not used in `core/`. | check |
+| D-02 | A JSON member from outside is read with `textMember`, `intMember`, `longMember`, `numberMember` or `flagMember`. nlohmann's typed `value("key", default)` throws on a member of another kind and is not used in `core/` or `ui/`. | check |
 | D-03 | Those readers exist once, in `core/io/JsonMembers.h`. A file does not write its own. | check |
 | D-04 | A number is range-checked before it is turned into a narrower type. | review |
 | D-05 | Everything another device can make this program keep has a limit: frame size, queue length, how far ahead a sequence number may be. | test |
 | D-06 | Members this version does not know are kept as they were and written back, and are never run. | test |
 | D-07 | A `GRIMOIRE_DEBUG_*` switch is read only through `debugEnv()`, which gives nothing in the program built for people. | check |
 | D-08 | A secret (key, token) is never logged or shown, is compared in constant time, and is wiped when no longer needed. | review |
+| D-09 | JSON text is read with `parseJson` or `tryParseJson` (`core/io/JsonParse.h`), which refuse text nested deeper than 64 levels: copying a deeply nested value ends the program. `OrderedJson::parse` is called only on text written in the source. | check |
 
 ## R. The rules engine
 

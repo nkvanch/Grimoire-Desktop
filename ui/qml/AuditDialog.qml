@@ -31,6 +31,7 @@ C.Popup {
     contentItem: ColumnLayout {
         spacing: Theme.space5
         Text {
+            textFormat: Text.PlainText
             Layout.alignment: Qt.AlignHCenter
             text: auditDialog.title + " = " + auditDialog.total
             color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold
@@ -51,6 +52,7 @@ C.Popup {
                     Layout.fillWidth: true
                     Label { text: modelData.label; Layout.fillWidth: true; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
                     Text {
+                        textFormat: Text.PlainText
                         text: (modelData.value >= 0 ? "+" : "") + modelData.value
                         color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge
                     }

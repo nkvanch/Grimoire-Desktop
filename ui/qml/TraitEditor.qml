@@ -582,7 +582,7 @@ ColumnLayout {
                     width: cantripList.width - 14
                     height: 32
                     radius: Theme.radiusMd
-                    color: chosen ? Qt.rgba(0.84, 0.65, 0.31, 0.15) : "transparent"
+                    color: chosen ? Qt.alpha(Theme.gold, 0.15) : "transparent"
                     Label { anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: Theme.space5; text: cantripHit.modelData.name; color: cantripHit.chosen ? Theme.gold : Theme.text }
                     Tappable { anchors.fill: parent; name: cantripHit.modelData.name; checkable: true; checked: cantripHit.chosen; onClicked: root.set("spellGrantCantripId", cantripHit.modelData.id) }
                 }

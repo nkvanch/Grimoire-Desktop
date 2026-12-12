@@ -206,7 +206,8 @@ TEST_CASE("a page that is not a catalog says so", "[ui][pack-download]") {
     CHECK(vm.catalogEntries().isEmpty());
 }
 
-TEST_CASE("a pack that is installed arrives as an update: its own records are replaced, or kept alongside as copies", "[ui][pack-download][update]") {
+TEST_CASE("a pack that is installed arrives as an update: its own records are replaced, or kept alongside as copies",
+          "[ui][pack-download][update][req-PACK-MGMT-001]") {
     clearLibrary();
     HomebrewViewModel vm;
     const nlohmann::json first = freshPack();
@@ -285,4 +286,59 @@ TEST_CASE("a redirect is followed to an address that is allowed and refused to o
     vm.downloadPack(server.url(QStringLiteral("/loop")));
     REQUIRE(waitFor([&] { return vm.downloadState() == QStringLiteral("idle") && !vm.downloadMessage().isEmpty(); }));
     CHECK(vm.downloadMessage().contains(QStringLiteral("too many times")));
+}
+
+// Audit of 2026-12-07, finding 19: a file by another author that claims an installed pack's id is offered as its update only with a warning, and kept
+// as a pack of its own; that author's next version is then an update of its own pack.
+TEST_CASE("a file that claims an installed pack's id under another author is kept apart, and its next version updates it",
+          "[ui][pack-download][update][req-PACK-MGMT-001]") {
+    clearLibrary();
+    HomebrewViewModel vm;
+    nlohmann::json alice = freshPack();
+    alice["author"] = "Alice";
+    vm.reviewPackageText(QString::fromUtf8(text(alice)), QStringLiteral("alice"));
+    REQUIRE(vm.confirmImport().value("ok").toBool());
+
+    nlohmann::json mallory = alice;
+    mallory["author"] = "Mallory";
+    mallory["packageVersion"] = "9.0";
+    for (auto& [key, list] : mallory["homebrew"].items()) {   // one record changed, so there is something to bring
+        if (list.is_array() && !list.empty() && list[0].contains("name")) {
+            list[0]["name"] = "Mallory's version";
+            break;
+        }
+    }
+    vm.reviewPackageText(QString::fromUtf8(text(mallory)), QStringLiteral("mallory"));
+    QVariantMap update = vm.importReview().value("update").toMap();
+    REQUIRE(update.value("available").toBool());
+    CHECK_FALSE(update.value("sameAuthor").toBool());
+    vm.chooseUpdate(QStringLiteral("copy"));
+    REQUIRE(vm.confirmImport().value("ok").toBool());
+    CHECK(vm.installedPackages().size() == 2);
+
+    mallory["packageVersion"] = "9.1";
+    vm.reviewPackageText(QString::fromUtf8(text(mallory)), QStringLiteral("mallory 2"));
+    update = vm.importReview().value("update").toMap();
+    REQUIRE(update.value("available").toBool());
+    CHECK(update.value("sameAuthor").toBool());
+    CHECK(update.value("installedVersion").toString() == QStringLiteral("9.0"));
+    vm.cancelImport();
+}
+
+// Audit of 2026-12-07, finding 19: the review shows a record with an official content's id as a conflict, and keeps the official one unless chosen
+TEST_CASE("a pack's spell with the id of an official one is shown as a conflict with the official content", "[ui][pack-download][import]") {
+    clearLibrary();
+    HomebrewViewModel vm;
+    nlohmann::json pack = freshPack();
+    pack["homebrew"]["spells"][0]["id"] = "fireball";
+    vm.reviewPackageText(QString::fromUtf8(text(pack)), QStringLiteral("official id"));
+    REQUIRE(vm.importReview().value("open").toBool());
+    bool shown = false;
+    for (const QVariant& c : vm.importReview().value("conflicts").toList()) {
+        const QVariantMap row = c.toMap();
+        if (row.value("key").toString() == QStringLiteral("spell:fireball"))
+            shown = row.value("official").toBool() && row.value("choice").toString() == QStringLiteral("keep_local");
+    }
+    CHECK(shown);
+    vm.cancelImport();
 }

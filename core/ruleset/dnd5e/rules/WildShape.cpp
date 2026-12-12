@@ -156,7 +156,7 @@ OrderedJson wildShapeOptions(const std::vector<std::pair<const OrderedJson*, std
 bool startWildShape(CharacterDocument& character, const std::string& formId, const ItemCatalog* catalog) {
     OrderedJson& entity = character.entity();
     const auto ws = entity.find("wildShapeState");
-    if (ws != entity.end() && ws->is_object() && ws->value("active", false)) return false;
+    if (ws != entity.end() && ws->is_object() && flagMember(*ws, "active", false)) return false;
     const OrderedJson* form = catalog ? catalog->findBeastForm(formId) : nullptr;
     if (!form) return false;
 
@@ -174,7 +174,7 @@ bool startWildShape(CharacterDocument& character, const std::string& formId, con
 bool endWildShape(CharacterDocument& character, const ItemCatalog* catalog) {
     OrderedJson& entity = character.entity();
     const auto ws = entity.find("wildShapeState");
-    if (ws == entity.end() || !ws->is_object() || !ws->value("active", false)) return false;
+    if (ws == entity.end() || !ws->is_object() || !flagMember(*ws, "active", false)) return false;
     entity["wildShapeState"] = nullptr;
     reconcileEntity(character, catalog);
     return true;

@@ -2,6 +2,7 @@
 #include "core/ruleset/dnd5e/live/ProtocolWords.h"
 #include "core/ruleset/dnd5e/live/RoomReducer.h"
 #include "core/io/JsonMembers.h"
+#include "core/io/JsonParse.h"
 
 #include <algorithm>
 #include <random>
@@ -15,10 +16,6 @@ OrderedJson object() { return OrderedJson::object(); }
 OrderedJson array() { return OrderedJson::array(); }
 bool isObj(const OrderedJson& j) { return j.is_object(); }
 bool has(const OrderedJson& o, const char* key) { return o.is_object() && o.contains(key); }
-const OrderedJson& at(const OrderedJson& o, const char* key) {
-    static const OrderedJson null;
-    return has(o, key) ? o[key] : null;
-}
 std::string text(const OrderedJson& j) { return j.is_string() ? j.get<std::string>() : std::string(); }
 
 } // namespace
@@ -39,6 +36,7 @@ void SessionPeerClient::connecting() {
     roomKey_.clear();
     broken_ = false;
     keyChanged_ = false;
+    lastError_.clear();   // what the room says is about this connection
 }
 
 std::string SessionPeerClient::openingFrame() {
@@ -54,7 +52,7 @@ std::string SessionPeerClient::wire(const std::string& frame) {
     // answered is), after the app knows where the room's numbering stands
     if (status_ != Status::Connected) {
         try {
-            if (textMember(OrderedJson::parse(frame), "type") == "op") return {};
+            if (textMember(parseJson(frame), "type") == "op") return {};
         } catch (const std::exception&) {}
     }
     return stage_ == Stage::Sealed && channel_ ? channel_->seal(frame) : frame;
@@ -68,9 +66,9 @@ std::vector<std::string> SessionPeerClient::fail(const std::string& why) {
 
 // the room answered the secure_hello: check who signed it, and that it is the room this app remembers, then settle the keys and send the real hello, sealed
 std::vector<std::string> SessionPeerClient::finishHandshake(const OrderedJson& welcome) {
-    const auto roomPublic = at(welcome, "publicKey").is_string() ? sealed::key32FromBase64(welcome["publicKey"].get<std::string>()) : std::nullopt;
-    const auto hostKey = at(welcome, "hostKey").is_string() ? sealed::key32FromBase64(welcome["hostKey"].get<std::string>()) : std::nullopt;
-    const auto signatureBytes = at(welcome, "signature").is_string() ? sealed::base64Decode(welcome["signature"].get<std::string>()) : std::nullopt;
+    const auto roomPublic = memberOrNull(welcome, "publicKey").is_string() ? sealed::key32FromBase64(welcome["publicKey"].get<std::string>()) : std::nullopt;
+    const auto hostKey = memberOrNull(welcome, "hostKey").is_string() ? sealed::key32FromBase64(welcome["hostKey"].get<std::string>()) : std::nullopt;
+    const auto signatureBytes = memberOrNull(welcome, "signature").is_string() ? sealed::base64Decode(welcome["signature"].get<std::string>()) : std::nullopt;
     if (!roomPublic || !hostKey || !signatureBytes || signatureBytes->size() != 64 || !ephemeral_)
         return fail("The room's reply to a protected connection was not understood, so the connection was dropped.");
     sealed::Signature signature;
@@ -89,12 +87,14 @@ std::vector<std::string> SessionPeerClient::finishHandshake(const OrderedJson& w
     roomKey_ = keyText;
     stage_ = Stage::Sealed;
     ephemeral_.reset();
+    if (config_.peekOnly) return {OrderedJson{{"type", "peek"}}.dump()};
     return {helloFrame()};   // the caller sends it through wire(), which seals it
 }
 
 // the room does not read secure_hello (the phone app's host, or a room with the transport off): join plain, unless this room is remembered as one that sealed
 std::vector<std::string> SessionPeerClient::fallBackToPlain() {
     if (config_.knownRoomKey && !config_.knownRoomKey->empty()) return fail("This room used to be protected and is not now. Join only if you expect that.");
+    if (config_.peekOnly) return fail("This room does not offer a protected connection.");
     if (!config_.allowPlain) return fail("This room does not offer a protected connection, and you chose to join only protected rooms.");
     stage_ = Stage::Plain;
     ephemeral_.reset();
@@ -212,11 +212,11 @@ std::string SessionPeerClient::reportCharacterFrame(const OrderedJson& summary, 
 
 void SessionPeerClient::adoptView(const OrderedJson& newView) {
     view_ = newView.is_object() ? newView : OrderedJson::object();   // everything that reads the view reads members of an object
-    revision_ = at(view_, "revision").is_number_integer() ? view_["revision"].get<int>() : revision_;
+    revision_ = memberOrNull(view_, "revision").is_number_integer() ? view_["revision"].get<int>() : revision_;
     // The room counts this participant's character reports and refuses one numbered below its count. A new copy of the app starts counting from nothing, so it
     // takes the room's count from the view, or its first reports would all be refused as older than what the room holds.
-    const OrderedJson& mine = at(at(view_, "characters"), config_.participantId.c_str());
-    if (at(mine, "revision").is_number_integer()) characterRevision_ = std::max(characterRevision_, mine["revision"].get<int>());
+    const OrderedJson& mine = memberOrNull(memberOrNull(view_, "characters"), config_.participantId.c_str());
+    if (memberOrNull(mine, "revision").is_number_integer()) characterRevision_ = std::max(characterRevision_, mine["revision"].get<int>());
     status_ = Status::Connected;
     resyncRequested_ = false;
     // a gap that was waiting on a resync is moot now: the fresh view already reflects everything up to this revision
@@ -236,13 +236,13 @@ std::vector<std::string> SessionPeerClient::onFrame(const std::string& frame) {
 std::vector<std::string> SessionPeerClient::handleFrame(const std::string& frame) {
     OrderedJson msg;
     try {
-        msg = OrderedJson::parse(frame);
+        msg = parseJson(frame);
     } catch (const std::exception&) {
         lastError_ = "Could not understand what the room sent.";
         return {};
     }
     if (!isObj(msg)) return {};
-    std::string type = text(at(msg, "type"));
+    std::string type = text(memberOrNull(msg, "type"));
 
     // the sealed transport (LIVE-SEC-003): a sealed connection carries only sealed packets, each opened here; one that does not open, or a plain one, ends it
     if (broken_) return {};
@@ -252,12 +252,12 @@ std::vector<std::string> SessionPeerClient::handleFrame(const std::string& frame
         const auto inner = channel_->open(msg);
         if (!inner) return fail("A packet from the room did not verify, so the connection was dropped.");
         try {
-            msg = OrderedJson::parse(*inner);
+            msg = parseJson(*inner);
         } catch (const std::exception&) {
             return fail("A packet from the room could not be read, so the connection was dropped.");
         }
         if (!isObj(msg)) return {};
-        type = text(at(msg, "type"));
+        type = text(memberOrNull(msg, "type"));
     } else if (stage_ == Stage::AwaitingSecure) {
         if (type == "secure_welcome") return finishHandshake(msg);
         if (type == "error") return fallBackToPlain();
@@ -265,19 +265,19 @@ std::vector<std::string> SessionPeerClient::handleFrame(const std::string& frame
     }
 
     if (type == "welcome" || type == "snapshot") {
-        if (type == "welcome" && at(msg, "token").is_string()) token_ = msg["token"].get<std::string>();
+        if (type == "welcome" && memberOrNull(msg, "token").is_string()) token_ = msg["token"].get<std::string>();
         if (type == "welcome") roomPackets_ = readPacketFormats(msg).value_or(PacketFormats());
         if (type == "welcome" && !welcomed_) {
             welcomed_ = true;
-            sessionId_ = text(at(msg, "sessionId"));
+            sessionId_ = text(memberOrNull(msg, "sessionId"));
             // The room says which number it takes next from this participant (a room that reads packets does). That is the truth: the number this app kept can be
             // ahead of it (an action built while the connection was down and gone with the last run), and the room would then wait for the missing one for good.
-            const OrderedJson& roomNext = at(msg, "nextSeq");
+            const OrderedJson& roomNext = memberOrNull(msg, "nextSeq");
             if (roomNext.is_number_integer() && roomNext.get<int>() >= 1) renumberPendingFrom(roomNext.get<int>() - 1);
             else if (!sessionId_.empty() && config_.keptOpCounter) renumberPendingFrom(config_.keptOpCounter(sessionId_));
             if (!sessionId_.empty() && config_.keepOpCounter) config_.keepOpCounter(sessionId_, opCounter_);
         }
-        adoptView(at(msg, "view"));
+        adoptView(memberOrNull(msg, "view"));
         forgetReplicaUnlessCohost();
         if (type != "welcome") return {};
         // replay every op that never got a result, in the order they were originally sent -- mirrors peer.ts's own
@@ -292,34 +292,37 @@ std::vector<std::string> SessionPeerClient::handleFrame(const std::string& frame
         return replays;
     }
     if (type == "result") {
-        const OrderedJson& result = at(msg, "result");
-        const std::string opId = text(at(result, "opId"));
+        const OrderedJson& result = memberOrNull(msg, "result");
+        const std::string opId = text(memberOrNull(result, "opId"));
         if (!opId.empty()) {
             const auto waiting = unacked_.find(opId);
             const int seq = waiting != unacked_.end() ? intMember(waiting->second, "seq", 0) : 0;
             // only what the room applied: one it refused had no effect to keep, and sent again to a new room it could be taken after all
-            if (waiting != unacked_.end() && text(at(result, "status")) == protocol::answer::kApplied) {
+            if (waiting != unacked_.end() && text(memberOrNull(result, "status")) == protocol::answer::kApplied) {
                 recentlyAnswered_.push_back(waiting->second);
                 if (recentlyAnswered_.size() > 20) recentlyAnswered_.erase(recentlyAnswered_.begin());
             }
             unacked_.erase(opId);
-            outcomes_[opId] = OpOutcome{text(at(result, "status")), text(at(result, "reason")), at(result, "duplicate") == true, seq};
+            outcomes_[opId] =
+                OpOutcome{text(memberOrNull(result, "status")), text(memberOrNull(result, "reason")), memberOrNull(result, "duplicate") == true, seq};
         }
         return {};
     }
     if (type == "error") {
-        lastError_ = text(at(msg, "message"));
+        // the room cannot be joined by this app at all (its packets, or its protection): trying again would only be refused again
+        if (text(memberOrNull(msg, "code")) == "unsupported-packet") return fail(text(memberOrNull(msg, "message")));
+        lastError_ = text(memberOrNull(msg, "message"));
         return {};
     }
     if (type == "replica") {   // only ever on a sealed connection; a malformed one is ignored and the one before kept
         if (stage_ != Stage::Sealed || intMember(msg, "format", 0) != kReplicaFormat) return {};
-        if (auto r = replicaFromJson(at(msg, "replica"))) replica_ = std::move(*r);
+        if (auto r = replicaFromJson(memberOrNull(msg, "replica"))) replica_ = std::move(*r);
         forgetReplicaUnlessCohost();
         return {};
     }
     if (type == "cohost") {   // where to go if the host goes: only sealed, and only what the room signed
         if (stage_ != Stage::Sealed || intMember(msg, "format", 0) != 1) return {};
-        if (at(msg, "participantId").is_null()) {
+        if (memberOrNull(msg, "participantId").is_null()) {
             announcement_.reset();
             return {};
         }
@@ -327,18 +330,29 @@ std::vector<std::string> SessionPeerClient::handleFrame(const std::string& frame
         if (key && checkCohostAnnouncement(*key, sessionId_, msg)) announcement_ = msg;   // signed by this room, for this session
         return {};
     }
+    // the room asks this device to prove it is the campaign's DM device: only on a sealed connection, only for the room it verified, else nothing is said
+    if (type == "dm_challenge") {
+        if (stage_ != Stage::Sealed || intMember(msg, "format", 0) != 1 || !config_.answerDmChallenge || roomPackets_.highestOf("dm_answer") < 1) return {};
+        const auto nonce = config_.answerDmChallenge(text(memberOrNull(msg, "box")), roomKey_);
+        if (!nonce) return {};
+        return {OrderedJson{{"type", "dm_answer"}, {"format", 1}, {"nonce", *nonce}}.dump()};
+    }
     if (type == "prep") {   // a session prep sealed to this device: kept sealed for the app to open with the device's secret
-        if (text(at(msg, "sealed")).empty()) return {};
+        if (text(memberOrNull(msg, "sealed")).empty()) return {};
         if (receivedPreps_.size() >= 8) receivedPreps_.erase(receivedPreps_.begin());
-        receivedPreps_.push_back({text(at(msg, "from")), text(at(msg, "sealed"))});
+        receivedPreps_.push_back({text(memberOrNull(msg, "from")), text(memberOrNull(msg, "sealed"))});
         return {};
     }
-    if (type != "event") return {};   // "peek_result": nothing to do
+    if (type == "peek_result") {   // an answer to a look counts only through the seal
+        if (config_.peekOnly && stage_ == Stage::Sealed) peekAnswer_ = msg;
+        return {};
+    }
+    if (type != "event") return {};
 
-    const OrderedJson& eventRevision = at(msg, "revision");
+    const OrderedJson& eventRevision = memberOrNull(msg, "revision");
     if (!eventRevision.is_number_integer()) return {};
     const int revision = eventRevision.get<int>();
-    const OrderedJson& event = at(msg, "event");   // {revision,at,actorId,body,audit} wrapper, or null (an invisible tick)
+    const OrderedJson& event = memberOrNull(msg, "event");   // {revision,at,actorId,body,audit} wrapper, or null (an invisible tick)
 
     if (revision <= revision_) return {};   // already applied, or stale
     if (revision > revision_ + 1) {
@@ -376,7 +390,7 @@ std::optional<std::pair<std::string, int>> SessionPeerClient::followCohost() {
 
 void SessionPeerClient::forgetReplicaUnlessCohost() {
     if (!replica_) return;
-    const OrderedJson& caps = at(at(at(view_, "participants"), config_.participantId.c_str()), "capabilities");
+    const OrderedJson& caps = memberOrNull(memberOrNull(memberOrNull(view_, "participants"), config_.participantId.c_str()), "capabilities");
     if (!caps.is_array() || std::find(caps.begin(), caps.end(), OrderedJson(protocol::role::kCohost)) == caps.end()) replica_.reset();
 }
 
@@ -391,10 +405,10 @@ std::vector<std::pair<std::string, OrderedJson>> SessionPeerClient::drainAccepte
     if (!view_["requests"].is_object()) return out;
     for (auto it = view_["requests"].begin(); it != view_["requests"].end(); ++it) {
         const OrderedJson& r = it.value();
-        if (text(at(r, "targetId")) != config_.participantId) continue;
-        const std::string status = text(at(r, "status"));
+        if (text(memberOrNull(r, "targetId")) != config_.participantId) continue;
+        const std::string status = text(memberOrNull(r, "status"));
         if (status != "ACCEPTED" && status != "MODIFIED") continue;
-        if (at(r, "finalApplied").is_null()) continue;
+        if (memberOrNull(r, "finalApplied").is_null()) continue;
         const std::string id = it.key();
         if (std::find(drainedRequestIds_.begin(), drainedRequestIds_.end(), id) != drainedRequestIds_.end()) continue;
         drainedRequestIds_.push_back(id);

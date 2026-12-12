@@ -2,6 +2,7 @@
 // alongside the existing spells/items/monsters/feats/rules, plus a device-wide favorites preference. Exercised against the
 // real bundled SRD content packs (copied beside this test executable the same way they're copied beside the shipped app),
 // not a fixture file -- there is no core/ruleset/dnd5e/rules change in this phase to test directly.
+#include "ui/ContentService.h"
 #include "ui/LibraryViewModel.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -51,7 +52,7 @@ TEST_CASE("quick search covers the five new categories too", "[ui][library][req-
 }
 
 TEST_CASE("favorites round-trip through QSettings and favoritesOnly narrows the list", "[ui][library][req-G16]") {
-    QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).remove(QStringLiteral("favorites"));   // a clean slate for this test
+    QSettings().remove(QStringLiteral("favorites"));   // a clean slate for this test
 
     LibraryViewModel library;
     library.setCategory(QStringLiteral("classes"));
@@ -113,17 +114,17 @@ TEST_CASE("conditions have a category of their own and are not listed again unde
 }
 
 TEST_CASE("a condition starred while conditions were filed under rules keeps its star", "[ui][library][cleanup]") {
-    QSettings settings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire"));
+    QSettings settings;
     settings.setValue(QStringLiteral("favorites"), QStringList{QStringLiteral("rules:blinded"), QStringLiteral("spells:fireball")});
     settings.sync();
     LibraryViewModel library;
     library.setCategory(QStringLiteral("conditions"));
     CHECK(library.isFavorite(QStringLiteral("conditions"), QStringLiteral("blinded")));
-    const QStringList kept = QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).value(QStringLiteral("favorites")).toStringList();
+    const QStringList kept = QSettings().value(QStringLiteral("favorites")).toStringList();
     CHECK(kept.contains(QStringLiteral("conditions:blinded")));
     CHECK_FALSE(kept.contains(QStringLiteral("rules:blinded")));
     CHECK(kept.contains(QStringLiteral("spells:fireball")));   // others untouched
-    QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).remove(QStringLiteral("favorites"));
+    QSettings().remove(QStringLiteral("favorites"));
 }
 
 TEST_CASE("a category with nothing in it for the ruleset is said to be empty", "[ui][library][cleanup]") {
@@ -133,4 +134,27 @@ TEST_CASE("a category with nothing in it for the ruleset is said to be empty", "
     CHECK_FALSE(library.emptyCategories().contains(QStringLiteral("spells")));
     library.setRuleset(QStringLiteral("dnd5e-2024"));
     CHECK_FALSE(library.emptyCategories().contains(QStringLiteral("rules")));
+}
+
+// Audit of 2026-12-07, finding 3: a pack record passes import with a member of the wrong kind, and showing it ended the program.
+TEST_CASE("a homebrew record with members of the wrong kind is shown, not the end of the program", "[ui][library][security]") {
+    auto* store = ContentService::instance().library();
+    REQUIRE(store != nullptr);
+    store->save("spell", grimoire::OrderedJson{{"id", "hb_odd_spell"}, {"name", "Odd Spell"}, {"level", 1}, {"ritual", "yes"}, {"concentration", 1}});
+    store->save("monster", grimoire::OrderedJson{{"id", "hb_odd_monster"}, {"name", "Odd Monster"}, {"skills", {{"stealth", "+5"}}}});
+    ContentService::instance().reloadHomebrew();
+
+    LibraryViewModel library;
+    library.setRuleset(QStringLiteral("dnd5e-2014"));
+    QVariantMap detail;
+    REQUIRE_NOTHROW(library.setCategory(QStringLiteral("spells")));
+    REQUIRE_NOTHROW(detail = library.detail(QStringLiteral("hb_odd_spell")));
+    CHECK(detail.value("title").toString() == QStringLiteral("Odd Spell"));
+    REQUIRE_NOTHROW(library.setCategory(QStringLiteral("monsters")));
+    REQUIRE_NOTHROW(detail = library.detail(QStringLiteral("hb_odd_monster")));
+    CHECK(detail.value("title").toString() == QStringLiteral("Odd Monster"));
+
+    store->remove("spell", "hb_odd_spell");
+    store->remove("monster", "hb_odd_monster");
+    ContentService::instance().reloadHomebrew();
 }

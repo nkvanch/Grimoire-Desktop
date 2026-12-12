@@ -36,11 +36,11 @@ C.Popup {
         pickedId = row.id
         pickedName = row.name
         flexFirst = ""; flexSecond = ""; flexAllThree = false
-        flexInfo = changeBgDialog.character.backgroundFlexAsiFor(row.id)
+        flexInfo = changeBgDialog.character.progression.backgroundFlexAsiFor(row.id)
         // each row names a skill the heuristic suggests UNtraining; the checkbox means "keep it trained instead", so
         // it starts unchecked (accept the suggestion) -- checking it is the override
         const state = {}
-        for (const row2 of changeBgDialog.character.backgroundSkillRetrainChecklist()) state[row2.skill] = false
+        for (const row2 of changeBgDialog.character.progression.backgroundSkillRetrainChecklist()) state[row2.skill] = false
         retrainState = state
     }
     function toggleRetrain(skill) {
@@ -62,10 +62,10 @@ C.Popup {
     function continueToPreview() {
         const picks = flexAsiPicks()
         const overrides = retrainOverrides()
-        const rows = changeBgDialog.character.previewBackgroundSwap(pickedId, picks, overrides)
+        const rows = changeBgDialog.character.progression.previewBackgroundSwap(pickedId, picks, overrides)
         const targetId = pickedId
         changeBgDialog.previewRequested("Change Background to " + pickedName, rows, () => {
-            changeBgDialog.character.changeBackground(targetId, picks, overrides)
+            changeBgDialog.character.progression.changeBackground(targetId, picks, overrides)
         })
         changeBgDialog.close()
     }
@@ -83,9 +83,9 @@ C.Popup {
                 visible: changeBgDialog.pickedId.length === 0
                 Layout.fillWidth: true
                 spacing: Theme.space4
-                Text { text: "Change Background"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
+                Text { textFormat: Text.PlainText; text: "Change Background"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
                 Repeater {
-                    model: changeBgDialog.character ? changeBgDialog.character.changeableBackgrounds() : []
+                    model: changeBgDialog.character ? changeBgDialog.character.progression.changeableBackgrounds() : []
                     delegate: Rectangle {
                         id: bgRow
                         required property var modelData
@@ -106,6 +106,7 @@ C.Popup {
                 Layout.fillWidth: true
                 spacing: Theme.space5
                 Text {
+                    textFormat: Text.PlainText
                     text: "To " + changeBgDialog.pickedName
                     color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold
                 }
@@ -148,11 +149,11 @@ C.Popup {
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
                 Label { text: "SKILLS TO KEEP"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
                 Label {
-                    visible: changeBgDialog.character && changeBgDialog.character.backgroundSkillRetrainChecklist().length === 0
+                    visible: changeBgDialog.character && changeBgDialog.character.progression.backgroundSkillRetrainChecklist().length === 0
                     text: "Nothing to change."; color: Theme.dim; font.pixelSize: Theme.fontBody
                 }
                 Repeater {
-                    model: changeBgDialog.character ? changeBgDialog.character.backgroundSkillRetrainChecklist() : []
+                    model: changeBgDialog.character ? changeBgDialog.character.progression.backgroundSkillRetrainChecklist() : []
                     delegate: Toggle {
                         id: skillRow
                         required property var modelData

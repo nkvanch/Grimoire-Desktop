@@ -29,6 +29,9 @@ bool useGift(CharacterDocument& receiver, const std::string& giftId);
 // is not who gave it or no longer has the pool.
 GiftResult returnGift(CharacterDocument& receiver, CharacterDocument& giver, const std::string& giftId);
 
+// Takes a received gift away (its uses go back to no one); false when the character has no gift of that id.
+bool removeGift(OrderedJson& entity, const std::string& giftId);
+
 // Ends what a rest ends; the caller recomputes.
 void endGiftsAtRest(OrderedJson& entity, bool longRest);
 

@@ -50,10 +50,10 @@ TEST_CASE("the sheet names the pack a character needs, and lists what is wrong",
     QTemporaryDir dir;
     App app(needyFighter(dir));
     CharacterViewModel* vm = viewModelOf(app);
-    REQUIRE(vm->packShortfalls().size() == 1);
-    CHECK(vm->packShortfalls().at(0).toMap().value("text").toString() == QStringLiteral("lost.pack 2.0.0+ is not installed"));
+    REQUIRE(vm->versions()->packShortfalls().size() == 1);
+    CHECK(vm->versions()->packShortfalls().at(0).toMap().value("text").toString() == QStringLiteral("lost.pack 2.0.0+ is not installed"));
     CHECK(app.shown(QStringLiteral("missingPacksBanner")));
     bool item = false;
-    for (const QVariant& i : vm->issues()) item = item || i.toMap().value("code").toString() == QStringLiteral("missing_item");
+    for (const QVariant& i : vm->versions()->issues()) item = item || i.toMap().value("code").toString() == QStringLiteral("missing_item");
     CHECK(item);
 }

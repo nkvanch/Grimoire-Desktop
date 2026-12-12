@@ -15,6 +15,8 @@ C.Popup {
     padding: Theme.space11
     closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutside
     property var character: null
+    // who takes the feature or the ruling: a character's by-hand edits (character.edits), or the encounter itself, which has the same four calls
+    readonly property var editor: character && character.edits ? character.edits : character
     property var draft: ({})
     // a DM's ruling (phone features, Task 4): the same form, with how long it lasts and what it would change. `targetChoices` ([{id, name}]) names who it
     // can go to when it is given from the encounter; empty for one character's own sheet.
@@ -29,7 +31,7 @@ C.Popup {
     property string error: ""
 
     function openDialog() {
-        draft = character.newCustomTrait()
+        draft = editor.newCustomTrait()
         modesEditor.load([])
         error = ""
         unit = "permanent"
@@ -45,7 +47,7 @@ C.Popup {
     }
     function rounds() { return parseInt(roundsText) || 0 }
     function showPreview() {
-        previewRows = character.previewRuling(draft, unit, rounds(), targetIds)
+        previewRows = editor.previewRuling(draft, unit, rounds(), targetIds)
         previewed = true
     }
     function setField(key, value) {
@@ -56,7 +58,7 @@ C.Popup {
     onDraftChanged: previewed = false   // the rows shown are for what was typed before
     function save() {
         if (ruling && targetChoices.length > 0 && targetIds.length === 0) { error = "Choose who the ruling is for."; return }
-        error = ruling ? character.addRuling(draft, unit, rounds(), targetIds) : character.addCustomFeature(Object.assign({}, draft, { modes: modesEditor.modes }))
+        error = ruling ? editor.addRuling(draft, unit, rounds(), targetIds) : editor.addCustomFeature(Object.assign({}, draft, { modes: modesEditor.modes }))
         if (error.length === 0) { close(); return }
         // given to some and not others: a second try goes only to those it did not reach, so nobody gets it twice
         if (ruling && targetChoices.length > 0 && character.rulingFailedIds) targetIds = character.rulingFailedIds()
@@ -70,7 +72,7 @@ C.Popup {
         objectName: "addFeatureForm"
         function spellsFor(query, wanted) { return lookup.findSpells(query, addFeature.character ? addFeature.character.rulesetId : "", wanted) }
         spacing: Theme.space5
-        Text { text: addFeature.ruling ? "DM ruling" : "Add a feature by hand"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
+        Text { textFormat: Text.PlainText; text: addFeature.ruling ? "DM ruling" : "Add a feature by hand"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
         Flickable {
             Layout.fillWidth: true
             Layout.fillHeight: true

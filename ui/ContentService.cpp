@@ -7,6 +7,7 @@
 #include "core/app/AppRulesets.h"
 #include "core/ruleset/dnd5e/rules/DependencyLockRules.h"
 #include "core/ruleset/dnd5e/Dnd5eOperations.h"
+#include "core/io/JsonParse.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -54,9 +55,8 @@ void ContentService::loadPacks() {
             if (!f.open(QIODevice::ReadOnly)) continue;
             const std::string text = f.readAll().toStdString();
             try {
-                const nlohmann::json pack = nlohmann::json::parse(text);
-                if (!verifyPack(pack).trusted()) continue;
-                catalog_.addPack(OrderedJson::parse(text));
+                const OrderedJson pack = grimoire::parseJson(text);
+                if (verifyPack(nlohmann::json(pack)).trusted()) catalog_.addPack(pack);
             } catch (const std::exception&) {
                 // an unreadable pack is skipped
             }
@@ -160,23 +160,23 @@ QVariantList ContentService::monsterSearch(const QString& query) {
     const QString needle = query.trimmed().toLower();
     std::vector<const OrderedJson*> hits;
     for (const OrderedJson* m : ContentService::instance().catalog().monstersFor("dnd5e-2014")) {
-        if (needle.isEmpty() || qsText(m->value("name", std::string())).toLower().contains(needle)) hits.push_back(m);
+        if (needle.isEmpty() || qsText(textMember(*m, "name")).toLower().contains(needle)) hits.push_back(m);
     }
     std::stable_sort(hits.begin(), hits.end(), [](const OrderedJson* a, const OrderedJson* b) {
         const double ca = a->contains("cr") && (*a)["cr"].is_number() ? (*a)["cr"].get<double>() : 0;
         const double cb = b->contains("cr") && (*b)["cr"].is_number() ? (*b)["cr"].get<double>() : 0;
-        return ca != cb ? ca < cb : a->value("name", std::string()) < b->value("name", std::string());
+        return ca != cb ? ca < cb : textMember(*a, "name") < textMember(*b, "name");
     });
     for (const OrderedJson* m : hits) {
         if (out.size() >= 60) break;
         QVariantMap row;
-        row["id"] = qsText(m->value("id", std::string()));
-        row["name"] = qsText(m->value("name", std::string()));
+        row["id"] = qsText(textMember(*m, "id"));
+        row["name"] = qsText(textMember(*m, "name"));
         const double cr = m->contains("cr") && (*m)["cr"].is_number() ? (*m)["cr"].get<double>() : 0;
         row["cr"] = QStringLiteral("CR ") + challengeLabel(cr);
-        row["info"] = qsText(m->value("size", std::string())) + QLatin1Char(' ') + qsText(m->value("type", std::string()));
-        const int hp = m->contains("hp") && (*m)["hp"].is_object() ? (*m)["hp"].value("average", 0) : 0;
-        const int ac = m->contains("ac") && (*m)["ac"].is_object() ? (*m)["ac"].value("value", 0) : 0;
+        row["info"] = qsText(textMember(*m, "size")) + QLatin1Char(' ') + qsText(textMember(*m, "type"));
+        const int hp = m->contains("hp") && (*m)["hp"].is_object() ? intMember((*m)["hp"], "average") : 0;
+        const int ac = m->contains("ac") && (*m)["ac"].is_object() ? intMember((*m)["ac"], "value") : 0;
         row["stats"] = QStringLiteral("AC %1, %2 HP").arg(ac).arg(hp);
         out << row;
     }

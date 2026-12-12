@@ -115,11 +115,11 @@ TEST_CASE("one wheel notch moves each step of the Builder a whole step", "[app][
     App app(QUrl(), QStringLiteral("builder"));
     app.window->resize(1200, 700);   // a laptop-sized window, where the steps do scroll
     app.window->installEventFilter(new WheelScroll(app.window, 120));
-    QQuickItem* page = app.wait("builderPage");
+    QObject* flow = builderFlow(app);
     QStringList slow;
     int checked = 0;
     for (const char* step : {"basics", "species", "class", "background", "scores", "equipment"}) {
-        page->setProperty("stepId", QString::fromLatin1(step));
+        flow->setProperty("stepId", QString::fromLatin1(step));
         pump(300);
         for (const QString& s : slowAreas(app, &checked)) slow << QString::fromLatin1(step) + ": " + s;
     }

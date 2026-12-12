@@ -53,6 +53,7 @@
 #include "core/ruleset/dnd5e/rules/Simulate.h"
 #include "core/ruleset/dnd5e/rules/Background.h"
 #include "core/ruleset/dnd5e/rules/Companion.h"
+#include "core/ruleset/dnd5e/rules/WeaponMastery.h"
 #include "ui/RulesetService.h"
 #include "core/ruleset/dnd5e/rules/Overrides.h"
 #include "core/ruleset/dnd5e/rules/StateRules.h"
@@ -278,3 +279,13 @@ inline QVariantList tagsOfFeature(const QString& text) {
 
 }   // namespace
 }   // namespace grimoire
+
+// the Builder's spec ({name, rulesetId, classId, raceId, backgroundId, level, subclassId, subraceId, stats, scoreMethod, extraClasses, hpRolls}) as core takes it,
+// under a new id (CharacterCreation.cpp)
+grimoire::CharacterSpec creationSpecFrom(const QVariantMap& values);
+
+// a number of the derived values that a character may not have (a spell save DC without spellcasting): the number, or no value
+inline QVariant optionalNumberIn(const grimoire::OrderedJson& derived, const char* key) {
+    const auto it = derived.find(key);
+    return (it != derived.end() && it->is_number()) ? QVariant(static_cast<int>(it->get<double>())) : QVariant();
+}

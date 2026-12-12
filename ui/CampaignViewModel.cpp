@@ -12,6 +12,7 @@
 #include "core/ruleset/dnd5e/live/Encounter.h"
 #include "core/ruleset/dnd5e/live/PreparedFight.h"
 #include "core/storage/CharacterStore.h"
+#include "core/io/JsonParse.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -36,7 +37,7 @@ QString whenText(int64_t seconds) {
 
 OrderedJson toJson(const QVariantMap& map) {
     const QByteArray bytes = QJsonDocument::fromVariant(map).toJson(QJsonDocument::Compact);
-    return OrderedJson::parse(bytes.toStdString());
+    return grimoire::parseJson(bytes.toStdString());
 }
 
 QVariantMap toMap(const OrderedJson& json) { return QJsonDocument::fromJson(QByteArray::fromStdString(json.dump())).toVariant().toMap(); }
@@ -44,6 +45,7 @@ QVariantMap toMap(const OrderedJson& json) { return QJsonDocument::fromJson(QByt
 } // namespace
 
 CampaignViewModel::CampaignViewModel(QObject* parent) : QObject(parent) {
+    connect(this, &CampaignViewModel::changed, this, &CampaignViewModel::textsChanged);
     try {
         const QString override = qEnvironmentVariable("GRIMOIRE_CHARACTER_DB");
         const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
@@ -67,7 +69,7 @@ void CampaignViewModel::load() {
     QFile in(path);
     if (!in.open(QIODevice::ReadOnly)) return;
     try {
-        book_ = CampaignBook::fromJson(OrderedJson::parse(in.readAll().toStdString()));
+        book_ = CampaignBook::fromJson(grimoire::parseJson(in.readAll().toStdString()));
     } catch (const std::exception&) {
         // unreadable: start empty, but put the file aside first. The next save writes this path, and would otherwise write over the only copy there is.
         book_ = CampaignBook();
@@ -184,12 +186,12 @@ QVariantList CampaignViewModel::encounterMonsters(const QString& campaignId, con
     for (const auto& m : fightMonsters(fight->data)) {
         const OrderedJson* record = nullptr;
         for (const OrderedJson* r : library)
-            if (r->value("id", std::string()) == m.monsterId) {
+            if (textMember(*r, "id") == m.monsterId) {
                 record = r;
                 break;
             }
         out << QVariantMap{{"monsterId", qs(m.monsterId)},
-                           {"name", record ? qs(record->value("name", m.monsterId)) : qs(m.monsterId)},
+                           {"name", record ? qs(textMember(*record, "name", m.monsterId)) : qs(m.monsterId)},
                            {"count", m.count},
                            {"installed", record != nullptr},
                            {"wave", qs(m.wave)}};
@@ -277,8 +279,6 @@ void CampaignViewModel::rebuild() {
     if (c) {
         selected_["id"] = qs(c->id);
         selected_["name"] = qs(c->name);
-        selected_["description"] = qs(c->description);
-        selected_["notes"] = qs(c->notes);
         QVariantList party;
         const auto kept = characters_ ? characters_->list() : std::vector<StoredCharacterSummary>();
         for (const auto& id : c->party) {
@@ -359,7 +359,8 @@ void CampaignViewModel::rebuild() {
 
 QString CampaignViewModel::createCampaign(const QString& name) {
     const std::string id = book_.create(name.toStdString(), now());
-    book_.setDmDevice(id, deviceidentity::deviceId().toStdString(), now());   // made here: this device is its DM, as on the phone
+    // made here: this device is its DM, as on the phone, and its key lets a room seat it on proof
+    book_.setDmDevice(id, deviceidentity::deviceId().toStdString(), deviceidentity::publicKeyText().toStdString(), now());
     selectedId_ = qs(id);
     message_.clear();
     save();
@@ -382,13 +383,25 @@ void CampaignViewModel::rename(const QString& id, const QString& name) {
     }
 }
 
+QString CampaignViewModel::selectedDescription() const {
+    const Campaign* c = book_.find(selectedId_.toStdString());
+    return c ? qs(c->description) : QString();
+}
+
+QString CampaignViewModel::selectedNotes() const {
+    const Campaign* c = book_.find(selectedId_.toStdString());
+    return c ? qs(c->notes) : QString();
+}
+
 void CampaignViewModel::setDescription(const QString& id, const QString& text) {
-    if (book_.setDescription(id.toStdString(), text.toStdString(), now())) save();   // no rebuild: the field is being typed in
+    if (!book_.setDescription(id.toStdString(), text.toStdString(), now())) return;
+    save();
+    emit textsChanged();   // no rebuild: the field is being typed in
 }
 
 namespace {
 QSettings& prepSettings() {
-    static QSettings s(QStringLiteral("Grimoire"), QStringLiteral("Grimoire"));
+    static QSettings s;
     return s;
 }
 }   // namespace
@@ -445,15 +458,22 @@ QString CampaignViewModel::dmDeviceOf(const QString& id) const {
     return c ? qs(c->dmDeviceId) : QString();
 }
 
-void CampaignViewModel::setDmDevice(const QString& id, const QString& deviceId) {
-    if (deviceId.isEmpty() || dmDeviceOf(id) == deviceId) return;
-    if (book_.setDmDevice(id.toStdString(), deviceId.toStdString(), now())) save();
+QString CampaignViewModel::dmDeviceKeyOf(const QString& id) const {
+    const Campaign* c = book_.find(id.toStdString());
+    return c ? qs(c->dmDeviceKey) : QString();
+}
+
+void CampaignViewModel::setDmDevice(const QString& id, const QString& deviceId, const QString& deviceKey) {
+    if (deviceId.isEmpty() || (dmDeviceOf(id) == deviceId && dmDeviceKeyOf(id) == deviceKey)) return;
+    if (book_.setDmDevice(id.toStdString(), deviceId.toStdString(), deviceKey.toStdString(), now())) save();
 }
 
 bool CampaignViewModel::hasExportedPrep(const QString& id) const { return !prepSettings().value(QStringLiteral("prep/file/") + id).toString().isEmpty(); }
 
 void CampaignViewModel::setNotes(const QString& id, const QString& text) {
-    if (book_.setNotes(id.toStdString(), text.toStdString(), now())) save();
+    if (!book_.setNotes(id.toStdString(), text.toStdString(), now())) return;
+    save();
+    emit textsChanged();
 }
 
 QString CampaignViewModel::rulesetNoticeFor(const std::string& campaignId, const std::string& characterId) const {
@@ -591,15 +611,19 @@ QString CampaignViewModel::joinOrCreate(const QString& characterId, const QStrin
     return id;
 }
 
+namespace {
+// the fight on the Live play page, or null when it has no one in it
+OrderedJson fightInTracker() {
+    OrderedJson fight = grimoire::tryParseJson(LiveSession::instance().current().toStdString());
+    return arrayOrEmpty(fight, "combatants").empty() ? OrderedJson() : fight;
+}
+}   // namespace
+
+bool CampaignViewModel::fightInProgress() const { return !fightInTracker().is_null(); }
+
 void CampaignViewModel::saveCurrentEncounter(const QString& id, const QString& name) {
-    const QString json = LiveSession::instance().current();
-    OrderedJson fight;
-    try {
-        fight = OrderedJson::parse(json.toStdString());
-    } catch (const std::exception&) {
-        fight = nullptr;
-    }
-    if (!fight.is_object() || !fight.contains("combatants") || !fight["combatants"].is_array() || fight["combatants"].empty()) {
+    const OrderedJson fight = fightInTracker();
+    if (fight.is_null()) {
         message_ = QStringLiteral("There is no fight in progress to put aside. Add combatants on the Live play page first.");
         emit changed();
         return;

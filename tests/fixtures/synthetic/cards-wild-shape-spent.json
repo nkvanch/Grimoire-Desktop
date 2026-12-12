@@ -1043,6 +1043,265 @@
               "label": "Warhorse (CR 1/2, Large)",
               "description": "AC 11 · HP 19 · 60 ft. · Hooves 2d6+4",
               "transformFormId": "warhorse"
+            },
+            {
+              "id": "form:bat",
+              "label": "Bat (CR 0, Tiny)",
+              "description": "AC 12 · HP 1 · 5 ft., fly 30 · Bite 1",
+              "transformFormId": "bat",
+              "overruleReason": "A flying speed needs Druid level 8."
+            },
+            {
+              "id": "form:eagle",
+              "label": "Eagle (CR 0, Small)",
+              "description": "AC 12 · HP 3 · 10 ft., fly 60 · Talons 1d4+2",
+              "transformFormId": "eagle",
+              "overruleReason": "A flying speed needs Druid level 8."
+            },
+            {
+              "id": "form:hawk",
+              "label": "Hawk (CR 0, Tiny)",
+              "description": "AC 13 · HP 1 · 10 ft., fly 60 · Talons 1",
+              "transformFormId": "hawk",
+              "overruleReason": "A flying speed needs Druid level 8."
+            },
+            {
+              "id": "form:owl",
+              "label": "Owl (CR 0, Tiny)",
+              "description": "AC 11 · HP 1 · 5 ft., fly 60 · Talons 1",
+              "transformFormId": "owl",
+              "overruleReason": "A flying speed needs Druid level 8."
+            },
+            {
+              "id": "form:raven",
+              "label": "Raven (CR 0, Tiny)",
+              "description": "AC 12 · HP 1 · 10 ft., fly 50 · Beak 1",
+              "transformFormId": "raven",
+              "overruleReason": "A flying speed needs Druid level 8."
+            },
+            {
+              "id": "form:vulture",
+              "label": "Vulture (CR 0, Medium)",
+              "description": "AC 10 · HP 5 · 10 ft., fly 50 · Beak 1d4",
+              "transformFormId": "vulture",
+              "overruleReason": "A flying speed needs Druid level 8."
+            },
+            {
+              "id": "form:blood_hawk",
+              "label": "Blood Hawk (CR 1/8, Small)",
+              "description": "AC 12 · HP 7 · 10 ft., fly 60 · Beak 1d4+2",
+              "transformFormId": "blood_hawk",
+              "overruleReason": "A flying speed needs Druid level 8."
+            },
+            {
+              "id": "form:flying_snake",
+              "label": "Flying Snake (CR 1/8, Tiny)",
+              "description": "AC 14 · HP 5 · 30 ft., swim 30, fly 60 · Bite 1",
+              "transformFormId": "flying_snake",
+              "overruleReason": "A flying speed needs Druid level 8."
+            },
+            {
+              "id": "form:stirge",
+              "label": "Stirge (CR 1/8, Tiny)",
+              "description": "AC 14 · HP 2 · 10 ft., fly 40 · Blood Drain 1d4+3",
+              "transformFormId": "stirge",
+              "overruleReason": "A flying speed needs Druid level 8."
+            },
+            {
+              "id": "form:giant_bat",
+              "label": "Giant Bat (CR 1/4, Large)",
+              "description": "AC 13 · HP 22 · 10 ft., fly 60 · Bite 1d6+2",
+              "transformFormId": "giant_bat",
+              "overruleReason": "A flying speed needs Druid level 8."
+            },
+            {
+              "id": "form:giant_owl",
+              "label": "Giant Owl (CR 1/4, Large)",
+              "description": "AC 12 · HP 19 · 5 ft., fly 60 · Talons 2d6+1",
+              "transformFormId": "giant_owl",
+              "overruleReason": "A flying speed needs Druid level 8."
+            },
+            {
+              "id": "form:giant_wasp",
+              "label": "Giant Wasp (CR 1/2, Medium)",
+              "description": "AC 12 · HP 13 · 10 ft., fly 50 · Sting 1d6+2",
+              "transformFormId": "giant_wasp",
+              "overruleReason": "A flying speed needs Druid level 8."
+            },
+            {
+              "id": "form:brown_bear",
+              "label": "Brown Bear (CR 1, Large)",
+              "description": "AC 11 · HP 34 · 40 ft., climb 30 · Bite 1d8+4, Claws 2d6+4",
+              "transformFormId": "brown_bear",
+              "overruleReason": "CR 1 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:dire_wolf",
+              "label": "Dire Wolf (CR 1, Large)",
+              "description": "AC 14 · HP 37 · 50 ft. · Bite 2d6+3",
+              "transformFormId": "dire_wolf",
+              "overruleReason": "CR 1 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:giant_eagle",
+              "label": "Giant Eagle (CR 1, Large)",
+              "description": "AC 13 · HP 26 · 10 ft., fly 80 · Beak 1d6+3, Talons 2d6+3",
+              "transformFormId": "giant_eagle",
+              "overruleReason": "CR 1 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:giant_hyena",
+              "label": "Giant Hyena (CR 1, Large)",
+              "description": "AC 12 · HP 45 · 50 ft. · Bite 2d6+3",
+              "transformFormId": "giant_hyena",
+              "overruleReason": "CR 1 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:giant_octopus",
+              "label": "Giant Octopus (CR 1, Large)",
+              "description": "AC 11 · HP 52 · 10 ft., swim 60 · Tentacles 2d6+3",
+              "transformFormId": "giant_octopus",
+              "overruleReason": "CR 1 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:giant_spider",
+              "label": "Giant Spider (CR 1, Large)",
+              "description": "AC 14 · HP 26 · 30 ft., climb 30 · Bite 1d8+3",
+              "transformFormId": "giant_spider",
+              "overruleReason": "CR 1 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:giant_toad",
+              "label": "Giant Toad (CR 1, Large)",
+              "description": "AC 11 · HP 39 · 20 ft., swim 40 · Bite 1d10+2",
+              "transformFormId": "giant_toad",
+              "overruleReason": "CR 1 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:giant_vulture",
+              "label": "Giant Vulture (CR 1, Large)",
+              "description": "AC 10 · HP 22 · 10 ft., fly 60 · Beak 2d4+2, Talons 2d6+2",
+              "transformFormId": "giant_vulture",
+              "overruleReason": "CR 1 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:lion",
+              "label": "Lion (CR 1, Large)",
+              "description": "AC 12 · HP 26 · 50 ft. · Bite 1d8+3, Claw 1d6+3",
+              "transformFormId": "lion",
+              "overruleReason": "CR 1 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:tiger",
+              "label": "Tiger (CR 1, Large)",
+              "description": "AC 12 · HP 37 · 40 ft. · Bite 1d10+3, Claw 1d8+3",
+              "transformFormId": "tiger",
+              "overruleReason": "CR 1 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:giant_boar",
+              "label": "Giant Boar (CR 2, Large)",
+              "description": "AC 12 · HP 42 · 40 ft. · Tusk 2d6+3",
+              "transformFormId": "giant_boar",
+              "overruleReason": "CR 2 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:giant_constrictor_snake",
+              "label": "Giant Constrictor Snake (CR 2, Huge)",
+              "description": "AC 12 · HP 60 · 30 ft., swim 30 · Bite 2d6+4, Constrict 2d8+4",
+              "transformFormId": "giant_constrictor_snake",
+              "overruleReason": "CR 2 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:giant_elk",
+              "label": "Giant Elk (CR 2, Huge)",
+              "description": "AC 14 · HP 42 · 60 ft. · Ram 2d6+4, Hooves 4d8+4",
+              "transformFormId": "giant_elk",
+              "overruleReason": "CR 2 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:hunter_shark",
+              "label": "Hunter Shark (CR 2, Large)",
+              "description": "AC 12 · HP 45 · 0 ft., swim 40 · Bite 2d8+4",
+              "transformFormId": "hunter_shark",
+              "overruleReason": "CR 2 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:plesiosaurus",
+              "label": "Plesiosaurus (CR 2, Large)",
+              "description": "AC 13 · HP 68 · 20 ft., swim 40 · Bite 3d6+4",
+              "transformFormId": "plesiosaurus",
+              "overruleReason": "CR 2 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:polar_bear",
+              "label": "Polar Bear (CR 2, Large)",
+              "description": "AC 12 · HP 42 · 40 ft., swim 30 · Bite 1d8+5, Claws 2d6+5",
+              "transformFormId": "polar_bear",
+              "overruleReason": "CR 2 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:rhinoceros",
+              "label": "Rhinoceros (CR 2, Large)",
+              "description": "AC 11 · HP 45 · 40 ft. · Gore 2d8+5",
+              "transformFormId": "rhinoceros",
+              "overruleReason": "CR 2 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:saber_toothed_tiger",
+              "label": "Saber-Toothed Tiger (CR 2, Large)",
+              "description": "AC 12 · HP 52 · 40 ft. · Bite 1d10+5, Claw 2d6+5",
+              "transformFormId": "saber_toothed_tiger",
+              "overruleReason": "CR 2 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:giant_scorpion",
+              "label": "Giant Scorpion (CR 3, Large)",
+              "description": "AC 15 · HP 52 · 40 ft. · Claw 1d8+2, Sting 1d10+2",
+              "transformFormId": "giant_scorpion",
+              "overruleReason": "CR 3 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:killer_whale",
+              "label": "Killer Whale (CR 3, Huge)",
+              "description": "AC 12 · HP 90 · 0 ft., swim 60 · Bite 5d6+4",
+              "transformFormId": "killer_whale",
+              "overruleReason": "CR 3 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:elephant",
+              "label": "Elephant (CR 4, Huge)",
+              "description": "AC 12 · HP 76 · 40 ft. · Gore 3d8+6, Stomp 3d10+6",
+              "transformFormId": "elephant",
+              "overruleReason": "CR 4 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:giant_crocodile",
+              "label": "Giant Crocodile (CR 5, Huge)",
+              "description": "AC 14 · HP 85 · 30 ft., swim 50 · Bite 3d10+5, Tail 2d8+5",
+              "transformFormId": "giant_crocodile",
+              "overruleReason": "CR 5 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:giant_shark",
+              "label": "Giant Shark (CR 5, Huge)",
+              "description": "AC 13 · HP 126 · 0 ft., swim 50 · Bite 3d10+6",
+              "transformFormId": "giant_shark",
+              "overruleReason": "CR 5 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:triceratops",
+              "label": "Triceratops (CR 5, Huge)",
+              "description": "AC 13 · HP 95 · 50 ft. · Gore 4d8+6, Stomp 3d10+6",
+              "transformFormId": "triceratops",
+              "overruleReason": "CR 5 is over your limit of CR 1/2."
+            },
+            {
+              "id": "form:mammoth",
+              "label": "Mammoth (CR 6, Huge)",
+              "description": "AC 13 · HP 126 · 40 ft. · Gore 4d8+7, Stomp 4d10+7",
+              "transformFormId": "mammoth",
+              "overruleReason": "CR 6 is over your limit of CR 1/2."
             }
           ]
         },

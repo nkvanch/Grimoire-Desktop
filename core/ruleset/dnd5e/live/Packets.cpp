@@ -18,6 +18,8 @@ const std::map<std::string, int>& packetFormatsThisAppReads() {
         {"prep", 1},              // a session prep sealed to this device (decision 3, CONTRACTS.md)
         {"replica", 1},           // the room as a co-host keeps it, to take over (decision 2)
         {"cohost", 1},            // the co-host's part: ready, unready, and the takeover (decision 2)
+        {"dm_challenge", 1},      // the campaign's DM device asked to prove its key (CONTRACTS.md "The campaign's DM device")
+        {"dm_answer", 1},         // and its answer, which a room reads
     };
     return formats;
 }

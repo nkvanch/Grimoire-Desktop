@@ -53,7 +53,7 @@ C.Popup {
         draftBonusFeatEveryLevel = false
         draftMaxAbilityScore = "20"
         const defaults = {}
-        for (const def of (character ? character.houseRuleCatalog() : [])) defaults[def.key] = def.default
+        for (const def of (character ? character.rules.houseRuleCatalog() : [])) defaults[def.key] = def.default
         draftCustomRules = defaults
         draftHistory = []
         editing = true
@@ -71,7 +71,7 @@ C.Popup {
         draftBonusFeatEveryLevel = row.bonusFeatEveryLevel
         draftMaxAbilityScore = row.maxAbilityScore === undefined || row.maxAbilityScore === null ? "" : String(row.maxAbilityScore)
         const defaults = {}
-        for (const def of (character ? character.houseRuleCatalog() : [])) defaults[def.key] = def.default
+        for (const def of (character ? character.rules.houseRuleCatalog() : [])) defaults[def.key] = def.default
         draftCustomRules = Object.assign(defaults, row.customRules || {})
         draftHistory = row.changes || []
         editing = true
@@ -98,7 +98,7 @@ C.Popup {
                 bonusFeatEveryLevel: draftBonusFeatEveryLevel,
             }),
         }
-        const result = character.saveRuleProfile(editingId, draft)
+        const result = character.rules.saveRuleProfile(editingId, draft)
         if (!result.ok) return
         editing = false
         saved(result.id)
@@ -119,20 +119,20 @@ C.Popup {
                 visible: !ruleProfileDialog.editing
                 Layout.fillWidth: true
                 spacing: Theme.space6
-                Text { text: "Rules"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
+                Text { textFormat: Text.PlainText; text: "Rules"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
                 Label {
                     text: "A named bundle of house rules this character can follow. Editing a saved profile changes every character using it."
                     color: Theme.dim; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; Layout.fillWidth: true
                 }
                 Repeater {
-                    model: ruleProfileDialog.character ? ruleProfileDialog.character.ruleProfiles() : []
+                    model: ruleProfileDialog.character ? ruleProfileDialog.character.rules.ruleProfiles() : []
                     delegate: Rectangle {
                         id: profileRow
                         required property var modelData
                         Layout.fillWidth: true
                         Layout.preferredHeight: 56
                         radius: Theme.radiusXl
-                        color: modelData.active ? Qt.rgba(0.84, 0.65, 0.31, 0.10) : Theme.surface
+                        color: modelData.active ? Qt.alpha(Theme.gold, 0.10) : Theme.surface
                         border.color: modelData.active ? Theme.goldDim : Theme.border
                         opacity: modelData.compatible ? 1.0 : 0.5
                         RowLayout {
@@ -152,20 +152,20 @@ C.Popup {
                             PushButton {
                                 text: profileRow.modelData.active ? "Selected" : "Select"
                                 enabled: !profileRow.modelData.active && profileRow.modelData.compatible
-                                onClicked: ruleProfileDialog.character.selectRuleProfile(profileRow.modelData.id)
+                                onClicked: ruleProfileDialog.character.rules.selectRuleProfile(profileRow.modelData.id)
                             }
                             PushButton { visible: !profileRow.modelData.preset; text: "Edit"; onClicked: ruleProfileDialog.openEdit(profileRow.modelData) }
                             PushButton {
                                 visible: !profileRow.modelData.preset
                                 text: "Delete"
-                                onClicked: ruleProfileDialog.character.deleteRuleProfile(profileRow.modelData.id)
+                                onClicked: ruleProfileDialog.character.rules.deleteRuleProfile(profileRow.modelData.id)
                             }
                         }
                     }
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    PushButton { text: "Use device default"; onClicked: ruleProfileDialog.character.selectRuleProfile("") }
+                    PushButton { text: "Use device default"; onClicked: ruleProfileDialog.character.rules.selectRuleProfile("") }
                     Item { Layout.fillWidth: true }
                     PushButton { text: "+ New profile…"; primary: true; onClicked: ruleProfileDialog.openNew() }
                 }
@@ -178,6 +178,7 @@ C.Popup {
                 Layout.fillWidth: true
                 spacing: Theme.space6
                 Text {
+                    textFormat: Text.PlainText
                     text: ruleProfileDialog.editingId.length > 0 ? "Edit rule profile" : "New rule profile"
                     color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold
                 }
@@ -212,7 +213,7 @@ C.Popup {
                 Label { text: "OTHER HOUSE RULES — stored, not yet enforced on desktop"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; wrapMode: Text.Wrap; Layout.fillWidth: true }
 
                 Repeater {
-                    model: ruleProfileDialog.character ? ruleProfileDialog.character.houseRuleCatalog() : []
+                    model: ruleProfileDialog.character ? ruleProfileDialog.character.rules.houseRuleCatalog() : []
                     delegate: ColumnLayout {
                         id: ruleRow
                         required property var modelData

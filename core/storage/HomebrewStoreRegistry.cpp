@@ -28,10 +28,14 @@ std::vector<std::string> HomebrewStoreRegistry::usedBy(const std::string& type, 
 void HomebrewStoreRegistry::recordPackage(const std::string& id, const std::string& name, const OrderedJson& itemRefs, const std::string& packageVersion,
                                           const std::string& author) {
     if (id.empty()) return;   // a parsed pack with no packageId has nothing to key the registry row by
-    // the same package arriving again (an update, or a second copy): what it owned before it still owns, and what it brings now is added
+    // the same package arriving again (an update, or a second copy) is the same id by the same author: what it owned before it still owns, and what it
+    // brings now is added. shortcut: "Update it" on another author's file (asked, with a warning) is kept under that author's row; the records it
+    // replaced stay listed under the first one's too, so removing either removes them. A choice the review passes on would end that.
+    const std::vector<InstalledPackage> installed = store_.listInstalledPackages();
+    const std::string row = packageRowId(installed, id, author);
     OrderedJson merged = itemRefs;
-    for (const auto& old : store_.listInstalledPackages()) {
-        if (old.id != id) continue;
+    for (const auto& old : installed) {
+        if (old.id != row) continue;
         for (const auto& ref : old.itemRefs) {
             if (!ref.is_object() || !ref.contains("type") || !ref.contains("id")) continue;
             bool there = false;
@@ -41,7 +45,7 @@ void HomebrewStoreRegistry::recordPackage(const std::string& id, const std::stri
         }
         break;
     }
-    store_.recordInstalledPackage(id, name, merged, packageVersion, author);
+    store_.recordInstalledPackage(row, name, merged, packageVersion, author);
 }
 
 } // namespace grimoire

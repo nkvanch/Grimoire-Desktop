@@ -2,6 +2,7 @@
 #include "core/io/JsonMembers.h"
 
 #include "core/ruleset/dnd5e/rules/Rest.h"
+#include "core/io/JsonParse.h"
 
 namespace grimoire {
 
@@ -118,7 +119,7 @@ ExplorationNotes explorationNotesOf(const OrderedJson& entity) {
     if (!entity.contains("explorationNotes") || !entity["explorationNotes"].is_string()) return out;
     const std::string text = entity["explorationNotes"].get<std::string>();
     if (text.empty()) return out;
-    const OrderedJson parsed = OrderedJson::parse(text, nullptr, false);
+    const OrderedJson parsed = tryParseJson(text);
     if (!parsed.is_object()) {
         out.scratch = text;
         return out;

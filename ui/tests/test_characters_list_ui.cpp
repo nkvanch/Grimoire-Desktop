@@ -35,8 +35,8 @@ TEST_CASE("the characters list can be searched, sorted and filtered, and says wh
     App app(QUrl(), QStringLiteral("characters"));
     auto* vm = qobject_cast<CharacterViewModel*>(app.findAny(QStringLiteral("characterSheet"))->property("viewModel").value<QObject*>());
     REQUIRE(vm != nullptr);
-    REQUIRE(vm->createNew(specOf("Brakka", "fighter", "dwarf", 3)).isEmpty());
-    REQUIRE(vm->createNew(specOf("Aelin", "wizard", "elf", 1)).isEmpty());
+    REQUIRE(vm->creation()->createNew(specOf("Brakka", "fighter", "dwarf", 3)).isEmpty());
+    REQUIRE(vm->creation()->createNew(specOf("Aelin", "wizard", "elf", 1)).isEmpty());
     pump(300);
     REQUIRE(shownNames(app).size() == 2);
 

@@ -79,17 +79,6 @@ TEST_CASE("a part left out takes its default", "[dm-side]") {
     CHECK(side->payloadFormat == 1);
 }
 
-TEST_CASE("a player sees a thing with its hidden fields taken out and its banded ones as a word", "[dm-side]") {
-    const DmSide side = DmSide::d20Template();
-    const OrderedJson ogre = {{"name", "Ogre"}, {"hp", 15}, {"maxHp", 30}, {"ac", 11}, {"initBonus", -1}, {"note", "angry"}};
-    const OrderedJson seen = playersView(ogre, "combatant", side);
-    CHECK(seen == OrderedJson{{"name", "Ogre"}, {"hp", "bloodied"}, {"note", "angry"}});   // half of 30 is bloodied; ac, initBonus and maxHp gone
-    CHECK(playersView({{"hp", 16}, {"maxHp", 30}}, "combatant", side)["hp"] == "healthy");
-    CHECK(playersView({{"hp", 0}, {"maxHp", 30}}, "combatant", side)["hp"] == "down");
-    CHECK_FALSE(playersView({{"hp", 7}}, "combatant", side).contains("hp"));   // no maximum to compare with: left out, not guessed
-    CHECK(playersView(ogre, "reward", side) == ogre);   // a kind the side does not declare is shown as it is
-}
-
 TEST_CASE("a ruleset declaration carries its DM side, and a malformed one refuses the declaration", "[dm-side]") {
     OrderedJson decl = {{"id", "mygame"}, {"label", "My game"}, {"gameId", "mygame"}, {"dmSide", DmSide::d20Template().toJson()}};
     const auto parsed = RulesetDeclaration::fromJson(decl);

@@ -2,7 +2,9 @@
 // back, and make a simple custom item, as the phone app's equipment step does.
 #include "ui/tests/AppHarness.h"
 
+#include "core/storage/HomebrewLibrary.h"
 #include "ui/CharacterViewModel.h"
+#include "ui/ContentService.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,26 +16,26 @@ namespace {
 
 struct Builder {
     App app{QUrl(), QStringLiteral("builder")};
-    QQuickItem* page = nullptr;
+    QObject* flow = nullptr;
     CharacterViewModel* character = nullptr;
     Builder() {
-        page = app.wait("builderPage");
-        character = qobject_cast<CharacterViewModel*>(page->property("character").value<QObject*>());
+        flow = builderFlow(app);
+        character = qobject_cast<CharacterViewModel*>(flow->property("character").value<QObject*>());
         REQUIRE(character != nullptr);
-        page->setProperty("raceId", "human");
-        page->setProperty("backgroundId", "acolyte");
-        REQUIRE(QMetaObject::invokeMethod(page, "pickClass", Q_ARG(QVariant, QStringLiteral("fighter"))));
-        page->setProperty("charName", "Gear");
+        flow->setProperty("raceId", "human");
+        flow->setProperty("backgroundId", "acolyte");
+        REQUIRE(QMetaObject::invokeMethod(flow, "pickClass", Q_ARG(QVariant, QStringLiteral("fighter"))));
+        flow->setProperty("charName", "Gear");
         pump(200);
-        REQUIRE(QMetaObject::invokeMethod(page, "goTo", Q_ARG(QVariant, QStringLiteral("equipment"))));
+        REQUIRE(QMetaObject::invokeMethod(flow, "goTo", Q_ARG(QVariant, QStringLiteral("equipment"))));
         pump(300);
     }
     QVariantMap rowOf(const QString& id) const {
-        for (const QVariant& r : character->choicesOf("equipment"))
+        for (const QVariant& r : character->progression()->choicesOf("equipment"))
             if (r.toMap().value("id").toString() == id) return r.toMap();
         return QVariantMap();
     }
-    QString firstEquipmentId() const { return character->choicesOf("equipment").first().toMap().value("id").toString(); }
+    QString firstEquipmentId() const { return character->progression()->choicesOf("equipment").first().toMap().value("id").toString(); }
 };
 
 } // namespace
@@ -60,22 +62,22 @@ TEST_CASE("a choice that was made is changed by taking it back and choosing agai
     const QString id = b.firstEquipmentId();
     // choose its first option in place (since 2026-11-18 the first is the 2014 Acolyte kit, whose one option is "kit", not the fighter armor)
     QVariantList options;
-    for (const QVariant& c : b.character->pendingChoices())
+    for (const QVariant& c : b.character->progression()->pendingChoices())
         if (c.toMap().value("id").toString() == id) options = c.toMap().value("options").toList();
     REQUIRE_FALSE(options.isEmpty());
-    b.character->resolvePending(id, QStringLiteral("pick"), QStringList{options.first().toMap().value("id").toString()});
+    b.character->progression()->resolvePending(id, QStringLiteral("pick"), QStringList{options.first().toMap().value("id").toString()});
     pump(200);
     REQUIRE(b.rowOf(id).value("resolved").toBool());
-    const int carried = b.character->additionalEquipment().size();   // not extra gear
+    const int carried = b.character->bag()->additionalEquipment().size();   // not extra gear
     b.app.click(QStringLiteral("equipChange_") + id);
     CHECK_FALSE(b.rowOf(id).value("resolved").toBool());
-    CHECK(b.character->additionalEquipment().size() == carried);
+    CHECK(b.character->bag()->additionalEquipment().size() == carried);
 }
 
 TEST_CASE("every equipment choice still waiting can be given up at once from the Builder's step", "[app][builder][cre-10]") {
     Builder b;
     b.app.click(QStringLiteral("equipSkipRemaining"));
-    for (const QVariant& r : b.character->choicesOf("equipment")) CHECK(r.toMap().value("resolved").toBool());
+    for (const QVariant& r : b.character->progression()->choicesOf("equipment")) CHECK(r.toMap().value("resolved").toBool());
     CHECK_FALSE(b.app.shown(QStringLiteral("equipSkipRemaining")));   // nothing left to give up
 }
 
@@ -91,11 +93,11 @@ TEST_CASE("extra gear is listed under the equipment and can be taken back", "[ap
 
     QQuickItem* list = b.app.wait(QStringLiteral("additionalEquipment"));
     CHECK(b.app.findText(QStringLiteral("Dagger"), list) != nullptr);
-    CHECK(b.character->additionalEquipment().size() == 1);
+    CHECK(b.character->bag()->additionalEquipment().size() == 1);
 
     b.app.clickIn(QStringLiteral("additionalEquipment"), QStringLiteral("Remove"));
     pump(250);
-    CHECK(b.character->additionalEquipment().isEmpty());
+    CHECK(b.character->bag()->additionalEquipment().isEmpty());
     CHECK_FALSE(b.app.shown(QStringLiteral("additionalEquipment")));
 }
 
@@ -114,12 +116,34 @@ TEST_CASE("a simple custom item is made in the step and added as extra gear", "[
     b.app.click(QStringLiteral("customItemCreate"));
     pump(300);
 
-    const QVariantList extras = b.character->additionalEquipment();
+    const QVariantList extras = b.character->bag()->additionalEquipment();
     REQUIRE(extras.size() == 1);
     CHECK(extras[0].toMap().value("name").toString() == QStringLiteral("CRE10 Brass Lantern"));
     CHECK(extras[0].toMap().value("itemId").toString().startsWith(QStringLiteral("hb_cre10_brass_lantern_")));
     CHECK_FALSE(b.app.shown(QStringLiteral("customItemName")));   // the dialog closed
     b.app.wait(QStringLiteral("additionalEquipment"));
+}
+
+TEST_CASE("a second simple custom item starts empty, with none of the first one's text", "[app][builder][cre-10]") {
+    Builder b;
+    const auto make = [&](const QString& name, const QString& properties, const QString& description) {
+        b.app.click(QStringLiteral("equipCustomItem"));
+        b.app.wait(QStringLiteral("customItemName"));
+        b.app.type(QStringLiteral("customItemName"), name);
+        if (!properties.isEmpty()) b.app.type(QStringLiteral("customItemProperties"), properties);
+        if (!description.isEmpty()) b.app.type(QStringLiteral("customItemDescription"), description);
+        b.app.click(QStringLiteral("customItemCreate"));
+        pump(300);
+    };
+    make(QStringLiteral("Audit Rope"), QStringLiteral("fragile"), QStringLiteral("Fifty feet."));
+    make(QStringLiteral("Audit Torch"), QString(), QString());   // the fields look empty: nothing typed in them
+
+    const QVariantList extras = b.character->bag()->additionalEquipment();
+    REQUIRE(extras.size() == 2);
+    const auto torch = ContentService::instance().library()->load("item", extras[1].toMap().value("itemId").toString().toStdString());
+    REQUIRE(torch.has_value());
+    CHECK(torch->json["properties"] == grimoire::OrderedJson::array());
+    CHECK(torch->json["features"][0]["description"] == "Audit Torch");   // no description typed: the item's name stands for it
 }
 
 // ── the options of an equipment choice as cards (CRE-04) ──────────────────────────────────────────────────────────────────
@@ -128,7 +152,7 @@ TEST_CASE("an equipment choice offers its options as cards that tell what each g
     Builder b;
     // the armor choice: chain mail, or leather armor, a longbow and arrows
     QString armor;
-    for (const QVariant& r : b.character->choicesOf("equipment"))
+    for (const QVariant& r : b.character->progression()->choicesOf("equipment"))
         if (r.toMap().value("group").toString() == QStringLiteral("Armor")) armor = r.toMap().value("id").toString();
     REQUIRE_FALSE(armor.isEmpty());
     QQuickItem* row = b.app.find(QStringLiteral("choiceRow_") + armor);
@@ -152,7 +176,7 @@ TEST_CASE("an equipment choice offers its options as cards that tell what each g
 
     // clicking a card takes it (the panel closes with the choice made; its cards are gone), and Change lets the other be taken instead
     auto armorRow = [&] {
-        for (const QVariant& r : b.character->choicesOf("equipment"))
+        for (const QVariant& r : b.character->progression()->choicesOf("equipment"))
             if (r.toMap().value("id").toString() == armor) return r.toMap();
         return QVariantMap();
     };
@@ -174,7 +198,7 @@ TEST_CASE("an equipment choice offers its options as cards that tell what each g
 TEST_CASE("a card with a pick still to make says so, and opens the picker", "[app][builder][equipment][cre-04]") {
     Builder b;
     QString weapons;
-    for (const QVariant& r : b.character->choicesOf("equipment"))
+    for (const QVariant& r : b.character->progression()->choicesOf("equipment"))
         if (r.toMap().value("group").toString() == QStringLiteral("Weapons")) weapons = r.toMap().value("id").toString();
     REQUIRE_FALSE(weapons.isEmpty());
     b.app.click(b.app.findText(QStringLiteral("Choose…"), b.app.find(QStringLiteral("choiceRow_") + weapons)));

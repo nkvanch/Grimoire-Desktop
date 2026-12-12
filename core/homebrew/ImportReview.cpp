@@ -1,5 +1,7 @@
 #include "core/homebrew/ImportReview.h"
 
+#include <algorithm>
+
 namespace grimoire {
 
 bool documentMentions(const OrderedJson& document, const std::string& id) {
@@ -25,12 +27,12 @@ std::string keyOf(const std::string& type, const std::string& id) { return type 
 } // namespace
 
 ImportReview::ImportReview(std::string packText, std::set<std::string> knownRulesets, ImportRegistry& registry, NewIdFn newIdFor, GenericCheck generic,
-                           GenericDescribes described)
+                           GenericDescribes described, bool ownBackup)
     : text_(std::move(packText)), known_(std::move(knownRulesets)), registry_(registry), newIdFor_(std::move(newIdFor)), generic_(std::move(generic)),
-      described_(std::move(described)) {
+      described_(std::move(described)), ownBackup_(ownBackup) {
     preview_ = previewPackage(
         text_, registry_.categories(), known_, [this](const std::string& type, const std::string& id) { return registry_.load(type, id); },
-        [this](const std::string& type, const std::string& id) { return registry_.isOfficial(type, id); }, generic_, described_);
+        [this](const std::string& type, const std::string& id) { return registry_.isOfficial(type, id); }, generic_, described_, ownBackup_);
     seen_ = fingerprint();
 }
 
@@ -60,12 +62,17 @@ ImportChoice ImportReview::choiceFor(const std::string& key) const {
     return it != choices_.end() ? it->second : ImportChoice::KeepLocal;
 }
 
+bool ImportReview::categoryCopied(const std::string& type) const {
+    return std::any_of(preview_.conflicts.begin(), preview_.conflicts.end(),
+                       [&](const PackageConflictRow& c) { return c.type == "schema" && c.id == type && choiceFor(keyOf(c.type, c.id)) == ImportChoice::Copy; });
+}
+
 ImportPlan ImportReview::plan() const { return planImport(preview_, registry_.categories(), choices_, newIdFor_); }
 
 std::vector<ReplacementInUse> ImportReview::replacementsInUse() const {
     std::vector<ReplacementInUse> out;
-    for (const auto& c : preview_.conflicts) {
-        if (choiceFor(keyOf(c.type, c.id)) != ImportChoice::Replace) continue;
+    for (const auto& c : preview_.conflicts) {   // one whose category is copied goes under the copy (planImport): it replaces nothing
+        if (choiceFor(keyOf(c.type, c.id)) != ImportChoice::Replace || categoryCopied(c.type)) continue;
         auto users = registry_.usedBy(c.type, c.id);
         if (users.empty()) continue;
         out.push_back(ReplacementInUse{c.type, c.id, c.localName, std::move(users)});
@@ -83,7 +90,7 @@ void ImportReview::cancel() {
 void ImportReview::refresh() {
     preview_ = previewPackage(
         text_, registry_.categories(), known_, [this](const std::string& type, const std::string& id) { return registry_.load(type, id); },
-        [this](const std::string& type, const std::string& id) { return registry_.isOfficial(type, id); }, generic_, described_);
+        [this](const std::string& type, const std::string& id) { return registry_.isOfficial(type, id); }, generic_, described_, ownBackup_);
     std::map<std::string, ImportChoice> kept;
     for (const auto& c : preview_.conflicts) {
         const std::string key = keyOf(c.type, c.id);
@@ -141,7 +148,9 @@ ImportReview::Result ImportReview::confirm() {
     for (const auto& e : plan.skipped) {
         if (e.resolution == "keep_local") ++r.keptLocal;
     }
-    r.identical = static_cast<int>(preview_.identical.size());
+    for (const auto& e : plan.skipped) {
+        if (e.resolution == "identical") ++r.identical;   // not preview_.identical: those of a copied category were saved
+    }
     r.saved = static_cast<int>(plan.toSave.size());
 
     committing_ = true;

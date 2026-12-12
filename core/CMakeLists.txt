@@ -36,6 +36,12 @@ add_library(grimoire_kernel STATIC
 target_include_directories(grimoire_kernel PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_compile_features(grimoire_kernel PUBLIC cxx_std_20)
 target_link_libraries(grimoire_kernel PUBLIC nlohmann_json::nlohmann_json tl::expected PRIVATE monocypher)
+if(GRIMOIRE_JSON_CHECKS)
+    target_sources(grimoire_kernel PRIVATE io/JsonChecks.cpp)   # what a failed check does (io/JsonChecks.h)
+    if(WIN32)
+        target_link_libraries(grimoire_kernel PRIVATE Dbghelp)   # the names of the calls that led to it
+    endif()
+endif()
 
 # L2, reusable mechanics: each takes its policy as an argument.
 add_library(grimoire_mechanics STATIC
@@ -67,6 +73,7 @@ add_library(grimoire_dnd5e STATIC
     ruleset/dnd5e/homebrew/Homebrew.cpp
     ruleset/dnd5e/homebrew/Preview.cpp
     ruleset/dnd5e/live/Campaign.cpp
+    ruleset/dnd5e/live/DmChallenge.cpp
     ruleset/dnd5e/live/Encounter.cpp
     ruleset/dnd5e/live/EncounterBridge.cpp
     ruleset/dnd5e/live/MonsterRecharge.cpp

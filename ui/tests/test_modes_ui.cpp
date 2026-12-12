@@ -72,8 +72,8 @@ TEST_CASE("an item's mode is switched from the bag, the numbers follow, and Undo
     App app(fighterWithBelt(dir));
     CharacterViewModel* vm = viewModelOf(app);
     CHECK(strOf(*vm) == 21);   // the first mode
-    REQUIRE(vm->inventory().size() == 1);
-    const QVariantList modes = vm->inventory()[0].toMap().value("modes").toList();
+    REQUIRE(vm->bag()->inventory().size() == 1);
+    const QVariantList modes = vm->bag()->inventory()[0].toMap().value("modes").toList();
     REQUIRE(modes.size() == 1);
     const QString key = modes[0].toMap().value("key").toString();
     CHECK(modes[0].toMap().value("active").toString() == QStringLiteral("worn"));
@@ -81,7 +81,7 @@ TEST_CASE("an item's mode is switched from the bag, the numbers follow, and Undo
     app.clickIn(QStringLiteral("modeSwitch_") + key, QStringLiteral("Twisted"));
     pump(300);
     CHECK(strOf(*vm) == 4);
-    CHECK(vm->inventory()[0].toMap().value("modes").toList()[0].toMap().value("active").toString() == QStringLiteral("twisted"));
+    CHECK(vm->bag()->inventory()[0].toMap().value("modes").toList()[0].toMap().value("active").toString() == QStringLiteral("twisted"));
 
     vm->undo();
     pump(300);

@@ -49,6 +49,7 @@ LevelRules levelRulesFor(const OrderedJson& entity, const EffectiveRules& rules)
         if (it != lock->operations.end() && it->second < kSpellGapFillRevision) out.fillSrdSpellGaps = false;
         if (it != lock->operations.end() && it->second < kMulticlassPrerequisiteRevision) out.multiclassPrerequisites = false;
         if (it != lock->operations.end() && it->second < kHalfCasterRoundUpRevision) out.halfCastersRoundUp = false;
+        if (it != lock->operations.end() && it->second < kSoleCasterOwnTableRevision) out.soleCasterOwnTable = false;
     }
     return out;
 }

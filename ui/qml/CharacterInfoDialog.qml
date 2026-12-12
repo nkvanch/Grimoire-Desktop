@@ -28,7 +28,7 @@ C.Popup {
 
     contentItem: ColumnLayout {
         spacing: Theme.space6
-        Text { text: "Character info"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadline; font.weight: Font.DemiBold }
+        Text { textFormat: Text.PlainText; text: "Character info"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadline; font.weight: Font.DemiBold }
         Label { text: info.character ? info.character.name : ""; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: Theme.fontEmphasis }
         Flickable {
             Layout.fillWidth: true

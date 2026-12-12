@@ -30,5 +30,6 @@ int main(int argc, char** argv) {
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir.path());
     QCoreApplication app(argc, argv);
     app.setApplicationName("GrimoireUiTests");
+    app.setOrganizationName("Grimoire");   // QSettings() opens <organization>/<application> in the folder above
     return Catch::Session().run(argc, argv);
 }

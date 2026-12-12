@@ -1,4 +1,5 @@
 #include "core/ruleset/dnd5e/Dnd5eSchemas.h"
+#include "core/io/JsonParse.h"
 
 namespace grimoire {
 
@@ -84,7 +85,7 @@ const char* const kSpellList = R"({"id":"dnd5e.spellList.v1","rulesetId":"dnd5e"
 std::vector<SchemaDefinition> dnd5eV1Schemas() {
     std::vector<SchemaDefinition> out;
     for (const char* text : {kRace, kSubrace, kClass, kSubclass, kBackground, kItem, kSpell, kFeat, kFeature, kMonster, kCondition, kSpellList}) {
-        auto parsed = SchemaDefinition::fromJson(OrderedJson::parse(text));
+        auto parsed = SchemaDefinition::fromJson(parseJson(text));
         if (parsed) out.push_back(std::move(*parsed));
     }
     return out;

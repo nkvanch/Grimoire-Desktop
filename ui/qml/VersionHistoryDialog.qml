@@ -47,7 +47,7 @@ C.Popup {
 
     contentItem: ColumnLayout {
         spacing: Theme.space5
-        Text { text: "History — " + historyDialog.recordName; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.fillWidth: true }
+        Text { textFormat: Text.PlainText; text: "History — " + historyDialog.recordName; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.fillWidth: true }
         Label {
             visible: historyDialog.versions.length === 0
             text: "No earlier versions yet. Saving a change creates one."
@@ -81,8 +81,8 @@ C.Popup {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
-                        Text { text: "Version " + row.modelData.version; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis }
-                        Text { text: historyDialog.formatDate(row.modelData.savedAt); color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
+                        Text { textFormat: Text.PlainText; text: "Version " + row.modelData.version; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis }
+                        Text { textFormat: Text.PlainText; text: historyDialog.formatDate(row.modelData.savedAt); color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
                     }
                     PushButton { text: "Restore"; implicitHeight: 30; onClicked: historyDialog.restore(row.modelData.version) }
                 }

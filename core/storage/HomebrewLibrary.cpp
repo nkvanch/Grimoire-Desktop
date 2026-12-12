@@ -2,6 +2,7 @@
 #include "core/io/JsonMembers.h"
 
 #include "core/ruleset/dnd5e/homebrew/Homebrew.h"
+#include "core/io/JsonParse.h"
 
 #include <sqlite3.h>
 
@@ -47,7 +48,7 @@ HomebrewRecord rowToRecord(sqlite3_stmt* stmt) {
     r.id = columnText(stmt, 1);
     r.name = columnText(stmt, 2);
     r.rulesetId = columnText(stmt, 3);
-    r.json = OrderedJson::parse(columnText(stmt, 4));
+    r.json = parseJson(columnText(stmt, 4));
     r.updatedAt = sqlite3_column_int64(stmt, 5);
     return r;
 }
@@ -207,7 +208,7 @@ std::vector<HomebrewVersion> HomebrewStore::historyFor(const std::string& type, 
         if (rc != SQLITE_ROW) fail(impl_->db, "historyFor");
         HomebrewVersion v;
         v.version = sqlite3_column_int(s.stmt, 0);
-        v.record = OrderedJson::parse(columnText(s.stmt, 1));
+        v.record = parseJson(columnText(s.stmt, 1));
         v.savedAt = sqlite3_column_int64(s.stmt, 2);
         out.push_back(v);
     }
@@ -231,6 +232,12 @@ void HomebrewStore::recordInstalledPackage(const std::string& id, const std::str
     if (sqlite3_step(s.stmt) != SQLITE_DONE) fail(impl_->db, "recordInstalledPackage");
 }
 
+std::string packageRowId(const std::vector<InstalledPackage>& installed, const std::string& id, const std::string& author) {
+    for (const auto& p : installed)
+        if (p.id == id) return p.author == author ? id : id + " by " + (author.empty() ? std::string("no author") : author);
+    return id;
+}
+
 std::vector<InstalledPackage> HomebrewStore::listInstalledPackages() const {
     Statement s(impl_->db, "SELECT id, name, importedAt, itemRefs, packageVersion, author, disabled FROM installed_packages ORDER BY importedAt DESC;");
     std::vector<InstalledPackage> out;
@@ -242,7 +249,7 @@ std::vector<InstalledPackage> HomebrewStore::listInstalledPackages() const {
         p.id = columnText(s.stmt, 0);
         p.name = columnText(s.stmt, 1);
         p.importedAt = sqlite3_column_int64(s.stmt, 2);
-        p.itemRefs = OrderedJson::parse(columnText(s.stmt, 3));
+        p.itemRefs = parseJson(columnText(s.stmt, 3));
         p.packageVersion = columnText(s.stmt, 4);
         p.author = columnText(s.stmt, 5);
         p.disabled = sqlite3_column_int(s.stmt, 6) != 0;

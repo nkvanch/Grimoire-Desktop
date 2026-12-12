@@ -3,6 +3,7 @@
 
 #include "ui/ContentService.h"
 #include "core/homebrew/GenericPackage.h"
+#include "core/io/JsonParse.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -23,7 +24,7 @@ QVariant toVariant(const OrderedJson& json) {
 
 OrderedJson fromVariant(const QVariant& value) {
     const QByteArray text = QJsonDocument(QJsonArray{QJsonValue::fromVariant(value)}).toJson(QJsonDocument::Compact);
-    return OrderedJson::parse(text.toStdString()).at(0);
+    return grimoire::parseJson(text.toStdString()).at(0);
 }
 
 QVariantMap fieldMap(const FormField& f) {

@@ -51,12 +51,12 @@ TEST_CASE("Heroic Inspiration is gained, refused a second time with the rule's n
     REQUIRE(app.shown(QStringLiteral("heroicInspiration")));
     app.click(app.wait(QStringLiteral("heroicGain")));
     pump(300);
-    CHECK(vm->heroicInspiration().value("has").toBool());
+    CHECK(vm->play()->heroicInspiration().value("has").toBool());
     app.click(app.wait(QStringLiteral("heroicGainAgain")));
     pump(300);
     CHECK(app.wait(QStringLiteral("heroicNote"))->property("text").toString().contains(QStringLiteral("already have")));
     app.click(app.wait(QStringLiteral("heroicSpend")));
     pump(300);
-    CHECK_FALSE(vm->heroicInspiration().value("has").toBool());
+    CHECK_FALSE(vm->play()->heroicInspiration().value("has").toBool());
     CHECK(app.shown(QStringLiteral("heroicGain")));
 }

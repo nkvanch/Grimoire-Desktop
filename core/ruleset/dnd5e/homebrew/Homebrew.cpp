@@ -796,6 +796,40 @@ OrderedJson auraEffectsFor(const OrderedJson& t) {
     return out;
 }
 
+// the trait's riders: what each adds when it triggers (damage or a note), how often, what it needs or clears, and its cost from the trait's pool
+OrderedJson ridersOf(Core& r, const OrderedJson& t) {
+    OrderedJson riders = OrderedJson::array();
+    if (t.contains("riders") && t["riders"].is_array()) {
+        size_t i = 0;
+        for (const auto& d : t["riders"]) {
+            const size_t index = i++;
+            const std::string riderName = trim(S(d, "name"));
+            if (riderName.empty()) continue;
+            OrderedJson rider = OrderedJson::object();
+            rider["id"] = toId(S(d, "name")) + "_" + std::to_string(index);
+            rider["name"] = riderName;
+            rider["on"] = S(d, "on");
+            const std::string dice = trim(S(d, "dice"));
+            if (!dice.empty()) {
+                const std::string type = S(d, "damageType").empty() ? std::string("untyped") : S(d, "damageType");
+                rider["damage"] = OrderedJson{{"dice", dice}, {"damageType", lower(trim(type))}};
+            }
+            if (!trim(S(d, "note")).empty()) rider["note"] = trim(S(d, "note"));
+            rider["limit"] = S(d, "limit");
+            if (!trim(S(d, "requires")).empty()) rider["requires"] = trim(S(d, "requires"));
+            if (!trim(S(d, "clears")).empty()) rider["clears"] = trim(S(d, "clears"));
+            if (B(d, "usesPool") && !r.resource.is_null()) {
+                rider["cost"] = OrderedJson{{"resourceId", r.resource["resourceId"]}, {"quantity", 1}};
+            } else if (B(d, "usesPool") && r.feature.contains("activation") && r.feature["activation"].is_object() &&
+                       r.feature["activation"].contains("resourceCost") && r.feature["activation"]["resourceCost"].is_object()) {
+                rider["cost"] = r.feature["activation"]["resourceCost"];
+            }
+            riders.push_back(rider);
+        }
+    }
+    return riders;
+}
+
 Core layerAdvanced(Core r, const OrderedJson& t) {
     if (!hasAdvancedFields(t)) return r;
     OrderedJson f = r.feature;
@@ -890,35 +924,7 @@ Core layerAdvanced(Core r, const OrderedJson& t) {
         f["outcomes"] = outcomes;
     }
 
-    OrderedJson riders = OrderedJson::array();
-    if (t.contains("riders") && t["riders"].is_array()) {
-        size_t i = 0;
-        for (const auto& d : t["riders"]) {
-            const size_t index = i++;
-            const std::string riderName = trim(S(d, "name"));
-            if (riderName.empty()) continue;
-            OrderedJson rider = OrderedJson::object();
-            rider["id"] = toId(S(d, "name")) + "_" + std::to_string(index);
-            rider["name"] = riderName;
-            rider["on"] = S(d, "on");
-            const std::string dice = trim(S(d, "dice"));
-            if (!dice.empty()) {
-                const std::string type = S(d, "damageType").empty() ? std::string("untyped") : S(d, "damageType");
-                rider["damage"] = OrderedJson{{"dice", dice}, {"damageType", lower(trim(type))}};
-            }
-            if (!trim(S(d, "note")).empty()) rider["note"] = trim(S(d, "note"));
-            rider["limit"] = S(d, "limit");
-            if (!trim(S(d, "requires")).empty()) rider["requires"] = trim(S(d, "requires"));
-            if (!trim(S(d, "clears")).empty()) rider["clears"] = trim(S(d, "clears"));
-            if (B(d, "usesPool") && !r.resource.is_null()) {
-                rider["cost"] = OrderedJson{{"resourceId", r.resource["resourceId"]}, {"quantity", 1}};
-            } else if (B(d, "usesPool") && r.feature.contains("activation") && r.feature["activation"].is_object() &&
-                       r.feature["activation"].contains("resourceCost") && r.feature["activation"]["resourceCost"].is_object()) {
-                rider["cost"] = r.feature["activation"]["resourceCost"];
-            }
-            riders.push_back(rider);
-        }
-    }
+    const OrderedJson riders = ridersOf(r, t);
     if (!riders.empty()) f["riders"] = riders;
 
     // HP-threshold activation: not an ordinary effect (HP isn't visible to EffectPipeline at all), so this is a
@@ -996,7 +1002,7 @@ OrderedJson newDraftTrait(const std::string& name, const std::string& localId) {
     t["statAmount"] = "10";
     t["gearKind"] = "armor";
     t["gearName"] = "heavy";
-    t["conditionImmunityTarget"] = "poisoned";
+    t["conditionImmunityTarget"] = dnd5e::blankTraitConditionImmunity();   // the editions declare it (rule A-18)
     t["saveEnabled"] = false;
     t["saveAbility"] = "wis";
     t["saveDcMode"] = "ability";
@@ -1054,7 +1060,7 @@ void putIf(OrderedJson& obj, const char* key, const OrderedJson& value) {
 
 }   // namespace
 
-OrderedJson compileFeatFields(const OrderedJson& draft, const std::string& id, const OrderedJson* feature) {
+OrderedJson compileFeatFields(const OrderedJson& draft, const std::string& id, const OrderedJson* feature, const dnd5e::Vocabulary& vocabulary) {
     OrderedJson compiled;
     if (feature) {
         compiled = *feature;
@@ -1092,7 +1098,7 @@ OrderedJson compileFeatFields(const OrderedJson& draft, const std::string& id, c
     }
     {
         const OrderedJson pending = compileChoiceDefinitions(draft.contains("pendingChoices") ? draft["pendingChoices"] : OrderedJson::array(), "feat_choice_",
-                                                             ChoiceOwner{"feat", id, ""});
+                                                             ChoiceOwner{"feat", id, ""}, vocabulary);
         if (!pending.is_null()) out["pendingChoices"] = pending;
     }
     if (!S(draft, "rulesetId").empty()) out["rulesetId"] = S(draft, "rulesetId");
@@ -1287,7 +1293,7 @@ OrderedJson compileItemFields(const OrderedJson& draft, const std::string& id) {
 
 // ── classes and subclasses ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-OrderedJson compileClassFields(const OrderedJson& draft, const std::string& id) {
+OrderedJson compileClassFields(const OrderedJson& draft, const std::string& id, const dnd5e::Vocabulary& vocabulary) {
     auto strings = [&](const char* key) { return draft.contains(key) && draft[key].is_array() ? draft[key] : OrderedJson::array(); };
     const bool isCaster = B(draft, "isCaster");
     const OrderedJson abilities = strings("spellAbilities");
@@ -1355,12 +1361,58 @@ OrderedJson compileClassFields(const OrderedJson& draft, const std::string& id) 
     if (asi != defaultAsi) out["asiLevels"] = asi;
     if (!strings("levelFeatures").empty()) out["levelFeatures"] = strings("levelFeatures");
     {
-        const OrderedJson leveled = compileLeveledChoices(strings("levelChoices"), id, ChoiceOwner{"class", id, id});
+        const OrderedJson leveled = compileLeveledChoices(strings("levelChoices"), id, ChoiceOwner{"class", id, id}, vocabulary);
         if (!leveled.is_null()) out["levelChoices"] = leveled;
     }
     if (!S(draft, "rulesetId").empty()) out["rulesetId"] = S(draft, "rulesetId");
     return out;
 }
+
+namespace {
+
+// what a built trait grants at its level: its feature, its resource, the extra ones and the upgrades, in that order (classes and subclasses alike)
+void addGrantsOf(const BuiltTrait& built, OrderedJson& grants) {
+    grants.push_back(OrderedJson{{"kind", "feature"}, {"value", built.feature}});
+    if (!built.resource.is_null()) grants.push_back(OrderedJson{{"kind", "resource"}, {"value", built.resource}});
+    if (built.extraFeatures.is_array())
+        for (const auto& ef : built.extraFeatures) grants.push_back(OrderedJson{{"kind", "feature"}, {"value", ef}});
+    if (built.extraResources.is_array())
+        for (const auto& er : built.extraResources) grants.push_back(OrderedJson{{"kind", "resource"}, {"value", er}});
+    if (built.resourceUpgrades.is_array())
+        for (const auto& up : built.resourceUpgrades) grants.push_back(OrderedJson{{"kind", "resource_upgrade"}, {"value", up}});
+}
+
+// a species' (or a subrace's) authored traits, each compiled on its own (no id shared between them, as the phone app does): their features and
+// resources added, and which trait owns which, for the builder to open again
+OrderedJson addSpeciesTraits(const OrderedJson& draft, const std::string& id, OrderedJson& features, OrderedJson& resources) {
+    OrderedJson owners = OrderedJson::array();
+    for (const auto& t : arrayOrEmpty(draft, "traits")) {
+        TraitBuildContext ctx;
+        ctx.trackLocalResources = false;
+        const BuiltTrait built = buildTraitFeature(t, TraitBuildOptions{id, "race", id, std::nullopt}, ctx);
+        OrderedJson featureIds = OrderedJson::array(), resourceIds = OrderedJson::array();
+        features.push_back(built.feature);
+        featureIds.push_back(built.feature["id"]);
+        if (built.extraFeatures.is_array())
+            for (const auto& ef : built.extraFeatures) {
+                features.push_back(ef);
+                featureIds.push_back(ef["id"]);
+            }
+        if (!built.resource.is_null()) {
+            resources.push_back(built.resource);
+            resourceIds.push_back(built.resource["resourceId"]);
+        }
+        if (built.extraResources.is_array())
+            for (const auto& er : built.extraResources) {
+                resources.push_back(er);
+                resourceIds.push_back(er["resourceId"]);
+            }
+        owners.push_back(OrderedJson{{"localId", S(t, "localId")}, {"featureIds", featureIds}, {"resourceIds", resourceIds}});
+    }
+    return owners;
+}
+
+}   // namespace
 
 OrderedJson buildProgressionFromClass(const OrderedJson& cls) {
     if (cls.contains("rawProgression") && cls["rawProgression"].is_object()) return cls["rawProgression"];
@@ -1375,7 +1427,9 @@ OrderedJson buildProgressionFromClass(const OrderedJson& cls) {
     } else {
         asiLevels = {4, 8, 12, 16, 19};
     }
-    const OrderedJson abilityOptions = list("spellcastingAbilityOptions");
+    OrderedJson abilityOptions = OrderedJson::array();   // the abilities named as text: anything else in the list is not one
+    for (const auto& option : list("spellcastingAbilityOptions"))
+        if (option.is_string()) abilityOptions.push_back(option);
     const bool hasSpellcasting = !S(cls, "spellcastingAbility").empty() || !abilityOptions.empty();
     OrderedJson slotTable = nullptr;
     if (hasSpellcasting && !S(cls, "spellcastingStyle").empty()) slotTable = slotsTableForStyle(S(cls, "spellcastingStyle"));
@@ -1419,18 +1473,7 @@ OrderedJson buildProgressionFromClass(const OrderedJson& cls) {
             OrderedJson draft = f;
             if (!has(draft, "effectKind")) draft["effectKind"] = "none";
             const TraitBuildOptions opts{classId + "_l" + std::to_string(level), "class", classId, level};
-            const BuiltTrait built = buildTraitFeature(draft, opts, ctx);
-            grants.push_back(OrderedJson{{"kind", "feature"}, {"value", built.feature}});
-            if (!built.resource.is_null()) grants.push_back(OrderedJson{{"kind", "resource"}, {"value", built.resource}});
-            if (built.extraFeatures.is_array()) {
-                for (const auto& ef : built.extraFeatures) grants.push_back(OrderedJson{{"kind", "feature"}, {"value", ef}});
-            }
-            if (built.extraResources.is_array()) {
-                for (const auto& er : built.extraResources) grants.push_back(OrderedJson{{"kind", "resource"}, {"value", er}});
-            }
-            if (built.resourceUpgrades.is_array()) {
-                for (const auto& up : built.resourceUpgrades) grants.push_back(OrderedJson{{"kind", "resource_upgrade"}, {"value", up}});
-            }
+            addGrantsOf(buildTraitFeature(draft, opts, ctx), grants);
         }
         localResources = ctx.localResources;
 
@@ -1582,12 +1625,24 @@ OrderedJson decompileSubclassLevelFeatures(const OrderedJson& compiledSubclass) 
     return out;
 }
 
-OrderedJson compileSubclassFields(const OrderedJson& draft, const std::string& id, int parentHitDie) {
+OrderedJson decompileSubclassKeptLevels(const OrderedJson& compiledSubclass) {
+    OrderedJson out = OrderedJson::array();
+    for (const auto& entry : arrayOrEmpty(compiledSubclass, "entries")) {
+        const OrderedJson& grants = arrayOrEmpty(entry, "grants");
+        const OrderedJson& choices = arrayOrEmpty(entry, "choices");
+        const bool feature = std::any_of(grants.begin(), grants.end(), [](const OrderedJson& g) { return S(g, "kind") == "feature"; });
+        if (feature || !memberOrNull(entry, "level").is_number() || (grants.empty() && choices.empty())) continue;
+        out.push_back(OrderedJson{{"level", intMember(entry, "level")}, {"grants", grants}, {"choices", choices}});
+    }
+    return out;
+}
+
+OrderedJson compileSubclassFields(const OrderedJson& draft, const std::string& id, int parentHitDie, const dnd5e::Vocabulary& vocabulary) {
     OrderedJson entries = OrderedJson::array();
     std::map<std::string, std::string> localResources;
     const std::string classId = S(draft, "classId");
     const OrderedJson choiceGroups = draft.contains("levelChoices") && draft["levelChoices"].is_array()
-                                         ? compileLeveledChoices(draft["levelChoices"], id, ChoiceOwner{"subclass", id, classId})
+                                         ? compileLeveledChoices(draft["levelChoices"], id, ChoiceOwner{"subclass", id, classId}, vocabulary)
                                          : OrderedJson(nullptr);
     for (int level = 1; level <= 20; ++level) {
         TraitBuildContext ctx;
@@ -1648,24 +1703,23 @@ OrderedJson compileSubclassFields(const OrderedJson& draft, const std::string& i
                 for (const auto& f : rows) {
                     any = true;
                     const TraitBuildOptions opts{id + "_l" + std::to_string(level), "subclass", id, level};
-                    const BuiltTrait built = buildTraitFeature(f, opts, ctx);
-                    grants.push_back(OrderedJson{{"kind", "feature"}, {"value", built.feature}});
-                    if (!built.resource.is_null()) grants.push_back(OrderedJson{{"kind", "resource"}, {"value", built.resource}});
-                    if (built.extraFeatures.is_array()) {
-                        for (const auto& ef : built.extraFeatures) grants.push_back(OrderedJson{{"kind", "feature"}, {"value", ef}});
-                    }
-                    if (built.extraResources.is_array()) {
-                        for (const auto& er : built.extraResources) grants.push_back(OrderedJson{{"kind", "resource"}, {"value", er}});
-                    }
-                    if (built.resourceUpgrades.is_array()) {
-                        for (const auto& up : built.resourceUpgrades) grants.push_back(OrderedJson{{"kind", "resource_upgrade"}, {"value", up}});
-                    }
+                    addGrantsOf(buildTraitFeature(f, opts, ctx), grants);
                 }
             }
         }
         localResources = ctx.localResources;
 
-        OrderedJson levelChoicesOut = passthroughChoices;
+        // a level the editor shows no row for (decompileSubclassKeptLevels): what it granted and offered comes first, as it came
+        OrderedJson levelChoicesOut = OrderedJson::array();
+        for (const auto& kept : arrayOrEmpty(draft, "keptLevels")) {
+            if (intMember(kept, "level") != level) continue;
+            OrderedJson keptGrants = arrayOrEmpty(kept, "grants");
+            keptGrants.insert(keptGrants.end(), grants.begin(), grants.end());
+            grants = std::move(keptGrants);
+            levelChoicesOut = arrayOrEmpty(kept, "choices");
+            any = any || !grants.empty();
+        }
+        levelChoicesOut.insert(levelChoicesOut.end(), passthroughChoices.begin(), passthroughChoices.end());
         if (!choiceGroups.is_null()) {
             for (const auto& group : choiceGroups) {
                 if (group.contains("level") && group["level"].is_number() && static_cast<int>(group["level"].get<double>()) == level &&
@@ -1784,7 +1838,7 @@ OrderedJson buildSubrace(const OrderedJson& draft, const std::string& parentId) 
     return out;
 }
 
-OrderedJson compileRaceFields(const OrderedJson& draft, const std::string& id) {
+OrderedJson compileRaceFields(const OrderedJson& draft, const std::string& id, const dnd5e::Vocabulary& vocabulary) {
     OrderedJson features = OrderedJson::array();
     OrderedJson resources = OrderedJson::array();
 
@@ -1828,35 +1882,8 @@ OrderedJson compileRaceFields(const OrderedJson& draft, const std::string& id) {
         if (!fx.empty()) features.push_back(plainFeature(id + "_movement", "Movement", description, "race", id, fx));
     }
 
-    // the authored traits, each compiled on its own (no id shared between them, as the phone app does)
-    OrderedJson owners = OrderedJson::array();
-    if (draft.contains("traits") && draft["traits"].is_array()) {
-        for (const auto& t : draft["traits"]) {
-            TraitBuildContext ctx;
-            ctx.trackLocalResources = false;
-            const BuiltTrait built = buildTraitFeature(t, TraitBuildOptions{id, "race", id, std::nullopt}, ctx);
-            OrderedJson featureIds = OrderedJson::array(), resourceIds = OrderedJson::array();
-            features.push_back(built.feature);
-            featureIds.push_back(built.feature["id"]);
-            if (built.extraFeatures.is_array()) {
-                for (const auto& ef : built.extraFeatures) {
-                    features.push_back(ef);
-                    featureIds.push_back(ef["id"]);
-                }
-            }
-            if (!built.resource.is_null()) {
-                resources.push_back(built.resource);
-                resourceIds.push_back(built.resource["resourceId"]);
-            }
-            if (built.extraResources.is_array()) {
-                for (const auto& er : built.extraResources) {
-                    resources.push_back(er);
-                    resourceIds.push_back(er["resourceId"]);
-                }
-            }
-            owners.push_back(OrderedJson{{"localId", S(t, "localId")}, {"featureIds", featureIds}, {"resourceIds", resourceIds}});
-        }
-    }
+    // the authored traits
+    const OrderedJson owners = addSpeciesTraits(draft, id, features, resources);
 
     OrderedJson subraces = OrderedJson::array();
     if (draft.contains("subraces") && draft["subraces"].is_array()) {
@@ -1889,7 +1916,7 @@ OrderedJson compileRaceFields(const OrderedJson& draft, const std::string& id) {
     }
     {
         const OrderedJson pending = compileChoiceDefinitions(draft.contains("pendingChoices") ? draft["pendingChoices"] : OrderedJson::array(), "race_choice_",
-                                                             ChoiceOwner{"race", id, ""});
+                                                             ChoiceOwner{"race", id, ""}, vocabulary);
         if (!pending.is_null()) out["pendingChoices"] = pending;
     }
     if (!S(draft, "rulesetId").empty()) out["rulesetId"] = S(draft, "rulesetId");
@@ -1907,7 +1934,7 @@ OrderedJson compileRaceFields(const OrderedJson& draft, const std::string& id) {
     return out;
 }
 
-OrderedJson compileSubraceFields(const OrderedJson& draft, const std::string& parentId) {
+OrderedJson compileSubraceFields(const OrderedJson& draft, const std::string& parentId, const dnd5e::Vocabulary& vocabulary) {
     const std::string name = trim(S(draft, "name"));
     const std::string id = parentId + "_" + toId(name);
     OrderedJson features = OrderedJson::array();
@@ -1916,32 +1943,7 @@ OrderedJson compileSubraceFields(const OrderedJson& draft, const std::string& pa
     if (!asi.empty()) features.push_back(plainFeature(id + "_asi", "Ability Score Increase", "Your ability scores increase as shown.", "race", id, asi));
 
     // each authored trait compiled on its own, as the species builder does
-    OrderedJson owners = OrderedJson::array();
-    if (draft.contains("traits") && draft["traits"].is_array()) {
-        for (const auto& t : draft["traits"]) {
-            TraitBuildContext ctx;
-            ctx.trackLocalResources = false;
-            const BuiltTrait built = buildTraitFeature(t, TraitBuildOptions{id, "race", id, std::nullopt}, ctx);
-            OrderedJson featureIds = OrderedJson::array(), resourceIds = OrderedJson::array();
-            features.push_back(built.feature);
-            featureIds.push_back(built.feature["id"]);
-            if (built.extraFeatures.is_array())
-                for (const auto& ef : built.extraFeatures) {
-                    features.push_back(ef);
-                    featureIds.push_back(ef["id"]);
-                }
-            if (!built.resource.is_null()) {
-                resources.push_back(built.resource);
-                resourceIds.push_back(built.resource["resourceId"]);
-            }
-            if (built.extraResources.is_array())
-                for (const auto& er : built.extraResources) {
-                    resources.push_back(er);
-                    resourceIds.push_back(er["resourceId"]);
-                }
-            owners.push_back(OrderedJson{{"localId", S(t, "localId")}, {"featureIds", featureIds}, {"resourceIds", resourceIds}});
-        }
-    }
+    const OrderedJson owners = addSpeciesTraits(draft, id, features, resources);
 
     OrderedJson out = OrderedJson::object();
     out["id"] = id;
@@ -1955,7 +1957,7 @@ OrderedJson compileSubraceFields(const OrderedJson& draft, const std::string& pa
     }
     {
         const OrderedJson pending = compileChoiceDefinitions(draft.contains("pendingChoices") ? draft["pendingChoices"] : OrderedJson::array(), "race_choice_",
-                                                             ChoiceOwner{"race", id, ""});
+                                                             ChoiceOwner{"race", id, ""}, vocabulary);
         if (!pending.is_null()) out["pendingChoices"] = pending;
     }
     OrderedJson stored = OrderedJson::object();
@@ -2106,7 +2108,7 @@ OrderedJson compileSpellListFields(const OrderedJson& draft, const std::string& 
     return out;
 }
 
-OrderedJson compileBackgroundFields(const OrderedJson& draft, const std::string& id) {
+OrderedJson compileBackgroundFields(const OrderedJson& draft, const std::string& id, const dnd5e::Vocabulary& vocabulary) {
     OrderedJson features = OrderedJson::array();
     OrderedJson generatedIds = OrderedJson::array();
     auto add = [&](OrderedJson f) {
@@ -2173,7 +2175,7 @@ OrderedJson compileBackgroundFields(const OrderedJson& draft, const std::string&
     out["features"] = features;
     {
         const OrderedJson pending = compileChoiceDefinitions(draft.contains("pendingChoices") ? draft["pendingChoices"] : OrderedJson::array(),
-                                                             "background_choice_", ChoiceOwner{"background", id, ""});
+                                                             "background_choice_", ChoiceOwner{"background", id, ""}, vocabulary);
         if (!pending.is_null()) out["pendingChoices"] = pending;
     }
     if (!S(draft, "rulesetId").empty()) out["rulesetId"] = S(draft, "rulesetId");
@@ -2193,24 +2195,23 @@ OrderedJson compileBackgroundFields(const OrderedJson& draft, const std::string&
 
 namespace {
 
-// the books' vocabulary: compiling a draft has no catalog at hand, so a pack's added entries show by id here
-const std::vector<dnd5e::VocabularyEntry>& registryFor(const std::string& kind) {
-    const dnd5e::Vocabulary& books = dnd5e::bookVocabulary();
-    if (kind == "tool") return books.tools;
-    if (kind == "language") return books.languages;
-    return books.skills;
+// the entries a pool of this kind may name, from the vocabulary the caller gives (the books' and the installed packs')
+const std::vector<dnd5e::VocabularyEntry>& registryFor(const std::string& kind, const dnd5e::Vocabulary& vocabulary) {
+    if (kind == "tool") return vocabulary.tools;
+    if (kind == "language") return vocabulary.languages;
+    return vocabulary.skills;
 }
 
-std::vector<std::string> categoryOrderFor(const std::string& kind) {
-    if (kind == "tool") return dnd5e::bookVocabulary().toolGroups;
-    if (kind == "language") return dnd5e::bookVocabulary().languageGroups;
+std::vector<std::string> categoryOrderFor(const std::string& kind, const dnd5e::Vocabulary& vocabulary) {
+    if (kind == "tool") return vocabulary.toolGroups;
+    if (kind == "language") return vocabulary.languageGroups;
     return {};
 }
 
-std::vector<std::string> idsForCategories(const std::string& kind, const std::vector<std::string>& categories) {
+std::vector<std::string> idsForCategories(const std::string& kind, const std::vector<std::string>& categories, const dnd5e::Vocabulary& vocabulary) {
     std::vector<std::string> out;
     if (categories.empty()) return out;
-    for (const auto& e : registryFor(kind)) {
+    for (const auto& e : registryFor(kind, vocabulary)) {
         if (!e.group.empty() && std::find(categories.begin(), categories.end(), e.group) != categories.end()) out.push_back(e.id);
     }
     return out;
@@ -2224,9 +2225,9 @@ std::vector<std::string> stringArray(const OrderedJson& obj, const char* key) {
     return out;
 }
 
-OrderedJson optionFor(const std::string& kind, const std::string& id) {
+OrderedJson optionFor(const std::string& kind, const std::string& id, const dnd5e::Vocabulary& vocabulary) {
     std::string label = id;
-    for (const auto& e : registryFor(kind)) {
+    for (const auto& e : registryFor(kind, vocabulary)) {
         if (e.id == id) {
             label = e.name;
             break;
@@ -2244,8 +2245,9 @@ std::string defaultChoicePrompt(const std::string& kind, long long count) {
 }
 
 // if a literal pool is exactly the union of whole categories, the categories (so reopening shows Category mode again)
-std::optional<std::vector<std::string>> detectExactCategoryUnion(const std::string& kind, const std::vector<std::string>& ids) {
-    const std::vector<std::string> order = categoryOrderFor(kind);
+std::optional<std::vector<std::string>> detectExactCategoryUnion(const std::string& kind, const std::vector<std::string>& ids,
+                                                                 const dnd5e::Vocabulary& vocabulary) {
+    const std::vector<std::string> order = categoryOrderFor(kind, vocabulary);
     if (order.empty()) return std::nullopt;
     const std::set<std::string> idSet(ids.begin(), ids.end());
     if (idSet.empty()) return std::nullopt;
@@ -2255,7 +2257,7 @@ std::optional<std::vector<std::string>> detectExactCategoryUnion(const std::stri
         for (size_t i = 0; i < n; ++i) {
             if (mask & (1u << i)) chosen.push_back(order[i]);
         }
-        const std::vector<std::string> unionIds = idsForCategories(kind, chosen);
+        const std::vector<std::string> unionIds = idsForCategories(kind, chosen, vocabulary);
         if (unionIds.size() != idSet.size()) continue;
         bool all = true;
         for (const auto& id : unionIds) all = all && idSet.count(id);
@@ -2676,7 +2678,7 @@ std::vector<std::string> validateChoiceChains(const OrderedJson& drafts) {
     return errors;
 }
 
-std::vector<std::string> validateDraftChoice(const OrderedJson& draft) {
+std::vector<std::string> validateDraftChoice(const OrderedJson& draft, const dnd5e::Vocabulary& vocabulary) {
     if (S(draft, "kind") == "feature_pool") return validateFeaturePool(draft);
     if (S(draft, "kind") == "point_budget") return validatePointBudget(draft);
     std::vector<std::string> errors;
@@ -2710,7 +2712,7 @@ std::vector<std::string> validateDraftChoice(const OrderedJson& draft) {
         std::string unknown;
         for (const auto& id : ids) {
             bool known = false;
-            for (const auto& e : registryFor(kind)) known = known || e.id == id;
+            for (const auto& e : registryFor(kind, vocabulary)) known = known || e.id == id;
             if (!known) unknown += (unknown.empty() ? "" : ", ") + id;
         }
         if (!unknown.empty()) errors.push_back("Unknown ids in restricted pool: " + unknown + ".");
@@ -2721,7 +2723,7 @@ std::vector<std::string> validateDraftChoice(const OrderedJson& draft) {
     if (mode == "category") {
         const std::vector<std::string> categories = stringArray(draft, "categories");
         if (categories.empty()) errors.push_back("Select at least one category.");
-        const size_t size = idsForCategories(kind, categories).size();
+        const size_t size = idsForCategories(kind, categories, vocabulary).size();
         if (finite && count > 0 && static_cast<long long>(size) < count) {
             errors.push_back("Count (" + std::to_string(count) + ") exceeds the number of options in the selected categories (" + std::to_string(size) + ").");
         }
@@ -2729,7 +2731,7 @@ std::vector<std::string> validateDraftChoice(const OrderedJson& draft) {
     return errors;
 }
 
-OrderedJson draftChoiceToDefinition(const OrderedJson& draft, const std::string& idPrefix, const ChoiceOwner& owner) {
+OrderedJson draftChoiceToDefinition(const OrderedJson& draft, const std::string& idPrefix, const ChoiceOwner& owner, const dnd5e::Vocabulary& vocabulary) {
     if (S(draft, "kind") == "feature_pool") return featurePoolToDefinition(draft, idPrefix, owner);
     if (S(draft, "kind") == "point_budget") return pointBudgetToDefinition(draft, idPrefix, owner);
     const std::string kind = S(draft, "kind");
@@ -2743,8 +2745,8 @@ OrderedJson draftChoiceToDefinition(const OrderedJson& draft, const std::string&
     } else {
         pool = OrderedJson::array();
         const std::vector<std::string> ids =
-            mode == "restricted" ? stringArray(draft, "restrictedIds") : idsForCategories(kind, stringArray(draft, "categories"));
-        for (const auto& id : ids) pool.push_back(optionFor(kind, id));
+            mode == "restricted" ? stringArray(draft, "restrictedIds") : idsForCategories(kind, stringArray(draft, "categories"), vocabulary);
+        for (const auto& id : ids) pool.push_back(optionFor(kind, id, vocabulary));
     }
     const std::string prompt = trim(S(draft, "prompt"));
     OrderedJson def = OrderedJson::object();
@@ -2782,11 +2784,11 @@ OrderedJson draftChoiceToDefinition(const OrderedJson& draft, const std::string&
 }
 
 namespace {
-std::optional<OrderedJson> definitionToDraftChoiceCore(const OrderedJson& def, const std::string& idPrefix);
+std::optional<OrderedJson> definitionToDraftChoiceCore(const OrderedJson& def, const std::string& idPrefix, const dnd5e::Vocabulary& vocabulary);
 }
 
-std::optional<OrderedJson> definitionToDraftChoice(const OrderedJson& def, const std::string& idPrefix) {
-    std::optional<OrderedJson> draft = definitionToDraftChoiceCore(def, idPrefix);
+std::optional<OrderedJson> definitionToDraftChoice(const OrderedJson& def, const std::string& idPrefix, const dnd5e::Vocabulary& vocabulary) {
+    std::optional<OrderedJson> draft = definitionToDraftChoiceCore(def, idPrefix, vocabulary);
     if (draft && def.contains("authoredUnlock") && def["authoredUnlock"].is_object()) {
         (*draft)["unlockedByChoice"] = S(def["authoredUnlock"], "choice");
         (*draft)["unlockedByOption"] = S(def["authoredUnlock"], "option");
@@ -2795,7 +2797,7 @@ std::optional<OrderedJson> definitionToDraftChoice(const OrderedJson& def, const
 }
 
 namespace {
-std::optional<OrderedJson> definitionToDraftChoiceCore(const OrderedJson& def, const std::string& idPrefix) {
+std::optional<OrderedJson> definitionToDraftChoiceCore(const OrderedJson& def, const std::string& idPrefix, const dnd5e::Vocabulary& vocabulary) {
     const std::string kind = S(def, "kind");
     if (kind == "allocate") return definitionToPointBudget(def, idPrefix);
     if (kind == "feature_pool") return definitionToFeaturePool(def, idPrefix);
@@ -2835,15 +2837,15 @@ std::optional<OrderedJson> definitionToDraftChoiceCore(const OrderedJson& def, c
         if (o.contains("value") && !o["value"].is_null()) ids.push_back(o["value"].is_string() ? o["value"].get<std::string>() : o["value"].dump());
         else ids.push_back(S(o, "id"));
     }
-    if (const auto detected = detectExactCategoryUnion(kind, ids)) return finish("category", *detected, {});
+    if (const auto detected = detectExactCategoryUnion(kind, ids, vocabulary)) return finish("category", *detected, {});
     return finish("restricted", {}, ids);
 }
 }   // namespace
 
-OrderedJson compileChoiceDefinitions(const OrderedJson& drafts, const std::string& idPrefix, const ChoiceOwner& owner) {
+OrderedJson compileChoiceDefinitions(const OrderedJson& drafts, const std::string& idPrefix, const ChoiceOwner& owner, const dnd5e::Vocabulary& vocabulary) {
     OrderedJson out = OrderedJson::array();
     if (drafts.is_array()) {
-        for (const auto& d : drafts) out.push_back(draftChoiceToDefinition(d, idPrefix, owner));
+        for (const auto& d : drafts) out.push_back(draftChoiceToDefinition(d, idPrefix, owner, vocabulary));
         std::vector<CompiledChoice> all;
         for (size_t i = 0; i < out.size(); ++i) all.push_back(CompiledChoice{&drafts[i], &out[i]});
         linkChains(all);
@@ -2851,7 +2853,7 @@ OrderedJson compileChoiceDefinitions(const OrderedJson& drafts, const std::strin
     return out.empty() ? OrderedJson(nullptr) : out;
 }
 
-OrderedJson compileLeveledChoices(const OrderedJson& drafts, const std::string& id, const ChoiceOwner& owner) {
+OrderedJson compileLeveledChoices(const OrderedJson& drafts, const std::string& id, const ChoiceOwner& owner, const dnd5e::Vocabulary& vocabulary) {
     std::set<long long> levels;
     if (drafts.is_array()) {
         for (const auto& d : drafts) {
@@ -2868,7 +2870,7 @@ OrderedJson compileLeveledChoices(const OrderedJson& drafts, const std::string& 
                 draftOrder.push_back(&d);
             }
         }
-        const OrderedJson choices = compileChoiceDefinitions(atLevel, id + "_l" + std::to_string(level) + "_", owner);
+        const OrderedJson choices = compileChoiceDefinitions(atLevel, id + "_l" + std::to_string(level) + "_", owner, vocabulary);
         if (!choices.is_null()) groups.push_back(OrderedJson{{"level", level}, {"choices", choices}});
     }
     // a choice may wait on one gained at another level, so the links are made across the groups

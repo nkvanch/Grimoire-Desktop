@@ -5,6 +5,8 @@ add_executable(grimoire_tests
     test_canonical_json.cpp
     test_pack_verifier.cpp
     test_character_document.cpp
+    test_json_parse.cpp
+    test_wrong_kinds.cpp
     test_character_store.cpp
     test_parity.cpp
     test_roundtrip_export.cpp
@@ -86,6 +88,8 @@ add_executable(grimoire_tests
     test_srd51_warlock.cpp
     test_fighting_styles.cpp
     test_armor_stated_ac.cpp
+    test_srd_pack_numbers.cpp
+    test_half_proficiency.cpp
     test_one_armor_one_shield.cpp
     test_background_kit_2014.cpp
     test_fighting_style_dice.cpp

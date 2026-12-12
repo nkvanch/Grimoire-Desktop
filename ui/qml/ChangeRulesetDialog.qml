@@ -21,16 +21,16 @@ C.Popup {
     property string error: ""
 
     function openDialog() {
-        choices = character.rulesetChoices().filter(c => !c.current)
+        choices = character.rules.rulesetChoices().filter(c => !c.current)
         target = choices.length > 0 ? choices[0].id : ""
         error = ""
         refreshPreview()
         open()
     }
-    function refreshPreview() { preview = target.length > 0 ? character.previewRulesetChange(target) : ({}) }
+    function refreshPreview() { preview = target.length > 0 ? character.rules.previewRulesetChange(target) : ({}) }
     function pick(id) { target = id; error = ""; refreshPreview() }
     function confirm() {
-        error = character.changeRuleset(target)
+        error = character.rules.changeRuleset(target)
         if (error.length === 0) close()
     }
     readonly property string targetLabel: (choices.find(c => c.id === target) || { label: target }).label
@@ -41,7 +41,7 @@ C.Popup {
     contentItem: ColumnLayout {
         objectName: "changeRulesetForm"
         spacing: Theme.space5
-        Text { text: "Change ruleset"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
+        Text { textFormat: Text.PlainText; text: "Change ruleset"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
         Label {
             visible: dialog.choices.length === 0
             Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.dim; font.pixelSize: Theme.fontBodyLarge

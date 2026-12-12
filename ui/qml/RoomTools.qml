@@ -39,7 +39,7 @@ C.Popup {
         spacing: Theme.space6
         RowLayout {
             Layout.fillWidth: true
-            Text { text: "Room tools"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineSmall; font.weight: Font.DemiBold; Layout.fillWidth: true }
+            Text { textFormat: Text.PlainText; text: "Room tools"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineSmall; font.weight: Font.DemiBold; Layout.fillWidth: true }
             PushButton { text: "Close"; onClicked: root.close() }
         }
         Chips {
@@ -74,7 +74,8 @@ C.Popup {
                     visible: root.tab === "effect"
                     Layout.fillWidth: true
                     spacing: Theme.space6
-                    FieldText { id: effectName; Layout.fillWidth: true; label: "Name (players see it, unless it is secret)"; placeholder: "Bless" }
+                    FieldText { id: effectName; Layout.fillWidth: true; label: "Name (players see it, unless it is secret)"; placeholder: "Bless"
+                                onEdited: v => text = v }
                     Label { text: "WHAT IT CHANGES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
                     Chips { id: effectStat; pills: true; value: "ac"
                             options: [{ id: "ac", label: "AC" }, { id: "speed", label: "Speed" }, { id: "initiative", label: "Initiative" }, { id: "save", label: "Saves" },
@@ -121,7 +122,7 @@ C.Popup {
                             required property var modelData
                             Layout.fillWidth: true
                             spacing: Theme.space5
-                            Text { Layout.fillWidth: true; text: fxRow.modelData.name + "  ·  " + fxRow.modelData.targets + (fxRow.modelData.remaining >= 0 ? "  ·  " + fxRow.modelData.remaining + " rounds left" : "")
+                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: fxRow.modelData.name + "  ·  " + fxRow.modelData.targets + (fxRow.modelData.remaining >= 0 ? "  ·  " + fxRow.modelData.remaining + " rounds left" : "")
                                    color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
                             PushButton { text: "End"; implicitHeight: 26; onClicked: root.say(RoomService.dmOp("dm.end_effect", { effectId: fxRow.modelData.id }), "Ended.") }
                         }
@@ -162,7 +163,7 @@ C.Popup {
                             required property var modelData
                             Layout.fillWidth: true
                             spacing: Theme.space5
-                            Text { Layout.fillWidth: true; text: rqRow.modelData.target + "  ·  " + rqRow.modelData.label + "  ·  " + rqRow.modelData.status.toLowerCase() + (rqRow.modelData.stale ? "  ·  their character has changed since you asked" : "")
+                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: rqRow.modelData.target + "  ·  " + rqRow.modelData.label + "  ·  " + rqRow.modelData.status.toLowerCase() + (rqRow.modelData.stale ? "  ·  their character has changed since you asked" : "")
                                    color: rqRow.modelData.stale ? Theme.gold : Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
                             PushButton { visible: rqRow.modelData.status === "PENDING" && rqRow.modelData.stale; text: "Ask again"; implicitHeight: 26; primary: true
                                          onClicked: root.say(RoomService.askAgain(rqRow.modelData.id), "Asked again, against their character as it is now.") }
@@ -202,7 +203,7 @@ C.Popup {
                             required property var modelData
                             Layout.fillWidth: true
                             spacing: Theme.space5
-                            Text { Layout.fillWidth: true; text: rwRow.modelData.target + "  ·  " + rwRow.modelData.label + "  ·  " + rwRow.modelData.status.toLowerCase() + (rwRow.modelData.note.length > 0 ? "  ·  “" + rwRow.modelData.note + "”" : "")
+                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: rwRow.modelData.target + "  ·  " + rwRow.modelData.label + "  ·  " + rwRow.modelData.status.toLowerCase() + (rwRow.modelData.note.length > 0 ? "  ·  “" + rwRow.modelData.note + "”" : "")
                                    color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
                             PushButton { visible: rwRow.modelData.status === "PENDING"; text: "Withdraw"; implicitHeight: 26
                                          onClicked: root.say(RoomService.dmOp("dm.cancel_reward", { rewardId: rwRow.modelData.id }), "Withdrawn.") }
@@ -231,6 +232,7 @@ C.Popup {
                     Repeater {
                         model: RoomService.sessionLog
                         delegate: Text {
+                            textFormat: Text.PlainText
                             required property var modelData
                             Layout.fillWidth: true
                             text: modelData.text
@@ -328,7 +330,7 @@ C.Popup {
                                 // G23: a harmless no-op when policy.campaignId isn't a real saved campaign; a real
                                 // persisted write when it is (e.g. the room was linked from the Campaigns page)
                                 if (campaignsBackend) campaignsBackend.setRules(policy.campaignId, policy)
-                                if (campaignsBackend) RoomService.setCampaignDmDevice(campaignsBackend.dmDeviceOf(policy.campaignId))   // its DM device seated on joining (decision 2)
+                                if (campaignsBackend) RoomService.setCampaignDmDevice(campaignsBackend.dmDeviceOf(policy.campaignId), campaignsBackend.dmDeviceKeyOf(policy.campaignId))   // its DM device seated on joining (decision 2)
                             }
                         }
                         PushButton { visible: campaignTab.isLinked; text: "Unlink"; onClicked: root.say(RoomService.dmOp("dm.unlink_campaign", {}), "Unlinked.") }
@@ -354,10 +356,10 @@ C.Popup {
                                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                                 anchors.margins: Theme.space6
                                 spacing: Theme.space3
-                                Text { text: sg.modelData.player + " suggests: " + sg.modelData.rule; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium }
-                                Text { Layout.fillWidth: true; text: sg.modelData.proposedValue; color: Theme.gold; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap }
-                                Text { visible: sg.modelData.note.length > 0; Layout.fillWidth: true; text: sg.modelData.note; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap }
-                                Text { visible: sg.modelData.status !== "PENDING"; text: sg.modelData.status.toLowerCase() + (sg.modelData.response.length > 0 ? ": " + sg.modelData.response : ""); color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
+                                Text { textFormat: Text.PlainText; text: sg.modelData.player + " suggests: " + sg.modelData.rule; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium }
+                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: sg.modelData.proposedValue; color: Theme.gold; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap }
+                                Text { textFormat: Text.PlainText; visible: sg.modelData.note.length > 0; Layout.fillWidth: true; text: sg.modelData.note; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap }
+                                Text { textFormat: Text.PlainText; visible: sg.modelData.status !== "PENDING"; text: sg.modelData.status.toLowerCase() + (sg.modelData.response.length > 0 ? ": " + sg.modelData.response : ""); color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                                 RowLayout {
                                     visible: sg.modelData.status === "PENDING"
                                     spacing: Theme.space4

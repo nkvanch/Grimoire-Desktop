@@ -18,13 +18,6 @@ namespace grimoire {
 
 namespace {
 
-const OrderedJson& arrayOf(const OrderedJson& o, const char* key) {
-    static const OrderedJson empty = OrderedJson::array();
-    if (!o.is_object()) return empty;
-    const auto it = o.find(key);
-    return it != o.end() && it->is_array() ? *it : empty;
-}
-
 CreationResult fail(const std::string& what) {
     CreationResult r;
     r.error = what;
@@ -172,23 +165,23 @@ CreationResult build(const CharacterSpec& spec, IdSource& ids, const ItemCatalog
     // a subrace can replace base features of the species (a variant's own score increase for the flat one)
     std::set<std::string> replaced;
     if (subrace) {
-        for (const auto& id : arrayOf(*subrace, "replacesBaseFeatureIds")) {
+        for (const auto& id : arrayOrEmpty(*subrace, "replacesBaseFeatureIds")) {
             if (id.is_string()) replaced.insert(id.get<std::string>());
         }
     }
-    for (const auto& feature : arrayOf(*race, "features")) {
+    for (const auto& feature : arrayOrEmpty(*race, "features")) {
         if (replaced.count(textMember(feature, "id"))) continue;
         applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", active(feature)}}, levelOf(feature), "", nullptr, &catalog);
     }
-    for (const auto& resource : arrayOf(*race, "resources")) {
+    for (const auto& resource : arrayOrEmpty(*race, "resources")) {
         const GrantSource source{"race", spec.raceId, ""};
         applyGrant(entity, OrderedJson{{"kind", "resource"}, {"value", resource}}, 0, "", &source, &catalog);
     }
     if (subrace) {
-        for (const auto& feature : arrayOf(*subrace, "features")) {
+        for (const auto& feature : arrayOrEmpty(*subrace, "features")) {
             applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", active(feature)}}, levelOf(feature), "", nullptr, &catalog);
         }
-        for (const auto& resource : arrayOf(*subrace, "resources")) {
+        for (const auto& resource : arrayOrEmpty(*subrace, "resources")) {
             const GrantSource source{"subrace", spec.subraceId, ""};
             applyGrant(entity, OrderedJson{{"kind", "resource"}, {"value", resource}}, 0, "", &source, &catalog);
         }
@@ -202,7 +195,7 @@ CreationResult build(const CharacterSpec& spec, IdSource& ids, const ItemCatalog
         };
         OrderedJson spoken = OrderedJson::array();
         const dnd5e::Vocabulary vocabulary = dnd5e::dnd5eVocabulary(catalog);
-        for (const auto& name : arrayOf(*race, "languages")) {
+        for (const auto& name : arrayOrEmpty(*race, "languages")) {
             if (!name.is_string()) continue;
             for (const auto& entry : vocabulary.languages) {
                 if (lowered(entry.name) == lowered(name.get<std::string>())) spoken.push_back(entry.id);
@@ -213,9 +206,9 @@ CreationResult build(const CharacterSpec& spec, IdSource& ids, const ItemCatalog
             applyGrant(entity, OrderedJson{{"kind", "proficiency"}, {"value", OrderedJson{{"languages", spoken}}}}, 0, "", &source, &catalog);
         }
     }
-    for (const auto& choice : arrayOf(*race, "pendingChoices")) queue(entity, choice, 0, nullptr);
+    for (const auto& choice : arrayOrEmpty(*race, "pendingChoices")) queue(entity, choice, 0, nullptr);
     if (subrace) {
-        for (const auto& choice : arrayOf(*subrace, "pendingChoices")) queue(entity, choice, 0, nullptr);
+        for (const auto& choice : arrayOrEmpty(*subrace, "pendingChoices")) queue(entity, choice, 0, nullptr);
     }
 
     // background: its picks, features, Origin feat, and the skills it trains. Flexible ability-score picks are not
@@ -233,7 +226,7 @@ CreationResult build(const CharacterSpec& spec, IdSource& ids, const ItemCatalog
     // Returns why the subclass could not be taken, or nothing: a refusal is not swallowed, or the character would be made without it and nobody told.
     const auto bindSubclassFor = [&](const std::string& classId, const std::string& subclassId) -> std::string {
         if (subclassId.empty()) return {};
-        for (const auto& choice : arrayOf(doc.entity(), "choices")) {
+        for (const auto& choice : arrayOrEmpty(doc.entity(), "choices")) {
             if (flagMember(choice, "resolved", false)) continue;
             const OrderedJson& definition = choice.contains("definition") ? choice["definition"] : OrderedJson::object();
             if (textMember(definition, "kind") != "subclass") continue;
@@ -257,7 +250,7 @@ CreationResult build(const CharacterSpec& spec, IdSource& ids, const ItemCatalog
     int taken = 0;
     for (const auto& take : takes) {
         const OrderedJson* record = catalog.findClass(take.classId);
-        const int die = record ? record->value("hitDie", 0) : 0;
+        const int die = record ? intMember(*record, "hitDie") : 0;
         for (int classLevel = 1; classLevel <= take.levels; ++classLevel) {
             std::optional<int> roll;
             if (rules.hpMode == "rolled" && taken > 0) {

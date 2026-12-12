@@ -39,6 +39,10 @@ struct InstalledPackage {
     bool disabled = false;               // switched off: its records stay stored, and are not offered while every package that carries them is off
 };
 
+// The row a package file of this id and author is kept under (audit finding 19): its id, unless an installed pack of that id is another author's; then
+// "<id> by <author>", so a file that only claims an installed pack's id is never merged into it.
+std::string packageRowId(const std::vector<InstalledPackage>& installed, const std::string& id, const std::string& author);
+
 // The homebrew library: the desktop app's own SQLite file. A record is stored as its exact JSON text, so unknown members survive.
 class HomebrewStore {
 public:

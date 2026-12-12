@@ -85,7 +85,7 @@ TEST_CASE("Preview of a class whose requirement is not met says why and cannot b
     CHECK_FALSE(app.text(QStringLiteral("previewRefusal")).isEmpty());
     CHECK(app.find(QStringLiteral("previewRefusal"))->property("textFormat").toInt() == Qt::PlainText);
     CHECK_FALSE(app.findAny(QStringLiteral("previewConfirm"))->property("enabled").toBool());
-    CHECK(vm->levelTargets().size() == 1);
+    CHECK(vm->progression()->levelTargets().size() == 1);
 }
 
 TEST_CASE("the planner projects a single class to a chosen level and changes nothing", "[app][projection]") {
@@ -131,7 +131,7 @@ TEST_CASE("the planner mixes classes step by step and says when a class cannot b
     app.click(QStringLiteral("plannerRemoveStep"));   // the last level planned goes
     pump(300);
     CHECK(app.text(QStringLiteral("plannerNote")).isEmpty());
-    CHECK(vm->levelTargets().size() == 1);   // only a plan
+    CHECK(vm->progression()->levelTargets().size() == 1);   // only a plan
 }
 
 TEST_CASE("a feature is added by hand from the sheet and removed from it", "[app][custom-feature]") {
@@ -145,14 +145,14 @@ TEST_CASE("a feature is added by hand from the sheet and removed from it", "[app
     pump(300);
     app.type(QStringLiteral("customFeatureName"), QStringLiteral("Lucky Charm"));
     app.click(QStringLiteral("customFeatureSave"));
-    waitFor([&] { return vm->customFeatures().size() == 1; });
-    REQUIRE(vm->customFeatures().size() == 1);
+    waitFor([&] { return vm->edits()->customFeatures().size() == 1; });
+    REQUIRE(vm->edits()->customFeatures().size() == 1);
     QQuickItem* card = app.wait(QStringLiteral("customFeaturesCard"));
     CHECK(card->property("names").toString().contains(QStringLiteral("Lucky Charm")));
 
     app.click(app.wait(QStringLiteral("removeCustomFeature")));
-    waitFor([&] { return vm->customFeatures().isEmpty(); });
-    CHECK(vm->customFeatures().isEmpty());
+    waitFor([&] { return vm->edits()->customFeatures().isEmpty(); });
+    CHECK(vm->edits()->customFeatures().isEmpty());
     CHECK_FALSE(app.shown(QStringLiteral("customFeaturesCard")));
 }
 
@@ -179,8 +179,8 @@ TEST_CASE("a feature added by hand is given modes in its form, and the sheet swi
     app.click(QStringLiteral("customFeatureSave"));
     pump(400);
 
-    REQUIRE(vm->customFeatures().size() == 1);
-    const QVariantList switches = vm->customFeatures()[0].toMap().value("modes").toList();
+    REQUIRE(vm->edits()->customFeatures().size() == 1);
+    const QVariantList switches = vm->edits()->customFeatures()[0].toMap().value("modes").toList();
     REQUIRE(switches.size() == 1);
     QStringList labels;
     for (const QVariant& o : switches[0].toMap().value("options").toList()) labels << o.toMap().value("label").toString();

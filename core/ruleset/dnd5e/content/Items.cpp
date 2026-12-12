@@ -32,62 +32,48 @@ const std::vector<std::pair<std::string, WeaponClass>>& baseWeapons() {
     return v;
 }
 
+// the words a weapon's name may hold when it names no weapon type ("sword", "bow"), as the editions declare them
 const std::vector<std::pair<std::string, WeaponClass>>& wordFallbacks() {
-    static const std::vector<std::pair<std::string, WeaponClass>> v = {
-        {"sword", {true, false}}, {"blade", {true, false}}, {"axe", {true, false}}, {"hammer", {true, false}}, {"bow", {true, true}},
-    };
+    static const std::vector<std::pair<std::string, WeaponClass>> v = [] {
+        std::vector<std::pair<std::string, WeaponClass>> out;
+        for (const auto& w : dnd5e::declaredWeaponWords()) out.push_back({w.id, {w.martial, w.ranged}});
+        return out;
+    }();
     return v;
 }
 
-// The SRD armor table (the phone app's BASE_ARMOR_AC): a base armor's weight, its armor class, and how much Dexterity it adds (none: all of it;
-// 0: none of it). The class and the Dexterity are read only for a worn armor whose data carries no AC effect of its own (statedArmorAc).
+// The armor table (the phone app's BASE_ARMOR_AC), as the editions declare it (Dnd5eFacts bookVocabulary, armorTypes) and a pack adds to it: a
+// base armor's weight, its armor class, and how much Dexterity it adds (none: all of it; 0: none of it), each by its lower-cased name. The class
+// and the Dexterity are read only for a worn armor whose data carries no AC effect of its own (statedArmorAc).
 struct BaseArmor {
     ArmorWeight weight;
     int ac;
     std::optional<int> dexCap;
+    bool needsArmorWord = false;   // a name that also names other things (leather, hide): armor only beside the word "armor"
 };
 
+std::vector<std::pair<std::string, BaseArmor>> armorListOf(const std::vector<dnd5e::VocabularyEntry>& types) {
+    std::vector<std::pair<std::string, BaseArmor>> out;
+    for (const auto& a : types) {
+        const ArmorWeight weight = a.weight == "light"    ? ArmorWeight::Light
+                                   : a.weight == "medium" ? ArmorWeight::Medium
+                                   : a.weight == "heavy"  ? ArmorWeight::Heavy
+                                                          : ArmorWeight::None;
+        if (weight == ArmorWeight::None) continue;
+        std::string key = a.name;
+        std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        out.push_back({key, BaseArmor{weight, a.ac, a.dexCap, a.needsArmorWord}});
+    }
+    return out;
+}
+
 const std::vector<std::pair<std::string, BaseArmor>>& baseArmors() {
-    static const std::vector<std::pair<std::string, BaseArmor>> v = {
-        {"padded", {ArmorWeight::Light, 11, std::nullopt}},
-        {"leather", {ArmorWeight::Light, 11, std::nullopt}},
-        {"studded leather", {ArmorWeight::Light, 12, std::nullopt}},
-        {"hide", {ArmorWeight::Medium, 12, 2}},
-        {"chain shirt", {ArmorWeight::Medium, 13, 2}},
-        {"scale mail", {ArmorWeight::Medium, 14, 2}},
-        {"breastplate", {ArmorWeight::Medium, 14, 2}},
-        {"half plate", {ArmorWeight::Medium, 15, 2}},
-        {"ring mail", {ArmorWeight::Heavy, 14, 0}},
-        {"chain mail", {ArmorWeight::Heavy, 16, 0}},
-        {"splint", {ArmorWeight::Heavy, 17, 0}},
-        {"plate", {ArmorWeight::Heavy, 18, 0}},
-    };
+    static const std::vector<std::pair<std::string, BaseArmor>> v = armorListOf(dnd5e::bookVocabulary().armorTypes);
     return v;
 }
 
 // A shield's armor class bonus when its data states none (the phone app's SHIELD_AC_BONUS).
 constexpr int kShieldAcBonus = 2;
-
-// Magic armor whose bonus or base armor the rules fix, for data that states neither (the packs' descriptions are in our own words, without the
-// numbers): the phone app's NAMED_MAGIC_ARMOR. Read only when the item's own name and text give no bonus or base.
-struct NamedMagicArmor {
-    const char* words;   // whole words in the lower-cased name
-    int bonus;
-    const char* base;    // empty: none fixed
-    const char* anyOf = "";    // the weights the player's base may have, when the rules leave it open ("medium heavy"); empty: any
-    const char* except = "";   // base armors it may not be
-};
-constexpr NamedMagicArmor kNamedMagicArmor[] = {
-    {"adamantine armor", 0, "", "medium heavy", "hide"},
-    {"mithral armor", 0, "", "medium heavy", "hide"},
-    {"dragon scale mail", 1, ""},
-    {"dwarven", 2, ""},
-    {"efreeti chain", 3, ""},
-    {"elven chain", 1, "chain shirt"},
-    {"demon armor", 1, "plate"},
-    {"armor of invulnerability", 0, "plate"},
-    {"armor of vulnerability", 0, "plate"},
-};
 
 template <typename T> std::vector<std::pair<std::string, T>> byLengthDescending(std::vector<std::pair<std::string, T>> v) {
     std::stable_sort(v.begin(), v.end(), [](const auto& a, const auto& b) { return a.first.size() > b.first.size(); });
@@ -105,6 +91,13 @@ const auto& fallbacksByLength() {
 const auto& armorsByLength() {
     static const auto v = byLengthDescending(baseArmors());
     return v;
+}
+// the books' table, or the one with a pack's armor types: in the declared order (what a picker offers), or longest name first (what a name is matched by)
+std::vector<std::pair<std::string, BaseArmor>> armorInOrder(const dnd5e::Vocabulary* vocabulary) {
+    return vocabulary ? armorListOf(vocabulary->armorTypes) : baseArmors();
+}
+std::vector<std::pair<std::string, BaseArmor>> armorTable(const dnd5e::Vocabulary* vocabulary) {
+    return vocabulary ? byLengthDescending(armorListOf(vocabulary->armorTypes)) : armorsByLength();
 }
 
 std::string lower(std::string s) {
@@ -126,17 +119,23 @@ size_t wordAt(const std::string& text, const std::string& word) {
 bool saysArmorWord(const std::string& text) { return wordAt(text, "armor") != std::string::npos || wordAt(text, "armour") != std::string::npos; }
 
 // The base armor named first in `text` (lower case); of two that start at the same place, the longer ("chain mail" before "chain").
-const BaseArmor* firstBaseArmorIn(const std::string& text) {
-    const BaseArmor* best = nullptr;
+std::optional<BaseArmor> firstBaseArmorIn(const std::string& text, const std::vector<std::pair<std::string, BaseArmor>>& table) {
+    std::optional<BaseArmor> best;
     size_t bestAt = std::string::npos;
-    for (const auto& [name, armor] : armorsByLength()) {   // longest first, so a tie keeps the longer
+    for (const auto& [name, armor] : table) {   // longest first, so a tie keeps the longer
         const size_t at = wordAt(text, name);
         if (at < bestAt) {
             bestAt = at;
-            best = &armor;
+            best = armor;
         }
     }
     return best;
+}
+
+const dnd5e::NamedMagicArmor* namedMagicArmorIn(const std::string& lowerName) {
+    for (const auto& n : dnd5e::declaredNamedMagicArmor())
+        if (wordAt(lowerName, n.words) != std::string::npos) return &n;
+    return nullptr;
 }
 
 bool contains(const std::string& haystack, const std::string& needle) { return haystack.find(needle) != std::string::npos; }
@@ -148,12 +147,21 @@ bool hasProperty(const ItemEntry& e, const std::string& keyword) {
     return false;
 }
 
-std::optional<WeaponClass> classifyWeaponByName(const ItemEntry& e) {
+std::optional<WeaponClass> classifyWeaponByName(const ItemEntry& e, const dnd5e::Vocabulary* vocabulary) {
     const std::string name = lower(e.name);
     static const std::regex ammoContainer(R"(\b(case|quiver|bolts?|bullets?|needles?)\b)");
     if (std::regex_search(name, ammoContainer) && !e.hasDamageEffect) return std::nullopt;
     for (const auto& [base, cls] : weaponsByLength()) {
         if (contains(name, base)) return cls;
+    }
+    // a weapon type a pack adds: an item named for it is that kind of weapon
+    if (vocabulary) {
+        const dnd5e::VocabularyEntry* named = nullptr;
+        for (const auto& w : vocabulary->weaponTypes) {
+            const std::string typeName = lower(w.name);
+            if (!typeName.empty() && contains(name, typeName) && (!named || typeName.size() > named->name.size())) named = &w;
+        }
+        if (named) return WeaponClass{named->martial, named->ranged};
     }
     for (const auto& [word, cls] : fallbacksByLength()) {
         if (contains(name, word)) return cls;
@@ -178,9 +186,9 @@ void ItemCatalog::addPack(const OrderedJson& pack) {
     {
         PackInfo info;
         const OrderedJson manifest = pack.contains("manifest") && pack["manifest"].is_object() ? pack["manifest"] : OrderedJson::object();
-        info.id = manifest.value("id", textMember(pack, "packageId"));
-        info.version = manifest.value("version", textMember(pack, "packageVersion"));
-        info.name = manifest.value("name", textMember(pack, "name"));
+        info.id = textMember(manifest, "id", textMember(pack, "packageId"));
+        info.version = textMember(manifest, "version", textMember(pack, "packageVersion"));
+        info.name = textMember(manifest, "name", textMember(pack, "name"));
         info.ruleset = textMember(manifest, "ruleset");
         if (!info.id.empty()) packs_.push_back(std::move(info));
     }
@@ -198,7 +206,7 @@ void ItemCatalog::addPack(const OrderedJson& pack) {
     auto hb = pack.find("homebrew");
     if (hb == pack.end() || !hb->is_object()) return;
     if (!packs_.empty() &&
-        packs_.back().id == (pack.contains("manifest") && pack["manifest"].is_object() ? pack["manifest"].value("id", textMember(pack, "packageId"))
+        packs_.back().id == (pack.contains("manifest") && pack["manifest"].is_object() ? textMember(pack["manifest"], "id", textMember(pack, "packageId"))
                                                                                        : textMember(pack, "packageId"))) {
         const size_t index = packs_.size() - 1;
         for (const auto& [type, key] : std::vector<std::pair<std::string, std::string>>{{"class", "classes"},
@@ -609,8 +617,9 @@ std::vector<const OrderedJson*> ItemCatalog::itemsFor(const std::string& ruleset
 
 std::vector<const OrderedJson*> ItemCatalog::itemsMatching(const std::string& rulesetId, const ItemConstraint& constraint) const {
     std::vector<const OrderedJson*> out;
+    const dnd5e::Vocabulary vocabulary = dnd5e::dnd5eVocabulary(*this);
     for (const OrderedJson* item : itemsFor(rulesetId)) {
-        if (itemMatchesConstraint(itemEntryOf(*item), constraint)) out.push_back(item);
+        if (itemMatchesConstraint(itemEntryOf(*item), constraint, &vocabulary)) out.push_back(item);
     }
     return out;
 }
@@ -757,13 +766,13 @@ const OrderedJson* ItemCatalog::findBrowsable(const std::string& type, const std
     // that scans one, same as findFeat/findSpell already do internally for their own ruleset-keyed storage
     if (type == "item") {
         for (const OrderedJson* item : itemsFor(rulesetId)) {
-            if (item->value("id", std::string()) == id) return item;
+            if (textMember(*item, "id") == id) return item;
         }
         return nullptr;
     }
     if (type == "monster") {
         for (const OrderedJson* monster : monstersFor(rulesetId)) {
-            if (monster->value("id", std::string()) == id) return monster;
+            if (textMember(*monster, "id") == id) return monster;
         }
         return nullptr;
     }
@@ -792,7 +801,7 @@ ItemEntry itemEntryOf(const OrderedJson& item) {
     return e;
 }
 
-ArmorWeight armorWeightOf(const ItemEntry& e) {
+ArmorWeight armorWeightOf(const ItemEntry& e, const dnd5e::Vocabulary* vocabulary) {
     if (hasProperty(e, "heavy armor")) return ArmorWeight::Heavy;
     if (hasProperty(e, "medium armor")) return ArmorWeight::Medium;
     if (hasProperty(e, "light armor")) return ArmorWeight::Light;
@@ -800,10 +809,9 @@ ArmorWeight armorWeightOf(const ItemEntry& e) {
     // padded) only with "armor" in the name or the properties (a Dragonhide Belt and Leatherworker's Tools are not armor)
     if (isToolOrKit(e)) return ArmorWeight::None;
     const std::string name = lower(e.name);
-    for (const auto& [base, armor] : armorsByLength()) {
+    for (const auto& [base, armor] : armorTable(vocabulary)) {
         if (wordAt(name, base) == std::string::npos) continue;
-        const bool ambiguous = base == "padded" || base == "leather" || base == "studded leather" || base == "hide";
-        if (ambiguous && !saysArmorWord(name) &&
+        if (armor.needsArmorWord && !saysArmorWord(name) &&
             std::none_of(e.properties.begin(), e.properties.end(), [](const std::string& p) { return saysArmorWord(lower(p)); }))
             continue;
         return armor.weight;
@@ -822,7 +830,8 @@ bool isToolOrKit(const ItemEntry& e) {
     return false;
 }
 
-std::optional<OrderedJson> statedArmorAc(const OrderedJson& item, const std::string& chosenBase, std::optional<int> chosenBonus) {
+std::optional<OrderedJson> statedArmorAc(const OrderedJson& item, const std::string& chosenBase, std::optional<int> chosenBonus,
+                                         const dnd5e::Vocabulary* vocabulary) {
     std::string description;
     if (item.contains("features") && item["features"].is_array()) {
         for (const auto& f : item["features"]) {
@@ -841,19 +850,13 @@ std::optional<OrderedJson> statedArmorAc(const OrderedJson& item, const std::str
     if (!shield) {
         if (isToolOrKit(entry)) return std::nullopt;
         // armor only when something says so
-        bool saysArmor = armorWeightOf(entry) != ArmorWeight::None;
-        for (const char* word : {"armor", "mail", "plate", "breastplate", "chain shirt", "splint"}) saysArmor = saysArmor || contains(name, word);
+        bool saysArmor = armorWeightOf(entry, vocabulary) != ArmorWeight::None;
+        for (const auto& word : dnd5e::declaredArmorNameWords()) saysArmor = saysArmor || contains(name, word);
         for (const auto& p : entry.properties) saysArmor = saysArmor || contains(lower(p), "armor");
         if (!saysArmor) return std::nullopt;
     }
 
-    const NamedMagicArmor* named = nullptr;
-    for (const auto& n : kNamedMagicArmor) {
-        if (wordAt(name, n.words) != std::string::npos) {
-            named = &n;
-            break;
-        }
-    }
+    const dnd5e::NamedMagicArmor* named = namedMagicArmorIn(name);
     // a magic bonus: "+1" in the name, else "+2 bonus to AC" in the text (one that counts only sometimes, "against ranged attacks", is not
     // added), else the rules' own for a named magic armor
     int bonus = named ? named->bonus : 0;
@@ -887,13 +890,14 @@ std::optional<OrderedJson> statedArmorAc(const OrderedJson& item, const std::str
         if (const size_t at = wordAt(heading, "except"); at != std::string::npos) heading.erase(at);
     }
     const bool anyBase = wordAt(heading, "any") == 0;
-    const BaseArmor* base = firstBaseArmorIn(name);
-    if (!base && !heading.empty() && !anyBase) base = firstBaseArmorIn(heading);
+    const auto table = armorTable(vocabulary);
+    std::optional<BaseArmor> base = firstBaseArmorIn(name, table);
+    if (!base && !heading.empty() && !anyBase) base = firstBaseArmorIn(heading, table);
     if (!base && !chosenBase.empty()) {
-        for (const auto& [key, armor] : baseArmors())
-            if (key == chosenBase) base = &armor;
+        for (const auto& [key, armor] : table)
+            if (key == chosenBase) base = armor;
     }
-    if (!base && !anyBase && named && named->base[0] != '\0') base = firstBaseArmorIn(named->base);
+    if (!base && !anyBase && named && !named->base.empty()) base = firstBaseArmorIn(named->base, table);
 
     if (!statedAc && !base) return std::nullopt;
     const int ac = (statedAc ? *statedAc : base->ac) + bonus;   // a magic bonus adds to a stated class as to a base found any other way
@@ -922,13 +926,13 @@ std::vector<int> bonusChoices(const OrderedJson& item) {
     return {std::stoi(m[1].str()), std::stoi(m[2].str()), std::stoi(m[3].str())};
 }
 
-ArmorWeight baseArmorWeight(const std::string& base) {
-    for (const auto& [key, armor] : baseArmors())
+ArmorWeight baseArmorWeight(const std::string& base, const dnd5e::Vocabulary* vocabulary) {
+    for (const auto& [key, armor] : armorTable(vocabulary))
         if (key == base) return armor.weight;
     return ArmorWeight::None;
 }
 
-std::vector<std::string> baseArmorChoices(const OrderedJson& item) {
+std::vector<std::string> baseArmorChoices(const OrderedJson& item, const dnd5e::Vocabulary* vocabulary) {
     std::string description;
     if (item.contains("features") && item["features"].is_array()) {
         for (const auto& f : item["features"]) {
@@ -940,7 +944,7 @@ std::vector<std::string> baseArmorChoices(const OrderedJson& item) {
         }
     }
     const ItemEntry entry = itemEntryOf(item);
-    if (isShield(entry) || isToolOrKit(entry) || statedArmorAc(item)) return {};   // a shield, a kit, or one whose base is already fixed
+    if (isShield(entry) || isToolOrKit(entry) || statedArmorAc(item, {}, std::nullopt, vocabulary)) return {};   // a shield, a kit, or one whose base is fixed
     const std::string name = lower(entry.name);
     bool saysArmor = saysArmorWord(name);
     for (const auto& p : entry.properties) saysArmor = saysArmor || contains(lower(p), "armor");
@@ -949,12 +953,7 @@ std::vector<std::string> baseArmorChoices(const OrderedJson& item) {
     std::smatch found;
     std::string heading;
     if (std::regex_search(description, found, headingLine)) heading = lower(found[1].str());
-    const NamedMagicArmor* named = nullptr;
-    for (const auto& n : kNamedMagicArmor)
-        if (wordAt(name, n.words) != std::string::npos) {
-            named = &n;
-            break;
-        }
+    const dnd5e::NamedMagicArmor* named = namedMagicArmorIn(name);
     std::string weights = "light medium heavy";
     std::string except;
     const size_t exceptAt = wordAt(heading, "except");
@@ -963,13 +962,13 @@ std::vector<std::string> baseArmorChoices(const OrderedJson& item) {
         weights.clear();
         for (const char* w : {"light", "medium", "heavy"})
             if (wordAt(allowed, w) != std::string::npos) weights += std::string(weights.empty() ? "" : " ") + w;
-    } else if (named && named->anyOf[0] != '\0') {
+    } else if (named && !named->anyOf.empty()) {
         weights = named->anyOf;
     }
     if (exceptAt != std::string::npos) except = heading.substr(exceptAt);
     else if (named) except = named->except;
     std::vector<std::string> out;
-    for (const auto& [key, armor] : baseArmors()) {
+    for (const auto& [key, armor] : armorInOrder(vocabulary)) {
         const char* weight = armor.weight == ArmorWeight::Light ? "light" : armor.weight == ArmorWeight::Medium ? "medium" : "heavy";
         if (wordAt(weights, weight) != std::string::npos && wordAt(except, key) == std::string::npos) out.push_back(key);
     }
@@ -991,7 +990,7 @@ std::string weaponHeading(const OrderedJson& item) {
 // the phone app's AMMUNITION_LAUNCHERS, in its order, as the ruleset declares them
 const std::vector<std::pair<std::string, std::vector<std::string>>>& launchers() { return dnd5e::declaredAmmunitionLaunchers(); }
 
-} // namespace
+}   // namespace
 
 std::vector<PackWeapon> packWeapons(const ItemCatalog& catalog, const std::string& rulesetId) {
     const auto& books = dnd5e::bookVocabulary().weaponTypes;
@@ -1012,6 +1011,24 @@ std::vector<PackWeapon> packWeapons(const ItemCatalog& catalog, const std::strin
     return out;
 }
 
+std::optional<PackWeapon> packWeaponInName(const std::string& name, const ItemCatalog& catalog, const std::string& rulesetId) {
+    const std::string n = lower(name);
+    size_t book = 0;
+    for (const auto& [base, cls] : weaponsByLength()) {
+        (void)cls;
+        if (contains(n, base)) {
+            book = base.size();
+            break;
+        }
+    }
+    std::optional<PackWeapon> best;
+    for (auto& pack : packWeapons(catalog, rulesetId)) {
+        const std::string packName = lower(pack.type.name);
+        if (!packName.empty() && contains(n, packName) && packName.size() > book && (!best || packName.size() > best->type.name.size())) best = pack;
+    }
+    return best;
+}
+
 std::vector<std::string> baseWeaponChoices(const OrderedJson& item, const ItemCatalog* catalog, const std::string& rulesetId) {
     const std::string heading = weaponHeading(item);
     if (heading.empty() || contains(heading, "ammunition")) return {};
@@ -1022,18 +1039,20 @@ std::vector<std::string> baseWeaponChoices(const OrderedJson& item, const ItemCa
                     if (textMember(e, "type") == "damage") return {};   // it attacks on its own
     const std::string name = lower(textMember(item, "name"));
     for (const auto& [key, cls] : baseWeapons())
-        if (key != "net" && key != "yklwa" && contains(name, key)) return {};   // it names its base
+        if (!dnd5e::isWeaponWithoutBase(key) && contains(name, key)) return {};   // it names its base
+    if (catalog && packWeaponInName(name, *catalog, rulesetId)) return {};   // a pack's ("Katana +1")
     static const std::regex simpleOnly(R"(^simple\b(?! or))");
     auto fits = [&](const std::string& key, const WeaponClass& cls) {
         if (contains(heading, "melee") && cls.ranged) return false;
         if (contains(heading, "ranged") && !cls.ranged) return false;
         if (std::regex_search(heading, simpleOnly) && cls.martial) return false;
         if (heading.rfind("martial", 0) == 0 && !cls.martial) return false;
-        return !contains(heading, "sword") || contains(key, "sword") || contains(key, "scimitar") || contains(key, "rapier");
+        const auto& swords = dnd5e::declaredSwordHeadingBases();
+        return !contains(heading, "sword") || std::any_of(swords.begin(), swords.end(), [&](const std::string& w) { return contains(key, w); });
     };
     std::vector<std::string> out;
     for (const auto& [key, cls] : baseWeapons()) {
-        if (key == "net" || key == "yklwa") continue;
+        if (dnd5e::isWeaponWithoutBase(key)) continue;
         if (fits(key, cls)) out.push_back(toId(key));
     }
     // then the weapons packs add, as their items: the item is what the chosen base attacks with
@@ -1063,14 +1082,14 @@ bool isShield(const ItemEntry& e) {
     return hasProperty(e, "shield") || std::regex_search(lower(e.name), shieldWord);
 }
 
-bool isWeapon(const ItemEntry& e) {
+bool isWeapon(const ItemEntry& e, const dnd5e::Vocabulary* vocabulary) {
     if (e.hasDamageEffect) return true;
     if (hasProperty(e, "magic weapon")) return true;
-    return classifyWeaponByName(e).has_value();
+    return classifyWeaponByName(e, vocabulary).has_value();
 }
 
-bool isMartialWeapon(const ItemEntry& e) {
-    if (const auto cls = classifyWeaponByName(e)) return cls->martial;
+bool isMartialWeapon(const ItemEntry& e, const dnd5e::Vocabulary* vocabulary) {
+    if (const auto cls = classifyWeaponByName(e, vocabulary)) return cls->martial;
     if (hasProperty(e, "martial")) return true;
     if (hasProperty(e, "simple")) return false;
     for (const char* kw : {"heavy", "reach", "two-handed", "special"}) {
@@ -1079,18 +1098,18 @@ bool isMartialWeapon(const ItemEntry& e) {
     return false;
 }
 
-bool isRangedWeapon(const ItemEntry& e) {
-    if (const auto cls = classifyWeaponByName(e)) return cls->ranged;
+bool isRangedWeapon(const ItemEntry& e, const dnd5e::Vocabulary* vocabulary) {
+    if (const auto cls = classifyWeaponByName(e, vocabulary)) return cls->ranged;
     if (hasProperty(e, "ranged")) return true;
     if (hasProperty(e, "melee")) return false;
     if (hasProperty(e, "ammunition") || hasProperty(e, "thrown")) return true;
     return e.hasDamageEffect && !e.weaponRange.empty() && e.weaponRange != "5 feet" && e.weaponRange != "touch" && e.weaponRange != "10 feet";
 }
 
-bool itemMatchesConstraint(const ItemEntry& e, const ItemConstraint& constraint) {
-    if (constraint.category == "weapon" && !isWeapon(e)) return false;
-    if (!constraint.weaponClass.empty() && isMartialWeapon(e) != (constraint.weaponClass == "martial")) return false;
-    if (!constraint.weaponRange.empty() && isRangedWeapon(e) != (constraint.weaponRange == "ranged")) return false;
+bool itemMatchesConstraint(const ItemEntry& e, const ItemConstraint& constraint, const dnd5e::Vocabulary* vocabulary) {
+    if (constraint.category == "weapon" && !isWeapon(e, vocabulary)) return false;
+    if (!constraint.weaponClass.empty() && isMartialWeapon(e, vocabulary) != (constraint.weaponClass == "martial")) return false;
+    if (!constraint.weaponRange.empty() && isRangedWeapon(e, vocabulary) != (constraint.weaponRange == "ranged")) return false;
     return true;
 }
 
@@ -1128,4 +1147,4 @@ bool itemRequiresAttunement(const OrderedJson& item) {
     return false;
 }
 
-} // namespace grimoire
+}   // namespace grimoire

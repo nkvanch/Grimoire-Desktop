@@ -35,8 +35,8 @@ void BackupViewModel::setCampaigns(QObject* vm) {
 QString BackupViewModel::exportTo(const QUrl& file) {
     grimoire::BackupInput in;
     if (character_) {
-        in.characterDocuments = character_->keptDocuments();
-        in.ruleProfiles = character_->ruleProfileTexts();
+        in.characterDocuments = character_->kept()->keptDocuments();
+        in.ruleProfiles = character_->kept()->ruleProfileTexts();
     }
     if (auto* library = ContentService::instance().library()) in.homebrew = library->list();
     if (campaigns_) in.campaigns = campaigns_->bookJson();
@@ -49,7 +49,7 @@ QString BackupViewModel::exportTo(const QUrl& file) {
     const std::string written = grimoire::writeBackup(in, &leftOut);
     out.write(QByteArray::fromStdString(written));
     if (!out.commit()) return QStringLiteral("Could not write %1: %2").arg(pathOf(file), out.errorString());
-    const int campaignCount = campaigns_ ? static_cast<int>(campaigns_->bookJson().value("campaigns", OrderedJson::array()).size()) : 0;
+    const int campaignCount = campaigns_ ? static_cast<int>(grimoire::arrayOrEmpty(campaigns_->bookJson(), "campaigns").size()) : 0;
     message_ = QStringLiteral("Backed up %1, %2 and %3.")
                    .arg(plural(static_cast<int>(in.characterDocuments.size()) - leftOut, "character", "characters"),
                         plural(static_cast<int>(in.homebrew.size()), "homebrew record", "homebrew records"), plural(campaignCount, "campaign", "campaigns"));
@@ -78,7 +78,7 @@ QVariantMap BackupViewModel::review(const QUrl& file) {
         return out;
     }
     QString why;
-    auto homebrew = HomebrewViewModel::makeReview(contents.homebrewPackText, ids_, &why);
+    auto homebrew = HomebrewViewModel::makeReview(contents.homebrewPackText, ids_, &why, true);   // a backup: no size limit (finding 8)
     if (!homebrew) {
         out["error"] = why;
         return out;
@@ -90,7 +90,7 @@ QVariantMap BackupViewModel::review(const QUrl& file) {
 
     QVariantList characters;
     for (const auto& c : contents.characters) {
-        const int64_t kept = character_ ? character_->keptUpdatedAt(c.id()) : 0;
+        const int64_t kept = character_ ? character_->kept()->keptUpdatedAt(c.id()) : 0;
         const QString status = kept == 0                            ? QStringLiteral("new")
                                : kept * 1000 > contents.createdAtMs ? QStringLiteral("replaces_newer")
                                                                     : QStringLiteral("replaces");
@@ -109,7 +109,7 @@ QVariantMap BackupViewModel::review(const QUrl& file) {
     out["homebrew"] = QVariantMap{{"records", static_cast<int>(preview.entries.size())},
                                   {"conflicts", static_cast<int>(preview.conflicts.size())},
                                   {"inUse", static_cast<int>(homebrew->review->replacementsInUse().size())}};
-    out["campaigns"] = contents.campaigns.is_object() ? static_cast<int>(contents.campaigns.value("campaigns", OrderedJson::array()).size()) : 0;
+    out["campaigns"] = contents.campaigns.is_object() ? static_cast<int>(grimoire::arrayOrEmpty(contents.campaigns, "campaigns").size()) : 0;
     out["ruleProfiles"] = static_cast<int>(contents.ruleProfiles.size());
     contents_ = std::move(contents);
     homebrew_ = std::move(homebrew);
@@ -135,18 +135,18 @@ QString BackupViewModel::restore(bool replaceHomebrew, const QVariantMap& charac
     if (character_) {
         for (const auto& c : contents_->characters) {
             const QString id = QString::fromStdString(c.id());
-            const bool here = character_->keptUpdatedAt(c.id()) != 0;
+            const bool here = character_->kept()->keptUpdatedAt(c.id()) != 0;
             if (here && characterChoices.value(id).toString() == QLatin1String("copy")) {
-                if (const QString copy = character_->keepRestoredCopy(c); !copy.isEmpty()) {
+                if (const QString copy = character_->kept()->keepRestoredCopy(c); !copy.isEmpty()) {
                     added_ << copy;
                     ++copies;
                 }
                 continue;
             }
-            character_->keepRestored(c);
-            if (!here && character_->keptUpdatedAt(c.id()) != 0) added_ << id;
+            character_->kept()->keepRestored(c);
+            if (!here && character_->kept()->keptUpdatedAt(c.id()) != 0) added_ << id;
         }
-        for (const auto& r : contents_->ruleProfiles) character_->keepRestoredRuleProfile(r);
+        for (const auto& r : contents_->ruleProfiles) character_->kept()->keepRestoredRuleProfile(r);
     }
     int campaigns = 0;
     if (campaigns_ && contents_->campaigns.is_object()) campaigns = campaigns_->mergeBook(contents_->campaigns);
@@ -166,7 +166,7 @@ QString BackupViewModel::deleteRestoredAdditions() {
     if (!character_) return QStringLiteral("Characters are not kept on this computer right now.");
     QStringList problems;
     for (const QString& id : added_)
-        if (const QString why = character_->deleteStored(id); !why.isEmpty()) problems << why;
+        if (const QString why = character_->kept()->deleteStored(id); !why.isEmpty()) problems << why;
     const int deleted = static_cast<int>(added_.size()) - static_cast<int>(problems.size());
     added_.clear();
     message_ = QStringLiteral("Deleted the %1 the restore added. A copy of each is in the deleted characters' folder.")

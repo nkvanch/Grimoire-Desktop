@@ -1,4 +1,5 @@
 #include "core/io/CharacterDocument.h"
+#include "core/io/JsonParse.h"
 
 namespace grimoire {
 
@@ -6,7 +7,7 @@ CharacterDocument::ParseResult CharacterDocument::parse(const std::string& text)
     ParseResult result;
     OrderedJson parsed;
     try {
-        parsed = OrderedJson::parse(text);
+        parsed = parseJson(text);
     } catch (const std::exception& e) {
         result.error = std::string("This is not valid JSON: ") + e.what();
         return result;

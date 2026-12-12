@@ -9,6 +9,7 @@
 #include "ui/RulesetService.h"
 #include "ui/DeviceIdentity.h"
 #include "core/ruleset/dnd5e/live/SessionPrep.h"
+#include "core/io/JsonParse.h"
 
 #include <algorithm>
 #include <QDateTime>
@@ -33,6 +34,9 @@ using namespace grimoire;
 namespace {
 
 constexpr int kSessionPort = 7743;   // the phone app's session layer (the older campaign sync uses 7742)
+constexpr qint64 kMaxProbeAnswerBytes = 1 << 20;   // a peek answer larger than this is no room's: without it a probe would read without end
+constexpr int kAloneSecondsBeforeAsking = 15;   // the old host: its guests gone this long, it asks where its co-host said it would be
+constexpr int kComebackSeconds = 25;   // and with the co-host alone there, this long more for it to come back by itself (a phone co-host does within 10)
 
 } // namespace
 
@@ -54,20 +58,19 @@ namespace {
 const QString kRequireProtectionKey = QStringLiteral("session/requireProtection");
 }
 
-SessionService::SessionService(QObject* parent) : QObject(parent) {
-    requireProtection_ = QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).value(kRequireProtectionKey, false).toBool();
-}
+SessionService::SessionService(QObject* parent) : QObject(parent) { requireProtection_ = QSettings().value(kRequireProtectionKey, false).toBool(); }
 
 void SessionService::setRequireProtection(bool require) {
     if (host_ || requireProtection_ == require) return;
     requireProtection_ = require;
-    QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).setValue(kRequireProtectionKey, require);   // kept for the next time (found 2026-11-16)
+    QSettings().setValue(kRequireProtectionKey, require);   // kept for the next time (found 2026-11-16)
     emit changed();
 }
 
 SessionService::~SessionService() { stop(); }
 
-int SessionService::connected() const { return host_ ? host_->connectedCount() : 0; }
+// the people at the table: this computer is in the room too, shown connected (registerLocalHost's `present`), and not one of them
+int SessionService::connected() const { return host_ ? host_->connectedCount() - 1 : 0; }
 
 // The networks this computer is on, as the rules rank them. A test's stand-in list (setAddressesForTests) takes the place of the system's.
 std::vector<HostAddress> SessionService::candidateAddresses() const {
@@ -112,7 +115,8 @@ QString SessionService::chosenAddress() const {
     return candidates.empty() ? QString() : QString::fromStdString(candidates.front().address);
 }
 
-QString SessionService::roomFile() {
+QString SessionService::roomFile() const {
+    if (!roomFileForTests_.isEmpty()) return roomFileForTests_;
     const QString override = qEnvironmentVariable("GRIMOIRE_ROOM_FILE");
     if (override == QStringLiteral(":memory:")) return {};
     if (!override.isEmpty()) return override;
@@ -184,7 +188,7 @@ void SessionService::start(const QString& roomName, int maxParticipants, bool fr
     SessionHost::Options options;
     options.sessionId = QStringLiteral("grimoire-%1").arg(QRandomGenerator::global()->generate(), 8, 16, QLatin1Char('0')).toStdString();
     if (!roomName.trimmed().isEmpty()) options.roomName = roomName.trimmed().toStdString();
-    if (maxParticipants > 0) options.maxParticipants = maxParticipants;
+    if (maxParticipants > 0) options.maxParticipants = maxParticipants + 1;   // "Max players": this computer's own place is not one of them
     options.dmPolicy = SessionHost::DmPolicy::Manual;
     options.sealed = requireProtection_
                          ? SessionHost::Sealing::Required
@@ -196,7 +200,7 @@ void SessionService::start(const QString& roomName, int maxParticipants, bool fr
         QFile in(saved);
         if (in.open(QIODevice::ReadOnly)) {
             try {
-                options.restoreFrom = OrderedJson::parse(in.readAll().toStdString());
+                options.restoreFrom = grimoire::parseJson(in.readAll().toStdString());
             } catch (const std::exception&) {
                 options.restoreFrom.reset();
             }
@@ -212,8 +216,10 @@ void SessionService::start(const QString& roomName, int maxParticipants, bool fr
     tookOver_ = false;
     takenOverBy_.clear();
     hadGuests_ = false;
-    localToken_ =
-        host_->registerLocalHost(localId_, localIsDm_ ? "DM" : "Host", localIsDm_ ? std::vector<std::string>{protocol::role::kDm} : std::vector<std::string>{});
+    comebackAwaited_ = false;
+    lastCohost_.reset();
+    const std::vector<std::string> extra = localIsDm_ ? std::vector<std::string>{protocol::role::kDm} : std::vector<std::string>{};
+    localToken_ = host_->registerLocalHost(localId_, localIsDm_ ? "DM" : "Host", extra, true);
 
     address_ = ip;
     port_ = port;
@@ -346,6 +352,8 @@ void SessionService::dispatch(const std::vector<Outbound>& out) {
             continue;
         }
         socket->write(QByteArray::fromStdString(o.frame) + '\n');
+        // a device that stops reading (and asks for snapshots in a loop) is closed before what waits for it uses up the memory (finding 18)
+        if (socket->bytesToWrite() > maxUnsentBytes_) socket->abort();
     }
 }
 
@@ -373,16 +381,16 @@ void SessionService::refresh() {
         QVariantMap row;
         row["id"] = QString::fromStdString(it.key());
         row["nickname"] = QString::fromStdString(textMember(p, "nickname"));
-        row["connected"] = p.value("connected", false);
+        row["connected"] = flagMember(p, "connected", false);
         row["dm"] = isDm;
-        row["requestedDm"] = p.value("requestedDm", false);
+        row["requestedDm"] = flagMember(p, "requestedDm", false);
         row["cohost"] = isCohost;
         row["canCohost"] = host_->canCohost(it.key());
         QString character, rulesetNotice, notAllowed;
         if (state["characters"].contains(it.key())) {
             // what the character holds that the linked campaign does not allow, as the player's app reported it (decision 8): the DM's only
             QStringList names;
-            const OrderedJson held = state["characters"][it.key()].value("notAllowed", OrderedJson::array());
+            const OrderedJson held = arrayOrEmpty(state["characters"][it.key()], "notAllowed");
             for (const auto& entry : held)
                 if (entry.is_object()) names << QString::fromStdString(textMember(entry, "name"));
             if (!names.isEmpty()) notAllowed = QStringLiteral("Not allowed in this campaign: ") + names.join(QStringLiteral(", "));
@@ -393,9 +401,9 @@ void SessionService::refresh() {
             const OrderedJson& summary = state["characters"][it.key()]["summary"];
             character = QStringLiteral("%1, %2 / %3 HP, AC %4")
                             .arg(QString::fromStdString(textMember(summary, "name")))
-                            .arg(summary.value("hp", 0))
-                            .arg(summary.value("maxHp", 0))
-                            .arg(summary.value("ac", 0));
+                            .arg(intMember(summary, "hp"))
+                            .arg(intMember(summary, "maxHp"))
+                            .arg(intMember(summary, "ac"));
         }
         row["character"] = character;
         row["rulesetNotice"] = rulesetNotice;
@@ -405,7 +413,7 @@ void SessionService::refresh() {
 
     // what the table has going: effects, asks, suggestions, rewards, the recap
     const auto nick = [&](const std::string& id) {
-        return state["participants"].contains(id) ? QString::fromStdString(state["participants"][id].value("nickname", id)) : QString::fromStdString(id);
+        return state["participants"].contains(id) ? QString::fromStdString(textMember(state["participants"][id], "nickname", id)) : QString::fromStdString(id);
     };
     effects_.clear();
     for (const auto& e : state["effects"]) {
@@ -475,8 +483,8 @@ void SessionService::refresh() {
     sessionLog_.clear();
     for (auto it = state["sessionLog"].rbegin(); it != state["sessionLog"].rend(); ++it) {
         QVariantMap row;
-        row["kind"] = QString::fromStdString(it->value("kind", std::string()));
-        row["text"] = QString::fromStdString(it->value("text", std::string()));
+        row["kind"] = QString::fromStdString(textMember(*it, "kind"));
+        row["text"] = QString::fromStdString(textMember(*it, "text"));
         sessionLog_ << row;
     }
 
@@ -488,20 +496,26 @@ void SessionService::refresh() {
     std::vector<Report> reports;
     for (auto it = state["characters"].begin(); it != state["characters"].end(); ++it) {
         const QString who = QString::fromStdString(it.key());
-        const int revision = (*it).value("revision", 0);
+        const int revision = intMember((*it), "revision");
         if (reportedRevision_.value(who, -1) == revision) continue;
         reportedRevision_.insert(who, revision);
         const auto& summary = (*it)["summary"];
         reports.push_back(
-            {QString::fromStdString(textMember((*it), "characterId")), summary.value("hp", 0), summary.value("maxHp", 0), summary.value("ac", 0)});
+            {QString::fromStdString(textMember((*it), "characterId")), intMember(summary, "hp"), intMember(summary, "maxHp"), intMember(summary, "ac")});
     }
     ++tick_;
     emit changed();
     for (const auto& r : reports) emit characterReported(r.characterId, r.hp, r.maxHp, r.ac);
 }
 
-void SessionService::setCampaignDmDevice(const QString& deviceId) {
-    if (host_) host_->setCampaignDmDevice(deviceId.toStdString());
+void SessionService::setCampaignDmDevice(const QString& deviceId, const QString& deviceKey) {
+    if (host_) host_->setCampaignDmDevice(deviceId.toStdString(), deviceKey.toStdString());
+}
+
+QString SessionService::deviceKeyOf(const QString& participantId) const {
+    if (!host_) return QString();
+    const auto key = host_->deviceKeyOf(participantId.toStdString());
+    return key ? QString::fromStdString(*key) : QString();
 }
 
 QString SessionService::deviceIdOf(const QString& participantId) const {
@@ -531,7 +545,7 @@ QString SessionService::dmOp(const QString& kind, const QVariantMap& fields) {
     const QByteArray json = QJsonDocument::fromVariant(body).toJson(QJsonDocument::Compact);
     OrderedJson op;
     try {
-        op = OrderedJson::parse(json.toStdString());
+        op = grimoire::parseJson(json.toStdString());
     } catch (const std::exception&) {
         return QStringLiteral("That could not be understood.");
     }
@@ -540,10 +554,11 @@ QString SessionService::dmOp(const QString& kind, const QVariantMap& fields) {
     for (const auto& o : out) {
         if (o.frame.empty()) continue;
         try {
-            const OrderedJson j = OrderedJson::parse(o.frame);
+            const OrderedJson j = grimoire::parseJson(o.frame);
             if (textMember(j, "type") == "result") {
                 const OrderedJson& r = j["result"];
-                why = textMember(r, "status") == protocol::answer::kApplied ? QString() : QString::fromStdString(r.value("reason", textMember(r, "status")));
+                why = textMember(r, "status") == protocol::answer::kApplied ? QString()
+                                                                            : QString::fromStdString(textMember(r, "reason", textMember(r, "status")));
             }
         } catch (const std::exception&) {}
     }
@@ -558,7 +573,7 @@ QString SessionService::participantFor(const QString& characterId) const {
     if (!host_ || characterId.isEmpty()) return {};
     const OrderedJson& participants = host_->state()["participants"];
     for (auto it = participants.begin(); it != participants.end(); ++it) {
-        if (!(*it).value("connected", false)) continue;
+        if (!flagMember((*it), "connected", false)) continue;
         if ((*it).contains("characterId") && (*it)["characterId"].is_string() &&
             QString::fromStdString((*it)["characterId"].get<std::string>()) == characterId) {
             return QString::fromStdString(it.key());
@@ -596,7 +611,7 @@ QString SessionService::askParticipant(const QString& participantId, const QStri
     if (!host_) return QStringLiteral("The room is not open.");
     const OrderedJson& characters = host_->state()["characters"];
     int base = 0;
-    if (characters.contains(participantId.toStdString())) base = characters[participantId.toStdString()].value("revision", 0);
+    if (characters.contains(participantId.toStdString())) base = intMember(characters[participantId.toStdString()], "revision");
     QVariantMap fields;
     fields.insert(QStringLiteral("requestId"), QStringLiteral("ask-%1-%2").arg(QString::number(QDateTime::currentMSecsSinceEpoch(), 36)).arg(++opCounter_));
     fields.insert(QStringLiteral("targetId"), participantId);
@@ -650,10 +665,12 @@ bool SessionService::takeOver(const RoomReplica& replica, const sealed::Key32& s
     for (const QString& c : capabilities) caps.push_back(c.toStdString());
     localId_ = participantId.toStdString();
     localIsDm_ = capabilities.contains(QString::fromLatin1(protocol::role::kDm));
-    localToken_ = host_->registerLocalHost(localId_, nickname.toStdString(), caps);
+    localToken_ = host_->registerLocalHost(localId_, nickname.toStdString(), caps, true);
     tookOver_ = true;
     takenOverBy_.clear();
     hadGuests_ = false;
+    comebackAwaited_ = false;
+    lastCohost_.reset();
     address_ = listener->serverAddress().toString();
     port_ = listener->serverPort();
     try {
@@ -667,16 +684,19 @@ bool SessionService::takeOver(const RoomReplica& replica, const sealed::Key32& s
 }
 
 // The old host: a room that had guests and has had none for 15 seconds, while it had told them where its co-host is, asks there. A room that
-// answers is the one they went to: this page says so and offers to join it (CONTRACTS.md "The takeover", point 6).
+// answers is the one they went to: this page says so and offers to join it, at once when someone went on there with the co-host, and after
+// the co-host had time to come back by itself when it is alone there (CONTRACTS.md "The takeover", point 6).
 void SessionService::checkTakenOver() {
     if (!host_ || tookOver_ || !takenOverBy_.isEmpty()) return;
     if (connected() > 0) {
         hadGuests_ = true;
         aloneTicks_ = 0;
+        comebackAwaited_ = false;
+        lastCohost_ = host_->lastAnnouncement();
         return;
     }
-    const auto announced = host_->lastAnnouncement();
-    if (!hadGuests_ || !announced || ++aloneTicks_ < 15 || probe_) return;
+    const auto& announced = lastCohost_;
+    if (!hadGuests_ || !announced || ++aloneTicks_ < kAloneSecondsBeforeAsking || probe_) return;
     probe_ = new QTcpSocket(this);
     const QString who = QString::fromStdString(textMember(host_->state()["participants"][textMember(*announced, "participantId")], "nickname"));
     const auto done = [this] {
@@ -685,9 +705,34 @@ void SessionService::checkTakenOver() {
         probe_->deleteLater();
         probe_ = nullptr;
     };
-    connect(probe_, &QTcpSocket::connected, this, [this, who, done] {
-        takenOverBy_ = who.isEmpty() ? QStringLiteral("another device") : who;
+    // something answering there is not enough (the phone app's check too): it must be this very room, by its session id, and not ended
+    connect(probe_, &QTcpSocket::connected, this, [this] { probe_->write("{\"type\":\"peek\"}\n"); });
+    connect(probe_, &QTcpSocket::readyRead, this, [this, who, done] {
+        if (!probe_->canReadLine()) {
+            if (probe_->bytesAvailable() > kMaxProbeAnswerBytes) {
+                done();
+                aloneTicks_ = 0;
+            }
+            return;
+        }
+        OrderedJson answer;
+        try {
+            answer = grimoire::parseJson(probe_->readLine().toStdString());
+        } catch (const std::exception&) {}
+        const bool same = host_ && peekShowsRoom(answer, textMember(host_->state(), "sessionId"));
         done();
+        if (!same) {
+            aloneTicks_ = 0;   // asked again in 15 seconds
+            return;
+        }
+        // a co-host alone there comes back here by itself (it steps down, point 7): offering both at once would split the table. It is asked once more
+        // later, and offered then if it has not come back (one that does not step down: an older app, or one that cannot reach this room)
+        if (intMember(answer, "participantCount", 0) < 2 && !comebackAwaited_) {
+            comebackAwaited_ = true;
+            aloneTicks_ = kAloneSecondsBeforeAsking - kComebackSeconds;
+            return;
+        }
+        takenOverBy_ = who.isEmpty() ? QStringLiteral("another device") : who;
         emit changed();
     });
     connect(probe_, &QTcpSocket::errorOccurred, this, [this, done](QAbstractSocket::SocketError) {
@@ -697,18 +742,47 @@ void SessionService::checkTakenOver() {
     probe_->connectToHost(QString::fromStdString(textMember(*announced, "address")), static_cast<quint16>(intMember(*announced, "port", 0)));
 }
 
+void SessionService::dropNetworkForTests() {
+    for (QTcpServer* server : servers_) {
+        server->close();
+        server->deleteLater();
+    }
+    servers_.clear();
+    const QList<QTcpSocket*> open = sockets_.values();
+    for (QTcpSocket* socket : open) socket->abort();   // each goes as a lost connection does, and the room hears it
+}
+
+bool SessionService::listenAgainForTests() {
+    auto* server = new QTcpServer(this);
+    if (!server->listen(QHostAddress(QHostAddress::LocalHost), static_cast<quint16>(port_))) {   // a test's room listens on this computer's own address only
+        server->deleteLater();
+        return false;
+    }
+    connect(server, &QTcpServer::newConnection, this, &SessionService::accept);
+    servers_ << server;
+    return true;
+}
+
 void SessionService::joinTakenOverRoom() {
     if (!host_) return;
-    const auto announced = host_->lastAnnouncement();
+    const auto announced = lastCohost_;   // as checkTakenOver found it
     if (!announced) return;
     const OrderedJson restore = localIsDm_ ? host_->state() : OrderedJson();   // what the DM hid, brought back by its device
     const QString nickname = QString::fromStdString(textMember(host_->state()["participants"][localId_], "nickname"));
     const std::string id = localId_, token = localToken_;
     const std::string trusted = trustedRestoreHost(host_->state(), textMember(*announced, "participantId"));   // read from this room, before it closes
-    stop();
+    closeForGood();
     SessionClientService::instance().rejoinAs(
         QString::fromStdString(textMember(*announced, "address")), intMember(*announced, "port", 0), QString::fromStdString(id), QString::fromStdString(token),
         QString::fromStdString(textMember(*announced, "roomPublicKey")), nickname, restore, QString::fromStdString(trusted));
+}
+
+// This computer joined the room taken over, or its co-host gave the room back to the old host (CONTRACTS.md "The takeover", points 6 and 7): the room
+// goes on there. Its file goes too, after it is closed, so this page does not offer to open it again as it was left (as the phone app does).
+void SessionService::closeForGood() {
+    stop();
+    if (const QString path = roomFile(); !path.isEmpty()) QFile::remove(path);
+    emit changed();   // hasSavedRoom
 }
 
 void SessionService::setCohost(const QString& participantId) {
@@ -737,7 +811,7 @@ void SessionService::applyBridge() {
     if (!host_ || applying_ || lastEncounter_.isEmpty()) return;
     applying_ = true;
     try {
-        const Encounter encounter = Encounter::fromJson(OrderedJson::parse(lastEncounter_.toStdString()));
+        const Encounter encounter = Encounter::fromJson(grimoire::parseJson(lastEncounter_.toStdString()));
         // how much of a monster the table sees is the linked campaign's policy (ADR-006); with none linked it is what it always was
         const OrderedJson& campaign = host_->state()["campaign"];
         const auto ops = encounterOps(encounter, host_->state(), monsterVisibilityFrom(campaign));

@@ -96,7 +96,7 @@ QString S(const OrderedJson& o, const char* key) {
     return {};
 }
 
-bool B(const OrderedJson& o, const char* key) { return o.is_object() && o.value(key, false); }
+bool B(const OrderedJson& o, const char* key) { return flagMember(o, key, false); }
 
 const OrderedJson& arr(const OrderedJson& o, const char* key) {
     static const OrderedJson none = OrderedJson::array();
@@ -303,6 +303,85 @@ private:
     Look look_;
 };
 
+// page 1's right column, beside the skills: attacks, spellcasting, features and equipment, each cut short with a pointer to page 2
+void drawPage1RightColumn(Sheet& s, const OrderedJson& m, const Look& look, double colTop, double lw) {
+    s.y = colTop;
+    const double rx = kM + lw + 18, rw = kContent - lw - 18;
+    s.heading(QStringLiteral("Attacks"), rx, rw);
+    if (arr(m, "attacks").empty()) {
+        s.text(QStringLiteral("No weapon in hand."), s.font(false, 9, false, true), look.dim, QRectF(rx, s.y, rw, 14));
+        s.y += 16;
+    } else {
+        const double cx[] = {0, 128, 176, 288}, cwid[] = {126, 40, 106, rw - 288};
+        const char* heads[] = {"Name", "To hit", "Damage", "Kind"};
+        for (int c = 0; c < 4; ++c)
+            s.text(QString::fromLatin1(heads[c]), s.font(false, 7.5, false, true), look.dim, QRectF(rx + cx[c], s.y, cwid[c], 12),
+                   c == 1 ? Qt::AlignRight | Qt::AlignVCenter : Qt::AlignLeft | Qt::AlignVCenter);
+        s.y += 13;
+        int shown = 0;
+        for (const auto& a : arr(m, "attacks")) {
+            if (++shown > 5) break;
+            const QString cells[] = {S(a, "name"), S(a, "hit"), S(a, "damage"), S(a, "kind")};
+            for (int c = 0; c < 4; ++c)
+                s.text(cells[c], s.font(false, 9, c == 0), look.ink, QRectF(rx + cx[c], s.y, cwid[c], 13),
+                       c == 1 ? Qt::AlignRight | Qt::AlignVCenter : Qt::AlignLeft | Qt::AlignVCenter);
+            s.rule(rx, rx + rw, s.y + 13.5, look.hair, 0.5);
+            s.y += 14;
+        }
+        if (arr(m, "attacks").size() > 5)
+            s.paragraph(QStringLiteral("%1 more on page 2.").arg(arr(m, "attacks").size() - 5), s.font(false, 8.5, false, true), rx, rw, look.dim);
+        s.y += 4;
+    }
+    const OrderedJson& casting = m.contains("casting") ? m["casting"] : OrderedJson();
+    if (casting.is_object()) {
+        s.heading(QStringLiteral("Spellcasting"), rx, rw,
+                  S(casting, "ability").toUpper() + QStringLiteral(" · save DC ") + S(casting, "dc") + QStringLiteral(" · attack ") + S(casting, "attack"));
+        QStringList cantrips, spells;
+        for (const auto& c : arr(casting, "cantrips"))
+            if (c.is_string()) cantrips << QString::fromStdString(c.get<std::string>());
+        for (const auto& c : arr(casting, "spells"))
+            if (c.is_string()) spells << QString::fromStdString(c.get<std::string>());
+        if (!cantrips.isEmpty()) s.paragraph(QStringLiteral("Cantrips: ") + clip(cantrips.join(", "), 220), s.font(false, 9), rx, rw, look.ink);
+        if (!spells.isEmpty())
+            s.paragraph(QStringLiteral("Spells: ") + clip(spells.join(", "), 320) +
+                            (spells.join(", ").size() > 320 ? QStringLiteral(" (all on page 2)") : QString()),
+                        s.font(false, 9), rx, rw, look.ink);
+        s.y += 4;
+    }
+    {
+        s.heading(QStringLiteral("Features and Traits"), rx, rw);
+        int shown = 0;
+        bool cut = false;
+        const auto& features = arr(m, "features");
+        for (const auto& f : features) {
+            if (++shown > 5) {
+                cut = true;
+                break;
+            }
+            const QString full = S(f, "text").simplified();
+            if (full.size() > 100) cut = true;
+            s.paragraph(clip(S(f, "name"), 40) + QStringLiteral(". ") + clip(full, 100), s.font(false, 9), rx, rw, look.ink);
+        }
+        if (features.empty()) s.paragraph(QStringLiteral("—"), s.font(false, 9), rx, rw, look.dim);
+        if (cut) s.paragraph(QStringLiteral("In full on page 2."), s.font(false, 8.5, false, true), rx, rw, look.dim);
+        s.y += 4;
+    }
+    {
+        s.heading(QStringLiteral("Equipment"), rx, rw);
+        QStringList names;
+        for (const auto& it : arr(m, "items")) names << S(it, "name") + (intMember(it, "qty", 1) > 1 ? QStringLiteral(" ×") + S(it, "qty") : QString());
+        QString line = names.isEmpty() ? QStringLiteral("—") : names.mid(0, 14).join(", ");
+        if (names.size() > 14) line += QStringLiteral(", and %1 more on page 2").arg(names.size() - 14);
+        const OrderedJson& coins = m.contains("coins") ? m["coins"] : OrderedJson();
+        QStringList money;
+        for (const char* c : {"pp", "gp", "ep", "sp", "cp"})
+            if (intMember(coins, c) > 0) money << S(coins, c) + QLatin1Char(' ') + QString::fromLatin1(c);
+        s.paragraph(line + (names.isEmpty() ? QString() : QString(QLatin1Char('.'))) +
+                        (money.isEmpty() ? QString() : QLatin1Char(' ') + money.join(", ") + QLatin1Char('.')),
+                    s.font(false, 9), rx, rw, look.ink);
+    }
+}
+
 void drawPage1(Sheet& s, const OrderedJson& m) {
     const Look& look = s.look();
     QPainter& p = s.painter();
@@ -387,81 +466,7 @@ void drawPage1(Sheet& s, const OrderedJson& m) {
     }
 
     // right column: attacks, spellcasting, features, equipment
-    s.y = colTop;
-    const double rx = kM + lw + 18, rw = kContent - lw - 18;
-    s.heading(QStringLiteral("Attacks"), rx, rw);
-    if (arr(m, "attacks").empty()) {
-        s.text(QStringLiteral("No weapon in hand."), s.font(false, 9, false, true), look.dim, QRectF(rx, s.y, rw, 14));
-        s.y += 16;
-    } else {
-        const double cx[] = {0, 128, 176, 288}, cwid[] = {126, 40, 106, rw - 288};
-        const char* heads[] = {"Name", "To hit", "Damage", "Kind"};
-        for (int c = 0; c < 4; ++c)
-            s.text(QString::fromLatin1(heads[c]), s.font(false, 7.5, false, true), look.dim, QRectF(rx + cx[c], s.y, cwid[c], 12),
-                   c == 1 ? Qt::AlignRight | Qt::AlignVCenter : Qt::AlignLeft | Qt::AlignVCenter);
-        s.y += 13;
-        int shown = 0;
-        for (const auto& a : arr(m, "attacks")) {
-            if (++shown > 5) break;
-            const QString cells[] = {S(a, "name"), S(a, "hit"), S(a, "damage"), S(a, "kind")};
-            for (int c = 0; c < 4; ++c)
-                s.text(cells[c], s.font(false, 9, c == 0), look.ink, QRectF(rx + cx[c], s.y, cwid[c], 13),
-                       c == 1 ? Qt::AlignRight | Qt::AlignVCenter : Qt::AlignLeft | Qt::AlignVCenter);
-            s.rule(rx, rx + rw, s.y + 13.5, look.hair, 0.5);
-            s.y += 14;
-        }
-        if (arr(m, "attacks").size() > 5)
-            s.paragraph(QStringLiteral("%1 more on page 2.").arg(arr(m, "attacks").size() - 5), s.font(false, 8.5, false, true), rx, rw, look.dim);
-        s.y += 4;
-    }
-    const OrderedJson& casting = m.contains("casting") ? m["casting"] : OrderedJson();
-    if (casting.is_object()) {
-        s.heading(QStringLiteral("Spellcasting"), rx, rw,
-                  S(casting, "ability").toUpper() + QStringLiteral(" · save DC ") + S(casting, "dc") + QStringLiteral(" · attack ") + S(casting, "attack"));
-        QStringList cantrips, spells;
-        for (const auto& c : arr(casting, "cantrips"))
-            if (c.is_string()) cantrips << QString::fromStdString(c.get<std::string>());
-        for (const auto& c : arr(casting, "spells"))
-            if (c.is_string()) spells << QString::fromStdString(c.get<std::string>());
-        if (!cantrips.isEmpty()) s.paragraph(QStringLiteral("Cantrips: ") + clip(cantrips.join(", "), 220), s.font(false, 9), rx, rw, look.ink);
-        if (!spells.isEmpty())
-            s.paragraph(QStringLiteral("Spells: ") + clip(spells.join(", "), 320) +
-                            (spells.join(", ").size() > 320 ? QStringLiteral(" (all on page 2)") : QString()),
-                        s.font(false, 9), rx, rw, look.ink);
-        s.y += 4;
-    }
-    {
-        s.heading(QStringLiteral("Features and Traits"), rx, rw);
-        int shown = 0;
-        bool cut = false;
-        const auto& features = arr(m, "features");
-        for (const auto& f : features) {
-            if (++shown > 5) {
-                cut = true;
-                break;
-            }
-            const QString full = S(f, "text").simplified();
-            if (full.size() > 100) cut = true;
-            s.paragraph(clip(S(f, "name"), 40) + QStringLiteral(". ") + clip(full, 100), s.font(false, 9), rx, rw, look.ink);
-        }
-        if (features.empty()) s.paragraph(QStringLiteral("—"), s.font(false, 9), rx, rw, look.dim);
-        if (cut) s.paragraph(QStringLiteral("In full on page 2."), s.font(false, 8.5, false, true), rx, rw, look.dim);
-        s.y += 4;
-    }
-    {
-        s.heading(QStringLiteral("Equipment"), rx, rw);
-        QStringList names;
-        for (const auto& it : arr(m, "items")) names << S(it, "name") + (it.value("qty", 1) > 1 ? QStringLiteral(" ×") + S(it, "qty") : QString());
-        QString line = names.isEmpty() ? QStringLiteral("—") : names.mid(0, 14).join(", ");
-        if (names.size() > 14) line += QStringLiteral(", and %1 more on page 2").arg(names.size() - 14);
-        const OrderedJson& coins = m.contains("coins") ? m["coins"] : OrderedJson();
-        QStringList money;
-        for (const char* c : {"pp", "gp", "ep", "sp", "cp"})
-            if (coins.is_object() && coins.value(c, 0) > 0) money << S(coins, c) + QLatin1Char(' ') + QString::fromLatin1(c);
-        s.paragraph(line + (names.isEmpty() ? QString() : QString(QLatin1Char('.'))) +
-                        (money.isEmpty() ? QString() : QLatin1Char(' ') + money.join(", ") + QLatin1Char('.')),
-                    s.font(false, 9), rx, rw, look.ink);
-    }
+    drawPage1RightColumn(s, m, look, colTop, lw);
     (void)p;
 }
 
@@ -528,7 +533,7 @@ void drawPage2(Sheet& s, const OrderedJson& m) {
     s.ensure(60);
     s.heading(QStringLiteral("Inventory"), kM, kContent);
     QStringList items;
-    for (const auto& it : arr(m, "items")) items << S(it, "name") + (it.value("qty", 1) != 1 ? QStringLiteral(" ×") + S(it, "qty") : QString());
+    for (const auto& it : arr(m, "items")) items << S(it, "name") + (intMember(it, "qty", 1) != 1 ? QStringLiteral(" ×") + S(it, "qty") : QString());
     if (items.isEmpty()) items << QStringLiteral("—");
     grid(items, 2);
     s.y += 6;

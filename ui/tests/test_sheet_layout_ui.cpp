@@ -132,7 +132,7 @@ TEST_CASE("the actions at the top of the page are grouped by purpose, at a wide 
         // one primary action, and it is Level up (unless choices are waiting, when those are the main thing to do)
         auto* character = qobject_cast<CharacterViewModel*>(app.findAny(QStringLiteral("characterSheet"))->property("viewModel").value<QObject*>());
         REQUIRE(character != nullptr);
-        CHECK(app.wait(QStringLiteral("actLevelUp"))->property("primary").toBool() == character->pendingChoices().isEmpty());
+        CHECK(app.wait(QStringLiteral("actLevelUp"))->property("primary").toBool() == character->progression()->pendingChoices().isEmpty());
         for (const QString& name : kActions)
             if (name != QStringLiteral("actLevelUp")) CHECK_FALSE(app.wait(name)->property("primary").toBool());
         // Export and Delete are not buttons on the page: they are in the More menu

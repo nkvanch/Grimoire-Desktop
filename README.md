@@ -1,7 +1,7 @@
 # Grimoire Desktop
 
 Grimoire is a character sheet and table companion for fifth edition tabletop play. This is its desktop app, written in C++ with Qt, for
-Windows (and the engine builds and is tested on Linux too). The phone app lives at [nkvanch/Grimoire](https://github.com/nkvanch/Grimoire);
+Windows and Linux. The phone app lives at [nkvanch/Grimoire](https://github.com/nkvanch/Grimoire);
 the two read the same character files and content packs, and can sit at the same table.
 
 It is an early alpha. Expect rough edges, and please say what you find.
@@ -10,11 +10,11 @@ The website, with what it does and how to use it: [nkvanch.github.io/Grimoire-De
 
 ## Download
 
-**Windows (64-bit) alpha:** [Download Grimoire-Desktop-0.1.1-alpha-windows-x64.zip](https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.1-alpha/Grimoire-Desktop-0.1.1-alpha-windows-x64.zip)
-(about 62 MB), or open the [latest release](https://github.com/nkvanch/Grimoire-Desktop/releases/latest) for the checksum and what
-changed.
+The alpha for Windows and Linux is on the [latest release](https://github.com/nkvanch/Grimoire-Desktop/releases/latest), with the
+checksums and what changed.
 
-To install it:
+**Windows (64-bit):** [Download Grimoire-Desktop-0.1.2-alpha-windows-x64.zip](https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.2-alpha/Grimoire-Desktop-0.1.2-alpha-windows-x64.zip)
+(about 62 MB). To install it:
 
 1. Download the zip and unzip it anywhere you like (right-click it, then "Extract All...").
 2. Open the folder and run `Grimoire.exe`. Keep the `packs` folder next to it: that is where the SRD content is read from.
@@ -23,7 +23,19 @@ To install it:
 Nothing is installed into Windows. Your characters, homebrew and campaigns are kept in your user folder (`%APPDATA%\Grimoire`), not in
 the program's folder, so to update you unzip the new version in place of the old one, and to remove the program you delete its folder.
 
-There is no download for other systems yet; you can build it from the source (below).
+**Linux (64-bit):** [Download Grimoire-Desktop-0.1.2-alpha-linux-x86_64.AppImage](https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.2-alpha/Grimoire-Desktop-0.1.2-alpha-linux-x86_64.AppImage).
+It is one file that runs on most distributions from 2022 on (Ubuntu 22.04, Debian 12, Fedora 36 or newer). To run it:
+
+1. Download it and allow it to run: `chmod +x Grimoire-Desktop-0.1.2-alpha-linux-x86_64.AppImage`, or tick "Allow executing file as
+   program" in its properties.
+2. Open it. If it says FUSE is missing, start it with `--appimage-extract-and-run` after its name, or install your distribution's
+   `fuse` package.
+
+Your characters, homebrew and campaigns are kept in `~/.local/share/Grimoire`, not in the file, so to update you download the new file
+in place of the old one, and to remove the program you delete the file. The Linux build is made and started by the project's CI; it
+has not been tried on many distributions yet, so please say if it does not open on yours.
+
+There is no download for macOS; you can build it from the source (below).
 
 ## What it does
 
@@ -34,8 +46,8 @@ There is no download for other systems yet; you can build it from the source (be
   the same parts the shipped rules are made from, with a test bench to try them on a character before a game.
 - **Campaigns:** the house rules a table plays by, and what the campaign allows.
 - **Live play:** a room on your own network (no internet needed, a phone's hotspot works): players join from the desktop or the phone app
-  by a short code, the DM runs fights and effects, players see what the DM lets them see. Connections between desktop copies are
-  encrypted; the phone app's are not yet. If the host's computer goes, another device in the room takes it over.
+  by a short code, the DM runs fights and effects, players see what the DM lets them see. Connections are encrypted, to the desktop
+  and to the phone app alike. If the host's computer goes, another device in the room takes it over.
 
 ## What content is in it
 
@@ -46,8 +58,8 @@ A few of the private development repository's tests are built on content outside
 
 ## Build
 
-You need CMake 3.20 or newer, a C++20 compiler, Python 3, and for the window Qt 6.8 (the build has been used with Qt 6.8.3 and Visual
-Studio 2022 on Windows). The other libraries are downloaded by CMake on the first configure.
+You need CMake 3.20 or newer, a C++20 compiler, Python 3, and for the window Qt 6.8 (the build has been used with Qt 6.8.3, with Visual
+Studio 2022 on Windows and GCC on Ubuntu). The other libraries are downloaded by CMake on the first configure.
 
 The engine and its tests, without Qt:
 
@@ -66,6 +78,15 @@ cmake --build build-ui
 
 `build-ui.bat` does the same with the paths the author uses; set `GRIMOIRE_QT` and `GRIMOIRE_VS` to yours. The program is
 `build-ui\ui\grimoire_ui.exe`.
+
+On Linux, with Qt's folder given (the `linux` job in `.github/workflows/build.yml` lists the system libraries and makes the AppImage):
+
+```
+cmake -S . -B build-ui -G Ninja -DCMAKE_BUILD_TYPE=Release -DGRIMOIRE_BUILD_UI=ON -DCMAKE_PREFIX_PATH=$HOME/Qt/6.8.3/gcc_64
+cmake --build build-ui
+```
+
+The program is `build-ui/ui/grimoire_ui`.
 
 ## How the code is laid out
 

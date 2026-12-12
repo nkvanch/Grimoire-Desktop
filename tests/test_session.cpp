@@ -310,6 +310,18 @@ TEST_CASE("the DM's tracker is mirrored into the room with only what players may
     for (const auto& s : run(host, "grimoire", again)) CHECK(s.rfind("applied", 0) == 0);
 }
 
+// found 2026-12-04 (audit): a room fight with no turn pointer; read as missing, not past the end of the fight (seen in a JSON_CHECKS build)
+TEST_CASE("the tracker's sync reads the room's turn pointer only where it is there", "[session][bridge][robustness]") {
+    Encounter e;
+    e.name = "Ford";
+    e.add(monsterNamed("Goblin", "goblin", 7, true));
+    e.nextTurn();
+    const OrderedJson fight = {{"id", "live"}, {"name", "Ford"}, {"active", true}, {"combatants", OrderedJson::array()}, {"turnOrder", OrderedJson::array()},
+                               {"round", 1}};
+    const OrderedJson state = {{"encounters", {{"live", fight}}}};
+    CHECK_NOTHROW(encounterOps(e, state));
+}
+
 // backlog 1/02 (found 2026-11-16): a combatant leaving from before the current turn moved the room's turn back one, so players saw the wrong turn
 TEST_CASE("when combatants leave from before the current turn, the room and the tracker still name the same turn", "[session][bridge]") {
     SessionHost::Options o;
@@ -531,7 +543,9 @@ TEST_CASE("a token the host makes itself is long, in the right alphabet, and not
     CHECK(seen.size() == 200);
 }
 
-TEST_CASE("a hello with an id or a nickname longer than any name is refused and adds no one", "[session][security]") {
+// The character's id is the third: it had no limit, and two hellos with one of 3 MB made every welcome larger than a frame may be (audit of
+// 2026-12-07, finding 6).
+TEST_CASE("a hello with an id, a nickname or a character id longer than any name is refused and adds no one", "[session][security]") {
     SessionHost::Options o;
     o.sessionId = "s";
     SessionHost host(std::move(o));
@@ -546,7 +560,7 @@ TEST_CASE("a hello with an id or a nickname longer than any name is refused and 
         if (which) msg[which] = std::string(length, 'x');
         return host.receive("c1", msg.dump());
     };
-    for (const char* which : {"participantId", "nickname"}) {
+    for (const char* which : {"participantId", "nickname", "characterId"}) {
         const auto out = hello(which, kMaxIdentityChars + 1);
         REQUIRE(out.size() == 1);
         CHECK(nlohmann::json::parse(out[0].frame)["message"] == "malformed hello");
@@ -951,6 +965,67 @@ TEST_CASE("a combatant added mid-fight is sent once, with its visibility", "[ses
     CHECK(encounterOps(e, host.state()).empty());   // and the room has it as the tracker does
 }
 
+// Audit of 2026-12-07, finding 14: the DM's tracker follows a report by its character id, and the host took any id from anyone: player q
+// could report p's character at 0 hit points, or say hello as it and be sent what the DM sends to p's player.
+TEST_CASE("a player cannot speak for a character another player in the room holds", "[session][live]") {
+    SessionHost::Options o;
+    o.sessionId = "s";
+    SessionHost host(std::move(o));
+    host.registerLocalHost("dm", "DM", {"dm"});
+    auto send = [&](const std::string& conn, const nlohmann::json& m) { return host.receive(conn, m.dump()); };
+    auto hello = [&](const std::string& who, const std::string& characterId) {
+        std::string error;
+        for (const auto& out : send("c-" + who, {{"type", "hello"},
+                                                 {"participantId", who},
+                                                 {"token", nullptr},
+                                                 {"nickname", who},
+                                                 {"requestedCapabilities", nlohmann::json::array({"player"})},
+                                                 {"characterId", characterId},
+                                                 {"lastRevision", 0}})) {
+            if (out.close) continue;   // the room closing the connection, after it said why
+            const auto j = nlohmann::json::parse(out.frame);
+            if (j.value("type", "") == "error") error = j.value("message", "");
+        }
+        return error;
+    };
+    REQUIRE(hello("p", "ch-p").empty());
+    REQUIRE(hello("q", "ch-q").empty());
+    std::map<std::string, int> sent;   // each player numbers its own actions
+    auto report = [&](const std::string& who, const std::string& characterId, const nlohmann::json& hp) {
+        const int seq = ++sent[who];
+        const nlohmann::json body = {{"kind", "player.report_character"},
+                                     {"characterId", characterId},
+                                     {"revision", seq},
+                                     {"summary", {{"name", "Aster"}, {"hp", hp}, {"maxHp", 30}, {"ac", 12}}}};
+        nlohmann::json last;
+        for (const auto& out : send("c-" + who, {{"type", "op"}, {"op", {{"opId", who + ":" + std::to_string(seq)}, {"seq", seq}, {"body", body}}}})) {
+            const auto j = nlohmann::json::parse(out.frame);
+            if (j.value("type", "") == "result") last = j["result"];
+        }
+        return last;
+    };
+
+    CHECK(report("p", "ch-p", 30)["status"] == "applied");
+    const nlohmann::json q = report("q", "ch-p", 0);   // q speaks for p's character
+    CHECK(q["status"] == "rejected");
+    CHECK(q["reason"] == "character-taken");
+    CHECK_FALSE(host.state()["characters"].contains("q"));
+    CHECK(host.state()["characters"]["p"]["summary"]["hp"] == 30);
+    CHECK(report("q", "ch-q", 20)["status"] == "applied");   // its own is fine
+    CHECK(report("q", "ch-p", 20)["reason"] == "character-taken");   // nor can it switch to p's afterwards
+
+    // the numbers are whole numbers an int holds, not any number
+    CHECK(report("q", "ch-q", 1e300)["reason"] == "malformed");
+    CHECK(report("q", "ch-q", 12.5)["reason"] == "malformed");
+
+    // a hello as a character someone here holds is turned away; once that player has gone, it is taken
+    CHECK_FALSE(hello("r", "ch-p").empty());
+    CHECK_FALSE(host.state()["participants"].contains("r"));
+    host.closed("c-p");
+    CHECK(hello("s", "ch-p").empty());
+    CHECK(host.state()["participants"].contains("s"));
+}
+
 TEST_CASE("a character's rules version, reported by a player, is the DM's to see and no other player's", "[session][campaign][lock]") {
     SessionHost::Options o;
     o.sessionId = "s";
@@ -1160,4 +1235,108 @@ TEST_CASE("a room with no campaign DM device seats no one by device", "[session]
         {"lastRevision", 0}, {"deviceId", "dev-dm"}};
     host.receive("c", m.dump());
     CHECK(host.state()["participants"]["p"]["capabilities"].dump().find("\"dm\"") == std::string::npos);
+}
+
+// Audit of 2026-12-07, finding 18: a room kept every log line, every device that ever said hello and every suggestion, and sent them all in each
+// welcome, snapshot and save. The limits are the phone room's (hostLimits.ts, state.ts), so the two rooms and their co-hosts stay alike.
+namespace {
+
+struct LimitRoom {
+    SessionHost host;
+    std::map<std::string, int> sent;   // each participant numbers its own actions
+    LimitRoom() : host(options()) { host.registerLocalHost("dm", "DM", {"dm"}); }
+    static SessionHost::Options options() {
+        SessionHost::Options o;
+        o.sessionId = "s";
+        return o;
+    }
+    std::string hello(const std::string& who) {
+        std::string error;
+        for (const auto& out : host.receive("c-" + who, nlohmann::json{{"type", "hello"},
+                                                                       {"participantId", who},
+                                                                       {"token", nullptr},
+                                                                       {"nickname", who},
+                                                                       {"requestedCapabilities", nlohmann::json::array({"player"})},
+                                                                       {"lastRevision", 0}}
+                                                            .dump())) {
+            if (out.close) continue;
+            const auto j = nlohmann::json::parse(out.frame);
+            if (j.value("type", "") == "error") error = j.value("message", "");
+        }
+        return error;
+    }
+    nlohmann::json op(const std::string& who, nlohmann::json body) {
+        const int seq = ++sent[who];
+        nlohmann::json last;
+        for (const auto& out : host.receive(
+                 "c-" + who, nlohmann::json{{"type", "op"}, {"op", {{"opId", who + ":" + std::to_string(seq)}, {"seq", seq}, {"body", body}}}}.dump())) {
+            if (out.close) continue;
+            const auto j = nlohmann::json::parse(out.frame);
+            if (j.value("type", "") == "result") last = j["result"];
+        }
+        return last;
+    }
+};
+
+}   // namespace
+
+TEST_CASE("a room keeps its last 500 log lines", "[session][live][limits]") {
+    LimitRoom room;
+    for (int i = 0; i < 520; ++i)
+        room.host.localOp(
+            "dm", OrderedJson{
+                      {"kind", "dm.add_session_log"}, {"entryId", "l" + std::to_string(i)}, {"logKind", "custom_note"}, {"text", "line " + std::to_string(i)}});
+    const auto& audit = room.host.state()["audit"];
+    CHECK(audit.size() == 500);
+    CHECK(audit.back()["text"].get<std::string>().find("line 519") != std::string::npos);   // the newest stay
+}
+
+TEST_CASE("a room remembers 32 devices: one that only said hello and left makes room, one that played does not", "[session][live][limits]") {
+    LimitRoom room;
+    // the DM's own seat is one; 31 more say hello and leave without doing anything
+    for (int i = 0; i < 31; ++i) {
+        const std::string who = "idle" + std::to_string(i);
+        REQUIRE(room.hello(who).empty());
+        room.host.closed("c-" + who);
+    }
+    REQUIRE(room.host.state()["participants"].size() == 32);
+    CHECK(room.hello("newcomer").empty());   // in, in the place of the earliest idle one
+    CHECK(room.host.state()["participants"].size() == 32);
+    CHECK_FALSE(room.host.state()["participants"].contains("idle0"));
+    CHECK(room.host.state()["participants"].contains("newcomer"));
+
+    // every remembered device has played (reported a character): a new one is turned away, a known one still comes back
+    LimitRoom full;
+    for (int i = 0; i < 31; ++i) {
+        const std::string who = "p" + std::to_string(i);
+        REQUIRE(full.hello(who).empty());
+        REQUIRE(full.op(who, {{"kind", "player.report_character"},
+                              {"characterId", "ch-" + who},
+                              {"revision", 1},
+                              {"summary", {{"name", who}, {"hp", 10}, {"maxHp", 10}, {"ac", 12}}}})["status"] == "applied");
+        full.host.closed("c-" + who);
+    }
+    const std::string refused = full.hello("stranger");
+    CHECK(refused.find("as many devices as it can hold") != std::string::npos);
+    CHECK_FALSE(full.host.state()["participants"].contains("stranger"));
+}
+
+TEST_CASE("a player has at most 20 rule suggestions waiting for the DM", "[session][live][limits]") {
+    LimitRoom room;
+    REQUIRE(room.hello("p").empty());
+    auto suggest = [&](int i) {
+        return room.op(
+            "p", {{"kind", "player.suggest_rule"}, {"suggestionId", "s" + std::to_string(i)}, {"rule", "Flanking"}, {"proposedValue", "on"}, {"note", ""}});
+    };
+    for (int i = 0; i < 20; ++i) REQUIRE(suggest(i)["status"] == "applied");
+    const nlohmann::json more = suggest(20);
+    CHECK(more["status"] == "rejected");
+    CHECK(more["reason"] == "too-many-suggestions");
+    room.host.localOp("dm", OrderedJson{{"kind", "dm.resolve_rule_suggestion"}, {"suggestionId", "s0"}, {"decision", "reject"}});
+    CHECK(suggest(21)["status"] == "applied");   // one answered: room for one more
+    // a suggestion's words are held to the room's text limits
+    CHECK(room.op(
+              "p",
+              {{"kind", "player.suggest_rule"}, {"suggestionId", "big"}, {"rule", std::string(3000, 'x')}, {"proposedValue", "on"}, {"note", ""}})["reason"] ==
+          "malformed");
 }

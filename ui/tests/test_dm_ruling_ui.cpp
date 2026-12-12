@@ -77,15 +77,15 @@ TEST_CASE("a DM ruling for rounds is put on from the sheet, shown as the DM's, a
     pump(200);
     app.type(QStringLiteral("rulingRounds"), QStringLiteral("2"));
     app.click(QStringLiteral("customFeatureSave"));
-    waitFor([&] { return conditionRounds(vm->conditions(), QStringLiteral("Slippery floor")) == 2; });
-    CHECK(conditionRounds(vm->conditions(), QStringLiteral("Slippery floor")) == 2);
+    waitFor([&] { return conditionRounds(vm->play()->conditions(), QStringLiteral("Slippery floor")) == 2; });
+    CHECK(conditionRounds(vm->play()->conditions(), QStringLiteral("Slippery floor")) == 2);
     bool marked = false;
-    for (const QVariant& c : vm->conditions())
+    for (const QVariant& c : vm->play()->conditions())
         marked = marked || (c.toMap().value("name").toString() == QStringLiteral("Slippery floor") && c.toMap().value("dm").toBool());
     CHECK(marked);
-    vm->endTurn();
-    vm->endTurn();
-    CHECK(conditionRounds(vm->conditions(), QStringLiteral("Slippery floor")) == -1);
+    vm->play()->endTurn();
+    vm->play()->endTurn();
+    CHECK(conditionRounds(vm->play()->conditions(), QStringLiteral("Slippery floor")) == -1);
 }
 
 TEST_CASE("a permanent DM ruling is listed with the hand-added features as the DM's", "[app][dm-ruling]") {
@@ -97,21 +97,21 @@ TEST_CASE("a permanent DM ruling is listed with the hand-added features as the D
     pump(300);
     app.type(QStringLiteral("customFeatureName"), QStringLiteral("Blessed altar"));
     app.click(QStringLiteral("customFeatureSave"));
-    waitFor([&] { return vm->customFeatures().size() == 1; });
-    REQUIRE(vm->customFeatures().size() == 1);
-    CHECK(vm->customFeatures().at(0).toMap().value("dm").toBool());
+    waitFor([&] { return vm->edits()->customFeatures().size() == 1; });
+    REQUIRE(vm->edits()->customFeatures().size() == 1);
+    CHECK(vm->edits()->customFeatures().at(0).toMap().value("dm").toBool());
 }
 
 TEST_CASE("the preview names what a ruling would change before it is applied", "[app][dm-ruling]") {
     QTemporaryDir dir;
     App app(fighterFile(dir));
     CharacterViewModel* vm = viewModelOf(app);
-    const QVariantMap draft = dexDraft(vm->newCustomTrait(), QStringLiteral("Quickness"));
-    const QVariantList rows = vm->previewRuling(draft, QStringLiteral("permanent"), 0);
+    const QVariantMap draft = dexDraft(vm->edits()->newCustomTrait(), QStringLiteral("Quickness"));
+    const QVariantList rows = vm->edits()->previewRuling(draft, QStringLiteral("permanent"), 0);
     bool dex = false;
     for (const QVariant& r : rows) dex = dex || r.toMap().value("label").toString().contains(QStringLiteral("DEX"));
     CHECK(dex);
-    CHECK(vm->customFeatures().isEmpty());   // only a preview
+    CHECK(vm->edits()->customFeatures().isEmpty());   // only a preview
 }
 
 TEST_CASE("from the tracker a ruling goes to each chosen player kept on this computer, one change each", "[app][dm-ruling]") {
@@ -134,6 +134,9 @@ TEST_CASE("from the tracker a ruling goes to each chosen player kept on this com
         pump(300);
         REQUIRE(enc->rulingTargets().size() == 3);
         CHECK(app.find(QStringLiteral("dmRulingButton"))->property("enabled").toBool());
+        // the button opens the form a sheet uses, with the encounter taking the ruling (it has the form's calls itself, not a character's `edits`)
+        app.click(QStringLiteral("dmRulingButton"));
+        app.wait(QStringLiteral("addFeatureForm"));
 
         const QVariantMap draft = dexDraft(enc->newCustomTrait(), QStringLiteral("Altar"));
         CHECK(enc->addRuling(draft, QStringLiteral("rounds"), 3, QStringList{"p1", "p3"}).isEmpty());
@@ -166,8 +169,8 @@ TEST_CASE("a ruling given from the tracker reaches a sheet that has the characte
         enc->addCharacter(QStringLiteral("p1"));
         const QVariantMap draft = dexDraft(enc->newCustomTrait(), QStringLiteral("Altar"));
         REQUIRE(enc->addRuling(draft, QStringLiteral("rounds"), 3, QStringList{"p1"}).isEmpty());
-        CHECK(conditionRounds(sheet.conditions(), QStringLiteral("Altar")) == 3);   // the open sheet took it
-        sheet.endTurn();                                                              // and its next save keeps it
+        CHECK(conditionRounds(sheet.play()->conditions(), QStringLiteral("Altar")) == 3);   // the open sheet took it
+        sheet.play()->endTurn();   // and its next save keeps it
         auto parsed = CharacterDocument::parse(*seed.load("p1"));
         REQUIRE(parsed.ok());
         CHECK(parsed.document->entity()["conditionMonitor"]["active"].size() == 1);
@@ -187,12 +190,12 @@ TEST_CASE("the sheet changes the character to another ruleset of its game after 
     CharacterViewModel* vm = viewModelOf(app);
     REQUIRE(vm->rulesetId() == QStringLiteral("dnd5e-2014"));
     bool offersOthers = false;
-    for (const QVariant& c : vm->rulesetChoices()) offersOthers = offersOthers || c.toMap().value("id").toString() == QStringLiteral("dnd5e-2024");
+    for (const QVariant& c : vm->rules()->rulesetChoices()) offersOthers = offersOthers || c.toMap().value("id").toString() == QStringLiteral("dnd5e-2024");
     CHECK(offersOthers);
-    for (const QVariant& c : vm->rulesetChoices()) CHECK(c.toMap().value("id").toString() != QStringLiteral("pf2e"));   // another game is not offered
-    const QVariantMap preview = vm->previewRulesetChange(QStringLiteral("dnd5e-2024"));
+    for (const QVariant& c : vm->rules()->rulesetChoices()) CHECK(c.toMap().value("id").toString() != QStringLiteral("pf2e"));   // another game is not offered
+    const QVariantMap preview = vm->rules()->previewRulesetChange(QStringLiteral("dnd5e-2024"));
     CHECK(preview.value("canApply").toBool());
-    CHECK(vm->previewRulesetChange(QStringLiteral("pf2e")).value("blocked").toBool());
+    CHECK(vm->rules()->previewRulesetChange(QStringLiteral("pf2e")).value("blocked").toBool());
     CHECK(vm->rulesetId() == QStringLiteral("dnd5e-2014"));   // only previews so far
 
     app.click(QStringLiteral("actMore"));
@@ -204,6 +207,6 @@ TEST_CASE("the sheet changes the character to another ruleset of its game after 
     CHECK(vm->rulesetId() == QStringLiteral("dnd5e-2024"));
     vm->undo();
     CHECK(vm->rulesetId() == QStringLiteral("dnd5e-2014"));
-    CHECK_FALSE(vm->changeRuleset(QStringLiteral("pf2e")).isEmpty());   // refused: another game
+    CHECK_FALSE(vm->rules()->changeRuleset(QStringLiteral("pf2e")).isEmpty());   // refused: another game
     CHECK(vm->rulesetId() == QStringLiteral("dnd5e-2014"));
 }

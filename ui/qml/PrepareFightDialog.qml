@@ -98,7 +98,7 @@ C.Popup {
     contentItem: ColumnLayout {
         objectName: "prepareFightDialog"
         spacing: Theme.space5
-        Text { text: dialog.encounterId.length > 0 ? "Edit the fight" : "Prepare a fight"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
+        Text { textFormat: Text.PlainText; text: dialog.encounterId.length > 0 ? "Edit the fight" : "Prepare a fight"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
         Field { id: nameField; objectName: "fightName"; Layout.fillWidth: true; placeholderText: "Name, e.g. Ambush at the bridge" }
         Field { id: notesField; objectName: "fightNotes"; Layout.fillWidth: true; placeholderText: "Notes for the DM (optional)" }
 
@@ -115,7 +115,7 @@ C.Popup {
                 Rectangle {
                     visible: !modelData.installed
                     width: missingText.implicitWidth + 14; height: 22; radius: Theme.radiusFull; color: "transparent"; border.color: Theme.red
-                    Text { id: missingText; anchors.centerIn: parent; text: "Not installed"; color: Theme.red; font.pixelSize: Theme.fontLabel }
+                    Text { textFormat: Text.PlainText; id: missingText; anchors.centerIn: parent; text: "Not installed"; color: Theme.red; font.pixelSize: Theme.fontLabel }
                 }
                 Chips {
                     objectName: "fightWave"
@@ -126,7 +126,7 @@ C.Popup {
                     onPicked: id => dialog.setWave(index, id)
                 }
                 PushButton { objectName: "fightCountMinus"; text: "−"; implicitHeight: 28; implicitWidth: 32; onClicked: dialog.setCount(index, modelData.count - 1) }
-                Text { objectName: "fightCount"; text: String(modelData.count); color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis; Layout.preferredWidth: 24; horizontalAlignment: Text.AlignHCenter }
+                Text { textFormat: Text.PlainText; objectName: "fightCount"; text: String(modelData.count); color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis; Layout.preferredWidth: 24; horizontalAlignment: Text.AlignHCenter }
                 PushButton { objectName: "fightCountPlus"; text: "+"; implicitHeight: 28; implicitWidth: 32; onClicked: dialog.setCount(index, modelData.count + 1) }
                 PushButton { text: "Remove"; implicitHeight: 28; onClicked: { const n = dialog.chosen.slice(); n.splice(index, 1); dialog.chosen = n } }
             }
@@ -189,7 +189,7 @@ C.Popup {
                     anchors.rightMargin: Theme.space4
                     spacing: Theme.space5
                     Text { Layout.fillWidth: true; text: hit.modelData.name; textFormat: Text.PlainText; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
-                    Text { text: hit.modelData.cr + "  ·  " + hit.modelData.stats; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
+                    Text { textFormat: Text.PlainText; text: hit.modelData.cr + "  ·  " + hit.modelData.stats; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                     PushButton { objectName: "fightAddMonster"; text: "Add"; implicitHeight: 28; onClicked: dialog.add(hit.modelData) }
                 }
             }

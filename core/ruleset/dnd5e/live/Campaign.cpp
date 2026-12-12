@@ -117,10 +117,11 @@ bool CampaignBook::setRules(const std::string& id, const OrderedJson& rules, int
     return true;
 }
 
-bool CampaignBook::setDmDevice(const std::string& id, const std::string& deviceId, int64_t now) {
+bool CampaignBook::setDmDevice(const std::string& id, const std::string& deviceId, const std::string& deviceKey, int64_t now) {
     Campaign* c = find(id);
     if (!c) return false;
     c->dmDeviceId = deviceId;
+    c->dmDeviceKey = deviceKey;
     c->updatedAt = now;
     return true;
 }
@@ -318,6 +319,7 @@ OrderedJson CampaignBook::toJson() const {
         j["rules"] = c.rules;
         if (!c.lockedRulesetId.empty()) j["rulesetLock"] = OrderedJson{{"id", c.lockedRulesetId}, {"revision", c.lockedRulesetRevision}};
         if (!c.dmDeviceId.empty()) j["dmDeviceId"] = c.dmDeviceId;
+        if (!c.dmDeviceKey.empty()) j["dmDeviceKey"] = c.dmDeviceKey;
         j["updatedAt"] = c.updatedAt;
         restoreUnknownMembers(j, c.extra);
         OrderedJson encounters = OrderedJson::array();
@@ -363,15 +365,16 @@ CampaignBook CampaignBook::fromJson(const OrderedJson& j) {
         x.name = textMember(c, "name");
         x.description = textMember(c, "description");
         x.notes = textMember(c, "notes");
-        x.updatedAt = c.value("updatedAt", static_cast<int64_t>(0));
+        x.updatedAt = longMember(c, "updatedAt");
         if (c.contains("rules") && c["rules"].is_object()) x.rules = c["rules"];
         if (c.contains("rulesetLock") && c["rulesetLock"].is_object()) {
             x.lockedRulesetId = textMember(c["rulesetLock"], "id");
             x.lockedRulesetRevision = textMember(c["rulesetLock"], "revision");
         }
         x.dmDeviceId = textMember(c, "dmDeviceId");
-        x.extra = unknownMembersOf(
-            c, {"id", "name", "description", "notes", "party", "rules", "rulesetLock", "dmDeviceId", "updatedAt", "encounters", "quests", "sessionLog"});
+        x.dmDeviceKey = textMember(c, "dmDeviceKey");
+        x.extra = unknownMembersOf(c, {"id", "name", "description", "notes", "party", "rules", "rulesetLock", "dmDeviceId", "dmDeviceKey", "updatedAt",
+                                       "encounters", "quests", "sessionLog"});
         if (c.contains("party") && c["party"].is_array()) {
             for (const auto& p : c["party"])
                 if (p.is_string()) x.party.push_back(p.get<std::string>());
@@ -384,7 +387,7 @@ CampaignBook CampaignBook::fromJson(const OrderedJson& j) {
                 s.name = textMember(e, "name");
                 s.combatants = intMember(e, "combatants", 0);
                 s.round = intMember(e, "round", 1);
-                s.savedAt = e.value("savedAt", static_cast<int64_t>(0));
+                s.savedAt = longMember(e, "savedAt");
                 if (e.contains("data")) s.data = e["data"];
                 s.prepared = flagMember(e, "prepared", false) == true;
                 if (e.contains("notes") && e["notes"].is_string()) s.notes = e["notes"].get<std::string>();
@@ -399,7 +402,7 @@ CampaignBook CampaignBook::fromJson(const OrderedJson& j) {
                 quest.title = textMember(q, "title");
                 quest.status = textMember(q, "status", "active");
                 quest.notes = textMember(q, "notes");
-                quest.updatedAt = q.value("updatedAt", static_cast<int64_t>(0));
+                quest.updatedAt = longMember(q, "updatedAt");
                 quest.extra = unknownMembersOf(q, {"id", "title", "status", "notes", "updatedAt"});
                 x.quests.push_back(std::move(quest));
             }
@@ -410,7 +413,7 @@ CampaignBook CampaignBook::fromJson(const OrderedJson& j) {
                 entry.id = textMember(e, "id");
                 entry.kind = textMember(e, "kind");
                 entry.text = textMember(e, "text");
-                entry.at = e.value("at", static_cast<int64_t>(0));
+                entry.at = longMember(e, "at");
                 entry.extra = unknownMembersOf(e, {"id", "kind", "text", "at"});
                 x.sessionLog.push_back(std::move(entry));
             }

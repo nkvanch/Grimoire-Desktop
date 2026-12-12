@@ -27,7 +27,7 @@ C.Drawer {
     closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutside
 
     function openFor(spellId) {
-        detail = character ? character.spellDetail(spellId) : ({ found: false })
+        detail = character ? character.spells.spellDetail(spellId) : ({ found: false })
         drawer.spellId = spellId
         askingRemove = false
         removeProblem = ""
@@ -41,6 +41,7 @@ C.Drawer {
         objectName: "spellDrawerBody"
         spacing: Theme.space5
         Text {
+            textFormat: Text.PlainText
             objectName: "spellDrawerName"
             Layout.fillWidth: true
             text: drawer.detail.found ? drawer.detail.name : "Spell not found"
@@ -121,7 +122,7 @@ C.Drawer {
                 text: "Remove"
                 onClicked: {
                     drawer.askingRemove = false
-                    drawer.removeProblem = drawer.character.removeSpell(drawer.spellId)
+                    drawer.removeProblem = drawer.character.spells.removeSpell(drawer.spellId)
                     if (drawer.removeProblem.length === 0) drawer.close()
                 }
             }

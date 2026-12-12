@@ -81,7 +81,7 @@ QString categoryLabel(const QString& category) {
 std::vector<const OrderedJson*> allSubclasses(const ItemCatalog& catalog, const std::string& ruleset) {
     std::vector<const OrderedJson*> out;
     for (const OrderedJson* cls : catalog.classesFor(ruleset)) {
-        for (const OrderedJson* sc : catalog.subclassesOf(cls->value("id", std::string()))) out.push_back(sc);
+        for (const OrderedJson* sc : catalog.subclassesOf(textMember(*cls, "id"))) out.push_back(sc);
     }
     return out;
 }
@@ -89,7 +89,7 @@ std::vector<const OrderedJson*> allSubclasses(const ItemCatalog& catalog, const 
 std::vector<const OrderedJson*> allSubraces(const ItemCatalog& catalog, const std::string& ruleset) {
     std::vector<const OrderedJson*> out;
     for (const OrderedJson* race : catalog.recordsFor("race", ruleset)) {
-        for (const OrderedJson* sr : catalog.subracesOf(race->value("id", std::string()))) out.push_back(sr);
+        for (const OrderedJson* sr : catalog.subracesOf(textMember(*race, "id"))) out.push_back(sr);
     }
     return out;
 }
@@ -127,11 +127,9 @@ std::vector<const OrderedJson*> listFor(const ItemCatalog& catalog, const QStrin
 // favorites (G16 slice): a device-wide "category:id" set, the same QSettings mechanism CharacterViewModel's own
 // hpMode device default already uses -- this is a UI preference, not game data, so it does not need undo/redo,
 // per-character storage, or a new SQLite table
-QStringList loadFavorites() { return QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).value(QStringLiteral("favorites")).toStringList(); }
+QStringList loadFavorites() { return QSettings().value(QStringLiteral("favorites")).toStringList(); }
 
-void saveFavorites(const QStringList& favorites) {
-    QSettings(QStringLiteral("Grimoire"), QStringLiteral("Grimoire")).setValue(QStringLiteral("favorites"), favorites);
-}
+void saveFavorites(const QStringList& favorites) { QSettings().setValue(QStringLiteral("favorites"), favorites); }
 
 QSet<QString> favoritesSet() {
     const QStringList list = loadFavorites();
@@ -140,16 +138,17 @@ QSet<QString> favoritesSet() {
 
 bool isMastery(const OrderedJson& record) { return record.is_object() && textMember(record, "kind") == "weapon mastery"; }
 
-QString itemKind(const OrderedJson& item) {
+QString itemKind(const OrderedJson& item, const ItemCatalog& catalog) {
     const ItemEntry entry = itemEntryOf(item);
+    const dnd5e::Vocabulary vocabulary = dnd5e::dnd5eVocabulary(catalog);   // a pack's armor and weapon types too
     if (isShield(entry)) return QStringLiteral("Shield");
-    switch (armorWeightOf(entry)) {
+    switch (armorWeightOf(entry, &vocabulary)) {
     case ArmorWeight::Light: return QStringLiteral("Light armor");
     case ArmorWeight::Medium: return QStringLiteral("Medium armor");
     case ArmorWeight::Heavy: return QStringLiteral("Heavy armor");
     default: break;
     }
-    if (isWeapon(entry)) return isMartialWeapon(entry) ? QStringLiteral("Martial weapon") : QStringLiteral("Simple weapon");
+    if (isWeapon(entry, &vocabulary)) return isMartialWeapon(entry, &vocabulary) ? QStringLiteral("Martial weapon") : QStringLiteral("Simple weapon");
     return QStringLiteral("Gear");
 }
 
@@ -210,7 +209,7 @@ QVariantMap rowOf(const ItemCatalog& catalog, const QString& category, const QSt
         b = str(r, "school");
         c = str(r, "castingTime");
     } else if (category == QStringLiteral("items")) {
-        a = itemKind(r);
+        a = itemKind(r, catalog);
         b = str(r, "cost");
         const double w = num(r, "weight");
         c = w > 0 ? QString::number(w) + QStringLiteral(" lb") : QString();
@@ -251,6 +250,47 @@ QVariantMap rowOf(const ItemCatalog& catalog, const QString& category, const QSt
     return row;
 }
 
+// a monster's detail: its challenge and kind, armour, hit points and speed, the six abilities, then senses, languages, skills and features
+void monsterDetail(const OrderedJson& r, QString& chip, QString& subtitle, QVariantList& facts, QVariantList& abilities, QVariantList& sections) {
+    chip = QStringLiteral("CR ") + crText(num(r, "cr"));
+    subtitle = capitalised(str(r, "size")) + QLatin1Char(' ') + str(r, "type") + QStringLiteral(" · ") + str(r, "alignment");
+    if (r.contains("ac") && r["ac"].is_object()) {
+        const QString source = str(r["ac"], "source");
+        facts << fact(QStringLiteral("Armor class"),
+                      QString::number(static_cast<int>(num(r["ac"], "value"))) + (source.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(source)));
+    }
+    if (r.contains("hp") && r["hp"].is_object()) {
+        facts << fact(QStringLiteral("Hit points"), QStringLiteral("%1 (%2)").arg(static_cast<int>(num(r["hp"], "average"))).arg(str(r["hp"], "dice")));
+    }
+    facts << fact(QStringLiteral("Speed"), QString::number(static_cast<int>(num(r, "speed"))) + QStringLiteral(" ft"));
+    if (r.contains("stats") && r["stats"].is_object()) {
+        for (const char* ab : {"str", "dex", "con", "int", "wis", "cha"}) {
+            const int score = static_cast<int>(num(r["stats"], ab, 10));
+            QVariantMap a = fact(QString::fromLatin1(ab).toUpper(), QString::number(score));
+            a["note"] = modifierText(score);
+            abilities << a;
+        }
+    }
+    const QStringList senses = stringsOf(r.contains("senses") ? r["senses"] : OrderedJson::array());
+    if (!senses.isEmpty()) sections << section(QStringLiteral("Senses"), senses.join(QStringLiteral(", ")));
+    const QStringList languages = stringsOf(r.contains("languages") ? r["languages"] : OrderedJson::array());
+    sections << section(QStringLiteral("Languages"), languages.isEmpty() ? QStringLiteral("None") : languages.join(QStringLiteral(", ")));
+    if (r.contains("skills") && r["skills"].is_object() && !r["skills"].empty()) {
+        QStringList skills;
+        for (auto it = r["skills"].begin(); it != r["skills"].end(); ++it) {
+            if (!it->is_number()) continue;
+            skills << capitalised(QString::fromStdString(it.key()).replace('_', ' ')) + QStringLiteral(" +") +
+                          QString::number(static_cast<int>(it->get<double>()));
+        }
+        sections << section(QStringLiteral("Skills"), skills.join(QStringLiteral(", ")));
+    }
+    if (r.contains("features") && r["features"].is_array()) {
+        for (const auto& f : r["features"]) {
+            if (!str(f, "description").isEmpty()) sections << section(str(f, "name"), str(f, "description"));
+        }
+    }
+}
+
 // one record, laid out for the detail panel
 QVariantMap detailOf(const ItemCatalog& catalog, const QString& category, const QString& ruleset, const OrderedJson& r) {
     QVariantMap out;
@@ -268,8 +308,8 @@ QVariantMap detailOf(const ItemCatalog& catalog, const QString& category, const 
         const int level = static_cast<int>(num(r, "level"));
         chip = level == 0 ? QStringLiteral("Cantrip") : QStringLiteral("Level %1").arg(level);
         QStringList sub{str(r, "school")};
-        if (r.value("ritual", false)) sub << QStringLiteral("Ritual");
-        if (r.value("concentration", false)) sub << QStringLiteral("Concentration");
+        if (flagMember(r, "ritual", false)) sub << QStringLiteral("Ritual");
+        if (flagMember(r, "concentration", false)) sub << QStringLiteral("Concentration");
         subtitle = sub.join(QStringLiteral(" · "));
         facts << fact(QStringLiteral("Casting time"), str(r, "castingTime")) << fact(QStringLiteral("Range"), str(r, "range"))
               << fact(QStringLiteral("Duration"), str(r, "duration"));
@@ -282,7 +322,7 @@ QVariantMap detailOf(const ItemCatalog& catalog, const QString& category, const 
             tags << (c ? str(*c, "name") : capitalised(cls));
         }
     } else if (category == QStringLiteral("items")) {
-        chip = itemKind(r);
+        chip = itemKind(r, catalog);
         const QString cost = str(r, "cost");
         if (!cost.isEmpty() && cost != QStringLiteral("-")) facts << fact(QStringLiteral("Cost"), cost);
         const double w = num(r, "weight");
@@ -295,42 +335,7 @@ QVariantMap detailOf(const ItemCatalog& catalog, const QString& category, const 
         }
         tags = stringsOf(r.contains("properties") ? r["properties"] : OrderedJson::array());
     } else if (category == QStringLiteral("monsters")) {
-        chip = QStringLiteral("CR ") + crText(num(r, "cr"));
-        subtitle = capitalised(str(r, "size")) + QLatin1Char(' ') + str(r, "type") + QStringLiteral(" · ") + str(r, "alignment");
-        if (r.contains("ac") && r["ac"].is_object()) {
-            const QString source = str(r["ac"], "source");
-            facts << fact(QStringLiteral("Armor class"),
-                          QString::number(static_cast<int>(num(r["ac"], "value"))) + (source.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(source)));
-        }
-        if (r.contains("hp") && r["hp"].is_object()) {
-            facts << fact(QStringLiteral("Hit points"), QStringLiteral("%1 (%2)").arg(static_cast<int>(num(r["hp"], "average"))).arg(str(r["hp"], "dice")));
-        }
-        facts << fact(QStringLiteral("Speed"), QString::number(static_cast<int>(num(r, "speed"))) + QStringLiteral(" ft"));
-        if (r.contains("stats") && r["stats"].is_object()) {
-            for (const char* ab : {"str", "dex", "con", "int", "wis", "cha"}) {
-                const int score = static_cast<int>(num(r["stats"], ab, 10));
-                QVariantMap a = fact(QString::fromLatin1(ab).toUpper(), QString::number(score));
-                a["note"] = modifierText(score);
-                abilities << a;
-            }
-        }
-        const QStringList senses = stringsOf(r.contains("senses") ? r["senses"] : OrderedJson::array());
-        if (!senses.isEmpty()) sections << section(QStringLiteral("Senses"), senses.join(QStringLiteral(", ")));
-        const QStringList languages = stringsOf(r.contains("languages") ? r["languages"] : OrderedJson::array());
-        sections << section(QStringLiteral("Languages"), languages.isEmpty() ? QStringLiteral("None") : languages.join(QStringLiteral(", ")));
-        if (r.contains("skills") && r["skills"].is_object() && !r["skills"].empty()) {
-            QStringList skills;
-            for (auto it = r["skills"].begin(); it != r["skills"].end(); ++it) {
-                skills << capitalised(QString::fromStdString(it.key()).replace('_', ' ')) + QStringLiteral(" +") +
-                              QString::number(static_cast<int>(it->get<double>()));
-            }
-            sections << section(QStringLiteral("Skills"), skills.join(QStringLiteral(", ")));
-        }
-        if (r.contains("features") && r["features"].is_array()) {
-            for (const auto& f : r["features"]) {
-                if (!str(f, "description").isEmpty()) sections << section(str(f, "name"), str(f, "description"));
-            }
-        }
+        monsterDetail(r, chip, subtitle, facts, abilities, sections);
     } else if (category == QStringLiteral("feats")) {
         if (r.contains("category") && r["category"].is_string()) chip = capitalised(str(r, "category"));
         const QString pre = str(r, "prerequisite");
