@@ -183,9 +183,14 @@
   // centring follow the spread between the two
   let sceneW = 800, sceneH = 600, ends = null;
   function place(rx, ry, depths, fit, tx, ty) {
-    stack.style.transform = "scale(" + fit + ") translate(" + tx + "px," + ty + "px) rotateX(" + rx + "deg) rotateY(" + ry + "deg)";
+    // at rest the card is read: flat and on whole pixels, so its text is drawn sharp, not resampled from a 3D layer
+    const flat = !rx && !ry && depths.every((d) => !d);
+    stack.style.transformStyle = flat ? "flat" : "";
+    stack.style.transform = flat
+      ? "translate(" + Math.round(tx * fit) + "px," + Math.round(ty * fit) + "px) scale(" + fit + ")"
+      : "scale(" + fit + ") translate(" + tx + "px," + ty + "px) rotateX(" + rx + "deg) rotateY(" + ry + "deg)";
     layers.forEach((layer, i) => {
-      layer.style.transform = "translate3d(" + depths[i] * STEP.x + "px," + depths[i] * STEP.y + "px," + (depths[i] * STEP.z + i) + "px)";
+      layer.style.transform = flat ? "none" : "translate3d(" + depths[i] * STEP.x + "px," + depths[i] * STEP.y + "px," + (depths[i] * STEP.z + i) + "px)";
     });
   }
   function outline() {
@@ -206,7 +211,7 @@
   function renderStack() {
     const span = S.o1 + S.o2 + S.o3, k = span / 3;
     const mix = (key) => ends.closed[key] + (ends.open[key] - ends.closed[key]) * k;
-    const fit = clamp(Math.min(sceneW * 0.9 / mix("w"), sceneH * 0.86 / mix("h")), 0.3, 1.25);
+    const fit = clamp(Math.min(sceneW * 0.9 / mix("w"), sceneH * 0.86 / mix("h")), 0.3, 1);   // never above its own size: enlarged text blurs
     let depth = 0;
     const depths = layers.map((layer, i) => (depth += i === 0 ? 0 : [S.o1, S.o2, S.o3][i - 1]));
     place(S.rx, S.ry, depths, fit, -mix("dx"), -mix("dy"));
