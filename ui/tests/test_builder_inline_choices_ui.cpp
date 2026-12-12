@@ -42,7 +42,7 @@ struct Builder {
         pump(300);
     }
     // the first row of the step that is not yet chosen
-    QQuickItem* firstChooseButton() { return app.findText(QStringLiteral("Choose\xE2\x80\xA6")); }
+    QQuickItem* firstChooseButton() { return app.findText(QStringLiteral("Choose\u2026")); }
     // the Choose button of the waiting choice of this kind (a step holds several: a species' language comes before the class's skills)
     QQuickItem* chooseButtonOf(const char* kind) {
         auto* character = qobject_cast<CharacterViewModel*>(page->property("character").value<QObject*>());
@@ -51,7 +51,7 @@ struct Builder {
             const QVariantMap c = row.toMap();
             if (c.value("kind").toString() != QString::fromLatin1(kind)) continue;
             QQuickItem* rowItem = app.find(QStringLiteral("choiceRow_") + c.value("id").toString());
-            if (rowItem) return app.findText(QStringLiteral("Choose\xE2\x80\xA6"), rowItem);
+            if (rowItem) return app.findText(QStringLiteral("Choose\u2026"), rowItem);
         }
         return nullptr;
     }
@@ -123,7 +123,7 @@ TEST_CASE("only one choice is open in the step at a time", "[app][builder][cre-0
     // choosing on another row opens that one and closes the first
     QList<QQuickItem*> buttons;
     std::function<void(QQuickItem*)> walk = [&](QQuickItem* item) {
-        if (item->isVisible() && item->property("text").toString() == QStringLiteral("Choose\xE2\x80\xA6") && item->width() > 0) buttons << item;
+        if (item->isVisible() && item->property("text").toString() == QStringLiteral("Choose\u2026") && item->width() > 0) buttons << item;
         for (QQuickItem* c : item->childItems()) walk(c);
     };
     walk(b.app.window->contentItem());
