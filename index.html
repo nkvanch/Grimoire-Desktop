@@ -31,10 +31,10 @@
     <p class="lede">Grimoire is a free desktop app for fifth edition tabletop games. It builds a character with you one question at a time,
       keeps every number right during play, and holds homebrew that no book contains.</p>
     <p class="actions">
-      <a class="button" id="dl-hero" href="https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.1-alpha/Grimoire-Desktop-0.1.1-alpha-windows-x64.zip">Download for Windows</a>
+      <a class="button" id="dl-hero" href="https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.2-alpha/Grimoire-Desktop-0.1.2-alpha-windows-x64.zip">Download for Windows</a>
       <a class="quiet" href="#download">Install steps</a>
     </p>
-    <p class="fine"><span data-version>Version 0.1.1 alpha</span>, Windows 10 or 11 (64-bit), <span data-size>about 62 MB</span>. Free and open source.</p>
+    <p class="fine"><span data-version>Version 0.1.2 alpha</span>, for Windows 10 or 11 (64-bit) and <a href="#linux">Linux</a>. Free and open source.</p>
     <p class="fine">Curious how it adds things up? <a href="how-it-works.html">Take a character apart</a>.</p>
   </div>
   <figure class="hero-shot">
@@ -124,25 +124,34 @@
   <h2>Download</h2>
   <div class="dl-grid">
     <div>
-      <p class="dl-main"><a class="button" id="dl-main" href="https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.1-alpha/Grimoire-Desktop-0.1.1-alpha-windows-x64.zip">Download for Windows</a></p>
-      <p class="fine"><span data-version>Version 0.1.1 alpha</span>, <span data-size>about 62 MB</span>. Older versions and release notes are on the
+      <p class="dl-main"><a class="button" id="dl-main" href="https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.2-alpha/Grimoire-Desktop-0.1.2-alpha-windows-x64.zip">Download for Windows</a></p>
+      <p class="fine"><span data-version>Version 0.1.2 alpha</span>, <span data-size>about 65 MB</span>. Older versions and release notes are on the
         <a href="https://github.com/nkvanch/Grimoire-Desktop/releases">releases page</a>.</p>
       <ol class="install">
         <li>Unzip it anywhere you like: right-click the zip, then <em>Extract All</em>.</li>
         <li>Open the folder and run <code>Grimoire.exe</code>. Keep the <code>packs</code> folder next to it, that is where the rules content is read from.</li>
         <li>Windows may say it protected your PC, because the program is not signed yet. Choose <em>More info</em>, then <em>Run anyway</em>.</li>
       </ol>
+      <h3 id="linux">On Linux</h3>
+      <p><a id="dl-linux" href="https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.2-alpha/Grimoire-Desktop-0.1.2-alpha-linux-x86_64.AppImage">Download the AppImage</a>, <span data-size-linux>about 50 MB</span>: one file for most
+        distributions from 2022 on (Ubuntu 22.04, Debian 12, Fedora 36 or newer).</p>
+      <ol class="install">
+        <li>Allow it to run: tick <em>Allow executing file as program</em> in its properties, or <code>chmod +x</code> it.</li>
+        <li>Open it. If it says FUSE is missing, start it with <code>--appimage-extract-and-run</code> after its name.</li>
+      </ol>
     </div>
     <div class="dl-notes">
       <h3>Updating and removing</h3>
-      <p>Nothing is installed into Windows. Your characters, homebrew and campaigns are kept in <code>%APPDATA%\Grimoire</code>, not in the
-        program's folder. To update, unzip the new version over the old one. To remove the program, delete its folder.</p>
+      <p>Nothing is installed into the system. Your characters, homebrew and campaigns are kept in <code>%APPDATA%\Grimoire</code> on Windows
+        and <code>~/.local/share/Grimoire</code> on Linux, not with the program. To update, put the new version in place of the old one. To
+        remove the program, delete its folder or file.</p>
       <h3>Checking the download</h3>
-      <p id="sum-text">The SHA-256 checksum of the 0.1.1 zip, to compare with <code>Get-FileHash</code> in PowerShell:</p>
-      <p class="sum"><code id="sum">ab31533578b0a5b0009c9006ab399566ddd2e62f4f923fcc27070455554d23fe</code> <button type="button" class="copy" data-copy="sum">Copy</button></p>
+      <p id="sum-text">The SHA-256 checksums of 0.1.2, to compare with <code>Get-FileHash</code> on Windows or <code>sha256sum</code> on Linux:</p>
+      <p class="sum">Windows <code id="sum">c97c878bf6037a30715a0c33d44d1257d3f4f1d7b3937947e71fda6e3eb9eee6</code> <button type="button" class="copy" data-copy="sum">Copy</button></p>
+      <p class="sum">Linux <code id="sum-linux">6264872c2559eb51a6f226844f7ae1a88b0e8a728263d5a8dc1a5d208d5686f7</code> <button type="button" class="copy" data-copy="sum-linux">Copy</button></p>
       <h3>Other systems</h3>
-      <p>There is no download for macOS or Linux yet. The engine builds and is tested on Linux, and the
-        <a href="https://github.com/nkvanch/Grimoire-Desktop#build">build steps</a> are in the source. On a phone, use the
+      <p>There is no download for macOS yet; the <a href="https://github.com/nkvanch/Grimoire-Desktop#build">build steps</a> are in the
+        source. On a phone, use the
         <a href="https://github.com/nkvanch/Grimoire">Android app</a>, which reads the same characters and packs.</p>
     </div>
   </div>

@@ -103,23 +103,32 @@
     });
   });
 
-  // ── The newest release: the page names 0.1.1; when a newer one is out, point the buttons at it ──
-  const SHIPPED = "v0.1.1-alpha";
+  // ── A visitor on Linux gets the Linux download in the hero ──
+  const onLinux = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
+  const hero = document.getElementById("dl-hero");
+  if (onLinux) { hero.href = document.getElementById("dl-linux").href; hero.textContent = "Download for Linux"; }
+
+  // ── The newest release: the page names 0.1.2; when a newer one is out, point the buttons at it ──
+  const SHIPPED = "v0.1.2-alpha";
   fetch("https://api.github.com/repos/nkvanch/Grimoire-Desktop/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
     .then((release) => {
       if (!release || release.tag_name === SHIPPED) return;
       const zip = (release.assets || []).find((a) => /windows-x64\.zip$/.test(a.name));
+      const appImage = (release.assets || []).find((a) => /linux-x86_64\.AppImage$/.test(a.name));
       if (!zip) return;
-      document.querySelectorAll("#dl-hero, #dl-main").forEach((a) => { a.href = zip.browser_download_url; });
+      document.getElementById("dl-main").href = zip.browser_download_url;
+      if (appImage) document.getElementById("dl-linux").href = appImage.browser_download_url;
+      hero.href = (onLinux && appImage ? appImage : zip).browser_download_url;
       const version = release.tag_name.replace(/^v/, "").replace("-", " ");
       document.querySelectorAll("[data-version]").forEach((s) => { s.textContent = "Version " + version; });
       document.querySelectorAll("[data-size]").forEach((s) => { s.textContent = "about " + Math.round(zip.size / 1e6) + " MB"; });
+      if (appImage) document.querySelectorAll("[data-size-linux]").forEach((s) => { s.textContent = "about " + Math.round(appImage.size / 1e6) + " MB"; });
       const note = document.getElementById("sum-text"), link = document.createElement("a");
       link.href = release.html_url;
       link.textContent = "release page";
-      note.replaceChildren("The checksum of this version is in the .sha256 file on its ", link, ".");
-      document.querySelector(".sum").hidden = true;
+      note.replaceChildren("The checksums of this version are in the .sha256 files on its ", link, ".");
+      document.querySelectorAll(".sum").forEach((p) => { p.hidden = true; });
     })
     .catch(() => {});   // offline or rate-limited: the links written in the page still work
 })();

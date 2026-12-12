@@ -115,6 +115,7 @@ main > section { max-width: 1200px; margin: 0 auto; padding: clamp(56px, 8vw, 10
 .dl-main { margin-bottom: 0.6rem; }
 .install { padding-left: 1.3rem; margin: 1.4rem 0 0; }
 .install li { margin-bottom: 0.7rem; }
+.install + h3 { margin-top: 1.8rem; }
 .dl-notes h3 { margin-top: 1.2rem; }
 .dl-notes h3:first-child { margin-top: 0; }
 .dl-notes p { color: var(--muted); }
