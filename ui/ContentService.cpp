@@ -47,6 +47,9 @@ void ContentService::loadPacks() {
     // the packs that ship, then the ones the person keeps in their own data folder (content they own that is not part of the program:
     // GRIMOIRE_PACKS_DIR replaces that folder, for tests); each must be intact and signed by a trusted key
     QList<QDir> folders{QDir(QCoreApplication::applicationDirPath() + "/packs")};
+#ifdef Q_OS_MACOS
+    folders << QDir(QCoreApplication::applicationDirPath() + "/../Resources/packs");   // in the Mac app: Grimoire.app/Contents/Resources
+#endif
     const QString own = qEnvironmentVariable("GRIMOIRE_PACKS_DIR");
     folders << QDir(own.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/packs" : own);
     for (const QDir& dir : folders) {

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What SignPath signs: the CI's windows-program artifact, a zip holding Grimoire.exe alone (the Qt and Microsoft libraries beside it in
+     the download are shipped as their makers built them). This is the artifact configuration of the SignPath project; SignPath
+     Foundation requires the product name and version to be checked, and the CI passes the version from CMakeLists.txt. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="Grimoire.exe" product-name="Grimoire" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

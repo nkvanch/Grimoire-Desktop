@@ -47,13 +47,6 @@ QString initialsOf(const QString& name) {
     return (words[0].left(1) + words[1].left(1)).toUpper();
 }
 
-QString crLabel(double cr) {
-    if (cr == 0.125) return QStringLiteral("1/8");
-    if (cr == 0.25) return QStringLiteral("1/4");
-    if (cr == 0.5) return QStringLiteral("1/2");
-    return QString::number(static_cast<long long>(cr));
-}
-
 std::string withoutSpaces(std::string s) {
     s.erase(std::remove_if(s.begin(), s.end(), [](unsigned char c) { return std::isspace(c); }), s.end());
     return s;

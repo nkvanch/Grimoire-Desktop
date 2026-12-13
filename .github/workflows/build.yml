@@ -18,9 +18,15 @@ jobs:
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
 
-  # The window: the application and both UI suites (view models, and the real window driven offscreen), which ctest runs with Qt on the PATH.
+  # Windows: the application and both UI suites (view models, and the real window driven offscreen), then the Windows download: the release
+  # build with Qt and the Microsoft runtime beside it, started once with no screen and no Qt on the PATH to prove the package opens. On a
+  # version tag, once the SIGNPATH_ token and variables are set in the repository's settings, SignPath signs Grimoire.exe (free for open
+  # source, see the README's code signing policy) after the maintainer approves it on signpath.io. The zip, its checksum and the first
+  # picture are kept with the run.
   ui:
     runs-on: windows-latest
+    env:
+      SIGN: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.SIGNPATH_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: jurplel/install-qt-action@v4
@@ -35,6 +41,70 @@ jobs:
         run: cmake --build build-ui
       - name: Test
         run: ctest --test-dir build-ui --output-on-failure
+      - name: Package
+        run: |
+          $version = (Select-String CMakeLists.txt -Pattern '^project\(grimoire VERSION ([0-9.]+) ').Matches[0].Groups[1].Value
+          $name = "Grimoire-Desktop-$version-alpha-windows-x64"
+          "VERSION=$version", "NAME=$name" | Add-Content $env:GITHUB_ENV
+          $dir = "dist/$name"
+          New-Item -ItemType Directory $dir | Out-Null
+          Copy-Item build-ui/ui/grimoire_ui.exe "$dir/Grimoire.exe"
+          Copy-Item -Recurse content/packs "$dir/packs"   # the program reads the packs beside itself
+          windeployqt --release --qmldir ui/qml --no-translations --no-system-d3d-compiler --no-opengl-sw "$dir/Grimoire.exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $crt = (Get-ChildItem "$env:VCToolsRedistDir/x64" -Directory -Filter 'Microsoft.VC*.CRT')[0].FullName
+          foreach ($dll in 'msvcp140', 'msvcp140_1', 'msvcp140_2', 'vcruntime140', 'vcruntime140_1', 'concrt140') { Copy-Item "$crt/$dll.dll" $dir }
+          Copy-Item LICENSE, NOTICE.md, THIRD_PARTY_NOTICES.md, TRADEMARKS.md $dir
+      - name: Start the package once
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          # only what the package holds, plus Qt's screenless display (it ships the Windows one): no Qt on the PATH, no QML folders
+          New-Item -ItemType Directory screenless/platforms | Out-Null
+          Copy-Item "$env:QT_ROOT_DIR/plugins/platforms/qoffscreen.dll" screenless/platforms
+          $env:QT_PLUGIN_PATH = "$PWD\screenless"
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -and $_ -notlike "$env:QT_ROOT_DIR*" }) -join ';'
+          Remove-Item Env:QML2_IMPORT_PATH, Env:QML_IMPORT_PATH -ErrorAction SilentlyContinue
+          $run = Start-Process "dist/$env:NAME/Grimoire.exe" -ArgumentList '--screenshot', "$PWD\first-start.png" -PassThru -Wait
+          if ($run.ExitCode -or -not (Test-Path first-start.png)) { throw "the package did not start (exit $($run.ExitCode))" }
+      - name: Keep the program for signing
+        id: program
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-program
+          path: dist/${{ env.NAME }}/Grimoire.exe
+      - name: Sign the program
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b   # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.program.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 7200   # each release waits for the maintainer's approval on signpath.io
+          output-artifact-directory: signed
+          parameters: |
+            version: ${{ toJSON(env.VERSION) }}
+      - name: Use the signed program
+        if: env.SIGN == 'true'
+        run: |
+          Copy-Item signed/Grimoire.exe "dist/$env:NAME/Grimoire.exe" -Force
+          $signature = Get-AuthenticodeSignature "dist/$env:NAME/Grimoire.exe"
+          if ($signature.Status -ne 'Valid') { throw "Grimoire.exe is not validly signed: $($signature.Status)" }
+      - name: Zip
+        run: |
+          Compress-Archive "dist/$env:NAME" "dist/$env:NAME.zip"
+          $sum = (Get-FileHash "dist/$env:NAME.zip" -Algorithm SHA256).Hash.ToLower()
+          Set-Content "dist/$env:NAME.zip.sha256" "$sum  $env:NAME.zip" -Encoding ascii -NoNewline
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-download
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+            first-start.png
 
   # Linux: the window and both UI suites, then the Linux download: an AppImage of the release build (linuxdeploy and its Qt plugin), started
   # once with no screen to prove the package opens. The AppImage, its checksum and that first picture are kept with the run.
@@ -91,6 +161,63 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: linux-download
+          path: |
+            dist/
+            first-start.png
+
+  # macOS: the window and both UI suites, then the Mac download: one app for Apple silicon and Intel Macs, with Qt inside (macdeployqt)
+  # and an ad-hoc signature, which Apple silicon requires. It is not notarized (that needs a paid Apple account), so macOS asks the
+  # person to allow it once. Started once with no screen and the Qt install moved away, to prove the app holds everything; the disk
+  # image, its checksum and that first picture are kept with the run.
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          cache: true
+      - name: Configure
+        run: |
+          cmake -S . -B build-ui -DCMAKE_BUILD_TYPE=Release -DGRIMOIRE_BUILD_UI=ON \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+      - name: Build
+        run: cmake --build build-ui --parallel -- -k   # keep going, so one run names every file that does not compile
+      - name: Test
+        run: ctest --test-dir build-ui --output-on-failure
+      - name: Package
+        run: |
+          version=$(sed -n 's/^project(grimoire VERSION \([0-9.]*\) .*/\1/p' CMakeLists.txt)
+          name=Grimoire-Desktop-$version-alpha-macos
+          echo "NAME=$name" >> "$GITHUB_ENV"
+          app=dmg/Grimoire.app
+          mkdir -p dmg dist
+          cp -R build-ui/ui/Grimoire.app dmg/
+          cp -R content/packs "$app/Contents/Resources/packs"   # the program reads the packs from its Resources folder
+          cp LICENSE NOTICE.md THIRD_PARTY_NOTICES.md TRADEMARKS.md "$app/Contents/Resources/"
+          macdeployqt "$app" -qmldir=ui/qml
+          codesign --force --deep --sign - "$app"   # ad-hoc: Apple silicon runs only signed code
+          codesign --verify --deep --strict "$app"
+          lipo "$app/Contents/MacOS/Grimoire" -verify_arch arm64 x86_64
+          ln -s /Applications dmg/Applications   # drag the app onto it to install
+          hdiutil create -volname Grimoire -srcfolder dmg -format UDZO "dist/$name.dmg"
+          (cd dist && shasum -a 256 "$name.dmg" > "$name.dmg.sha256")
+      - name: Start the app once
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          # only what the app holds, plus Qt's screenless display (it ships the Mac one): the Qt install is moved away for the run
+          mkdir -p screenless/platforms
+          cp "$QT_ROOT_DIR/plugins/platforms/libqoffscreen.dylib" screenless/platforms/
+          mv "$QT_ROOT_DIR" "$QT_ROOT_DIR.away"
+          status=0
+          env -u QML2_IMPORT_PATH -u QML_IMPORT_PATH QT_PLUGIN_PATH="$PWD/screenless" \
+            dmg/Grimoire.app/Contents/MacOS/Grimoire --screenshot "$PWD/first-start.png" || status=$?
+          mv "$QT_ROOT_DIR.away" "$QT_ROOT_DIR"
+          test "$status" -eq 0 && test -s first-start.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-download
           path: |
             dist/
             first-start.png

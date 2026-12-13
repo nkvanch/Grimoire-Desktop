@@ -15,7 +15,6 @@ namespace {
 OrderedJson object() { return OrderedJson::object(); }
 OrderedJson array() { return OrderedJson::array(); }
 bool isObj(const OrderedJson& j) { return j.is_object(); }
-bool has(const OrderedJson& o, const char* key) { return o.is_object() && o.contains(key); }
 std::string text(const OrderedJson& j) { return j.is_string() ? j.get<std::string>() : std::string(); }
 
 } // namespace

@@ -70,7 +70,8 @@ if(MSVC)
     add_compile_options(/W4 /WX)   # /WX: a warning stops the build (docs/CODING_RULES.md, C-01)
     add_compile_definitions(_CRT_SECURE_NO_WARNINGS)   # std::getenv and its like are standard C++; the replacements MSVC suggests are not
 else()
-    add_compile_options(-Wall -Wextra)
+    # not missing-field-initializers: a struct written with only the members that differ from their defaults is the house style
+    add_compile_options(-Wall -Wextra -Wno-missing-field-initializers)
 endif()
 
 # A build for a test run only: the JSON library's unchecked misuse throws, so a test names it (core/io/JsonChecks.h)

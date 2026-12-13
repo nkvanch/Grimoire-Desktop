@@ -410,8 +410,8 @@ PreviewResult previewHomebrew(const std::string& type, const OrderedJson& record
     if (type == "feat" || type == "feature") {
         const OrderedJson* feature = anyMember(record, "feature");
         if (feature && feature->is_object()) applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", *feature}}, 0, "", nullptr, &catalog);
-        if (anyMember(record, "abilityChoice") && !anyMember(record, "abilityChoice")->is_null() ||
-            anyMember(record, "skillChoice") && !anyMember(record, "skillChoice")->is_null()) {
+        if ((anyMember(record, "abilityChoice") && !anyMember(record, "abilityChoice")->is_null()) ||
+            (anyMember(record, "skillChoice") && !anyMember(record, "skillChoice")->is_null())) {
             result.notes.push_back("This feat also lets the player choose an ability or a skill; the effects of that choice are not in this test.");
         }
         if (!arrayOrEmpty(record, "pendingChoices").empty()) {

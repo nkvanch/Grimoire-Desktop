@@ -25,8 +25,6 @@ namespace grimoire {
 
 namespace {
 
-OrderedJson& resources(CharacterDocument& c) { return c.entity()["resources"]; }
-
 // hit dice: the legacy single pool, or the named pools
 struct Pool {
     int die = 0, total = 0, remaining = 0;

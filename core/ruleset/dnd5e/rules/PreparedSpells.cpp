@@ -21,8 +21,6 @@ std::optional<int> preparedColumnAt(const OrderedJson& classRecord, int level) {
     return column[level - 1].get<int>();
 }
 
-std::string baseClassId(const std::string& id) { return dnd5e::baseRecordId(id); }
-
 } // namespace
 
 std::vector<PreparedAllowance> preparedAllowances(const CharacterDocument& character, const ItemCatalog& catalog) {

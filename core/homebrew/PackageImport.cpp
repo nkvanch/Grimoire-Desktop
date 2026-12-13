@@ -18,7 +18,6 @@ constexpr int kSchemaVersion = 1;
 constexpr int kMaxEntries = 2000;
 constexpr size_t kMaxFileBytes = 25u * 1024u * 1024u;
 
-bool isObject(const OrderedJson& o) { return o.is_object(); }
 bool hasArray(const OrderedJson& o, const char* key) { return o.is_object() && o.contains(key) && o[key].is_array(); }
 
 // A JavaScript number as JSON.stringify writes it: 2.0 is "2".

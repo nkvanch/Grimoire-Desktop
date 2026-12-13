@@ -14,7 +14,7 @@ The alpha for Windows and Linux is on the [latest release](https://github.com/nk
 checksums and what changed.
 
 **Windows (64-bit):** [Download Grimoire-Desktop-0.1.2-alpha-windows-x64.zip](https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.2-alpha/Grimoire-Desktop-0.1.2-alpha-windows-x64.zip)
-(about 62 MB). To install it:
+(about 65 MB). To install it:
 
 1. Download the zip and unzip it anywhere you like (right-click it, then "Extract All...").
 2. Open the folder and run `Grimoire.exe`. Keep the `packs` folder next to it: that is where the SRD content is read from.
@@ -36,6 +36,21 @@ in place of the old one, and to remove the program you delete the file. The Linu
 has not been tried on many distributions yet, so please say if it does not open on yours.
 
 There is no download for macOS; you can build it from the source (below).
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [nkvanch](https://github.com/nkvanch)
+- Approvers: [nkvanch](https://github.com/nkvanch)
+
+GitHub builds the Windows program from this repository (`.github/workflows/build.yml`), and only `Grimoire.exe` is signed
+(`.github/signpath/artifact-configuration.xml`): the Qt and Microsoft libraries beside it are shipped as their makers built them. Every
+signed release is approved by hand. Releases up to 0.1.2 are not signed; signing starts with the first release after SignPath
+Foundation accepts the project.
+
+Privacy: this program will not transfer any information to other networked systems unless specifically requested by the user or the
+person installing or operating it.
 
 ## What it does
 

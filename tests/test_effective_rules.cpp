@@ -681,7 +681,7 @@ const ItemCatalog& sizedItems() {
     return catalog;
 }
 
-OrderedJson entityOfRace(const std::string& raceId) { return OrderedJson{{"identity", OrderedJson{{"raceId", raceId}}}, {"features", OrderedJson::array()}}; }
+[[maybe_unused]] OrderedJson entityOfRace(const std::string& raceId) { return OrderedJson{{"identity", OrderedJson{{"raceId", raceId}}}, {"features", OrderedJson::array()}}; }
 
 // a human fighter with a plain sword in hand, optionally of another species
 CharacterDocument armedFighter(const std::string& raceId = "human") {

@@ -2570,7 +2570,7 @@ namespace {
     return QUrl::fromLocalFile(path);
 }
 
-QString damageOf(const CharacterViewModel& vm, const QString& name) {
+[[maybe_unused]] QString damageOf(const CharacterViewModel& vm, const QString& name) {
     for (const QVariant& a : vm.attacks()) {
         if (a.toMap().value("name").toString() == name) return a.toMap().value("damage").toString();
     }

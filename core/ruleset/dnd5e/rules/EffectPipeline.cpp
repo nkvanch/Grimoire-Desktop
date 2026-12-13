@@ -31,15 +31,6 @@ std::optional<double> numberOf(const OrderedJson& obj, const char* key) {
     return std::nullopt;
 }
 
-const OrderedJson& emptyObject() {
-    static const OrderedJson v = OrderedJson::object();
-    return v;
-}
-const OrderedJson& emptyArray() {
-    static const OrderedJson v = OrderedJson::array();
-    return v;
-}
-
 bool isAbility(const std::string& s) {
     return std::find_if(kAbilities.begin(), kAbilities.end(), [&](const char* a) { return s == a; }) != kAbilities.end();
 }

@@ -252,6 +252,23 @@ target_link_libraries(grimoire_ui_lib PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6:
 qt_add_executable(grimoire_ui main.cpp)
 target_link_libraries(grimoire_ui PRIVATE grimoire_ui_lib grimoire_ui_libplugin)
 set_target_properties(grimoire_ui PROPERTIES WIN32_EXECUTABLE ON)
+if(WIN32)
+    # the red book icon (the Linux package has it in ui/linux) and the name and version Windows shows
+    configure_file(windows/grimoire.rc.in grimoire.rc @ONLY)
+    target_sources(grimoire_ui PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/grimoire.rc)
+endif()
+if(APPLE)
+    # a Mac app, Grimoire.app: its icon, and its description (ui/macos/Info.plist.in) with the name and version
+    set_source_files_properties(macos/grimoire.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    target_sources(grimoire_ui PRIVATE macos/grimoire.icns)
+    set_target_properties(grimoire_ui PROPERTIES
+        MACOSX_BUNDLE ON
+        OUTPUT_NAME Grimoire
+        MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/macos/Info.plist.in
+        MACOSX_BUNDLE_GUI_IDENTIFIER io.github.nkvanch.grimoire
+        MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
+        MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION})
+endif()
 
 # the content packs that ship beside the program. One target copies them: grimoire_ui and grimoire_ui_tests are built into the same
 # folder, and a copy step on each ran at the same time and collided ("Error copying directory", 2026-11-25).

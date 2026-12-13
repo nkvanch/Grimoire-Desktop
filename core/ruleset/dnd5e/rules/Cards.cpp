@@ -27,19 +27,6 @@ namespace {
 
 // ── small JSON helpers ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-const OrderedJson& nothing() {
-    static const OrderedJson v;
-    return v;
-}
-const OrderedJson& emptyArr() {
-    static const OrderedJson v = OrderedJson::array();
-    return v;
-}
-const OrderedJson& emptyObj() {
-    static const OrderedJson v = OrderedJson::object();
-    return v;
-}
-
 bool hasStr(const OrderedJson& o, const char* key) {
     const OrderedJson* m = anyMember(o, key);
     return m && m->is_string();
