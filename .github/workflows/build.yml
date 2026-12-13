@@ -180,9 +180,9 @@ jobs:
       - name: Configure
         run: |
           cmake -S . -B build-ui -DCMAKE_BUILD_TYPE=Release -DGRIMOIRE_BUILD_UI=ON \
-            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=13.3   # std::to_chars for doubles (CanonicalJson) needs 13.3
       - name: Build
-        run: cmake --build build-ui --parallel -- -k   # keep going, so one run names every file that does not compile
+        run: cmake --build build-ui --parallel $(sysctl -n hw.ncpu) -- -k   # a bare --parallel starts every job at once and swaps; keep going, so one run names every file that does not compile
       - name: Test
         run: ctest --test-dir build-ui --output-on-failure
       - name: Package
