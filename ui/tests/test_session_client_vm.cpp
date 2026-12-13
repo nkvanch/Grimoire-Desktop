@@ -9,6 +9,7 @@
 #include "core/ruleset/dnd5e/live/SessionHost.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -647,17 +648,17 @@ TEST_CASE("a room that closes without ending is said in plain words, not the soc
     const int port = room.port();   // the server forgets its port once closed
     room.close();
     REQUIRE(waitUntil([&] { return !client.connected() && !client.error().isEmpty(); }));
-    INFO("error: " << client.error().toStdString());
-    CHECK(client.error() == QStringLiteral("The room closed the connection. Trying again…"));
+    // compared as std::string: Catch2 prints those, not a QString, so a failure shows what was said
+    CHECK(client.error().toStdString() == "The room closed the connection. Trying again…");
     // the next try finds nothing listening: said plainly too, and tried again (Windows takes about 4 s to refuse a connection)
-    REQUIRE(waitUntil([&] { return client.error() != QStringLiteral("The room closed the connection. Trying again…"); }, 15000));
-    CHECK(client.error() == QStringLiteral("Nothing answers at the room's address: it may have closed. Trying again…"));
+    waitUntil([&] { return client.error() != QStringLiteral("The room closed the connection. Trying again…"); }, 15000);
+    CHECK(client.error().toStdString() == "Nothing answers at the room's address: it may have closed. Trying again…");
     // a first join that finds nothing says so, and promises nothing: the person may have typed another room's code
     client.disconnectFromRoom();
     for (int i = 0; i < 20; ++i) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
     client.connectToRoom(QStringLiteral("127.0.0.1"), port, QStringLiteral("Pat"));
     REQUIRE(waitUntil([&] { return !client.error().isEmpty(); }, 15000));
-    CHECK(client.error() == QStringLiteral("Nothing answers at the room's address: it may have closed."));
+    CHECK(client.error().toStdString() == "Nothing answers at the room's address: it may have closed.");
     client.disconnectFromRoom();
     for (int i = 0; i < 40; ++i) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
 }
@@ -680,7 +681,8 @@ TEST_CASE("a joined app keeps trying while its room is gone, and is back in by i
     const int port = room.port();
     room.close();
     // the first try after the close has found nothing before the room comes back
-    REQUIRE(waitUntil([&] { return client.error().startsWith(QStringLiteral("Nothing answers")); }, 15000));
+    waitUntil([&] { return client.error().startsWith(QStringLiteral("Nothing answers")); }, 15000);
+    REQUIRE_THAT(client.error().toStdString(), Catch::Matchers::StartsWith("Nothing answers"));
     REQUIRE(room.listenAgain(port));
     CHECK(waitUntil([&] { return client.connected(); }, 30000));
     CHECK(room.connectionsMade() == 2);   // and no stray one: a failed try is closed, not left to Windows to keep trying
