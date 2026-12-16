@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide - Grimoire Desktop</title>
+<meta name="description" content="How to use Grimoire Desktop, screen by screen: the Builder, the character sheet, damage, conditions, rests, levelling up, items, homebrew, the library and live play.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Fraunces:opsz,wght@9..144,500;9..144,650&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('grimoire-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="guide-spiral.css">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<canvas id="ink" aria-hidden="true"></canvas>
+<header class="hero">
+  <nav class="top" aria-label="Site">
+    <a class="mark" href="./">Grimoire</a>
+    <ul>
+      <li><a href="./#tour">What it does</a></li>
+      <li><a href="how-it-works.html">How it works</a></li>
+      <li><a href="guide.html" aria-current="page">Guide</a></li>
+      <li><a href="./#download">Download</a></li>
+      <li><a href="https://github.com/nkvanch/Grimoire-Desktop">Source</a></li>
+      <li><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch between light and dark mode">Dark</button></li>
+    </ul>
+  </nav>
+</header>
+
+<main id="main">
+  <div class="guide-page">
+    <p class="guide-kicker">Guide</p>
+    <h1>Using Grimoire Desktop, screen by screen</h1>
+    <p class="guide-lead">Scroll through the steps. Click the card in front to read more. The pictures are from version 0.1.2 with a
+      sample fighter, Ilsa Marrow.</p>
+  </div>
+
+  <section class="spiral wide" aria-label="The guide, step by step">
+    <div class="pin"><div class="far"></div><div class="floor"><div class="grid"></div></div><div class="dust"></div><div class="world"><div class="spine"></div></div><p class="count" aria-live="polite"></p></div>
+  </section>
+
+  <div class="guide-page">
+  <details class="full-guide" id="guide-full" open><summary>Read the whole guide as text</summary>
+
+  <h2 id="builder" data-shot="img/guide/builder.jpg" data-line="Answer one step at a time. The summary on the right adds it up as you go.">Making a character</h2>
+  <p>Open <em>Builder</em> on the left. The steps run down the side: name and rules, species, class, background, ability scores, skills,
+    equipment, spells and class features. The first step asks for a name, the starting level and which rules to build under,
+    <em>D&amp;D 5e (2014)</em> or <em>D&amp;D 5e (2024)</em>.</p>
+  <p>Each class and species card shows its hit die and where it comes from, and <em>Details</em> opens everything it gets at each level.
+    The panel on the right shows the character as it stands. Nothing is kept until you press <em>Create character</em>.</p>
+  <figure><img src="img/guide/builder.jpg" width="1920" height="980" loading="lazy" alt="The Builder on the class step: class cards with their hit dice, the steps down the left, and the character so far on the right."></figure>
+
+  <h2 id="choices" data-shot="img/guide/choices.jpg" data-line="Anything still to pick waits at the top of the sheet. Press Choose.">Choices waiting</h2>
+  <p>A new character opens on its sheet. Whatever is still to decide, such as languages, skills, starting equipment, a fighting style or
+    a subclass, is listed under <em>Choices waiting</em> at the top of the Combat tab. Press <em>Choose</em> on each one when you are
+    ready. The list counts down as you go.</p>
+  <figure><img src="img/guide/choices.jpg" width="1920" height="980" loading="lazy" alt="A new character's sheet with ten choices waiting: languages, background equipment, skills and armour."></figure>
+
+  <h2 id="sheet" data-shot="img/guide/sheet.jpg" data-line="Hit points, Armor Class and the rest along the top, everything else below.">The character sheet</h2>
+  <p>Along the top are hit points, Armor Class, initiative, speed and proficiency. The ability scores and skills sit on the left, the
+    <em>Combat</em>, <em>Exploration</em> and <em>Notes</em> tabs in the middle, and conditions and equipment on the right.</p>
+  <p>The buttons above the name do the rest: <em>Level up</em>, <em>Undo</em>, <em>Redo</em>, <em>History</em>, <em>Free Edit</em>
+    for setting a number by hand, <em>Rules</em>, <em>Campaigns</em> and <em>More</em>.</p>
+  <figure><img src="img/guide/sheet.jpg" width="1920" height="980" loading="lazy" alt="Ilsa Marrow's sheet: 19 of 28 hit points, Armor Class 18, Blinded under conditions, abilities and worn equipment."></figure>
+
+  <h2 id="explain" data-shot="img/guide/explain.jpg" data-line="Click a skill to roll it. Right-click to see how it was worked out.">Where a number comes from</h2>
+  <p>Click a skill to roll it. Right-click it to see what went into the number, for example Athletics = 3 from the Strength modifier.
+    Add proficiency or an item that changes it, and the explanation changes with it.</p>
+  <figure><img src="img/guide/explain.jpg" width="1920" height="980" loading="lazy" alt="Athletics explained: 3, from the Strength modifier."></figure>
+
+  <h2 id="damage" data-shot="img/guide/damage.jpg" data-line="Damage or heal: type the amount, then Damage, Heal or Temp HP.">Taking damage and healing</h2>
+  <p>Press <em>Damage or heal</em> beside the hit points. Type the amount and press <em>Damage</em>, <em>Heal</em> or <em>Temp HP</em>.
+    The damage type is optional. It only matters when the character resists it or is immune, and the app works that out.</p>
+  <figure><img src="img/guide/damage.jpg" width="1920" height="980" loading="lazy" alt="The damage window: 9 typed in, piercing picked, and the Damage, Heal and Temp HP buttons."></figure>
+
+  <h2 id="actions" data-shot="img/guide/actions.jpg" data-line="Press Use on an ability or attack. Limited uses count themselves down.">Attacks and abilities</h2>
+  <p>The Combat tab lists every attack with its bonus to hit and its damage, and every ability with a <em>Use</em> button. Abilities
+    with limited uses, such as Second Wind and Action Surge, count themselves down. The star keeps a favourite at the top.</p>
+  <figure><img src="img/guide/actions.jpg" width="1920" height="980" loading="lazy" alt="Abilities with Use buttons: Second Wind, Action Surge, Longsword and Unarmed Strike, and the rest buttons below."></figure>
+
+  <h2 id="conditions" data-shot="img/guide/conditions.jpg" data-line="Add a condition and say how many rounds. It counts down at the end of each turn.">Conditions</h2>
+  <p>Press <em>Add condition</em>, pick it, and say how long it lasts in rounds. It counts down when the turn ends. The condition then
+    shows as a chip under Conditions, and its effects are already counted in the numbers. The cross on the chip removes it.</p>
+  <figure><img src="img/guide/conditions.jpg" width="1920" height="980" loading="lazy" alt="Adding a condition: Blinded picked, with how many rounds it lasts."></figure>
+
+  <h2 id="rests" data-shot="img/guide/rest.jpg" data-line="Preview a rest first: it shows what comes back before anything changes.">Short and long rests</h2>
+  <p>Under <em>Rest and resources</em> are <em>Short rest (1 hour)</em> and <em>Long rest (8 hours)</em>, each with a
+    <em>Preview</em> that shows what will change before you confirm. <em>New day (dawn)</em> brings back what recovers at dawn.</p>
+  <figure><img src="img/guide/rest.jpg" width="1920" height="980" loading="lazy" alt="The long rest preview: hit points from 19 to 28, with Cancel and Confirm."></figure>
+
+  <h2 id="level" data-shot="img/guide/levelup.jpg" data-line="Level up: pick how hit points go up, then your class or a new one.">Levelling up</h2>
+  <p>Press <em>Level up</em>. Choose how the hit points go up: the average, the maximum, or a number rolled at the table. Then pick the
+    class to level, or take a new class to multiclass. <em>Preview</em> shows the result first. The new level's choices then wait on
+    the sheet like any other.</p>
+  <figure><img src="img/guide/levelup.jpg" width="1920" height="980" loading="lazy" alt="The level up window: average hit points, Fighter 3 to 4, and the classes you could take instead."></figure>
+
+  <h2 id="items" data-shot="img/guide/equip.jpg" data-line="Starting gear is carried, not worn. Equip shows the change first.">Items and armour</h2>
+  <p>Starting gear goes in the bag. Press <em>Equip</em> on armour, a shield or a weapon: Armor Class and attacks count only what is
+    worn. Equip shows the change first, for example Armor Class 12 to 16 for chain mail. <em>Put away</em> takes it off again,
+    <em>Add item</em> adds anything from the rules or your homebrew, and a loadout saves what is worn under a name.</p>
+  <figure><img src="img/guide/equip.jpg" width="1920" height="980" loading="lazy" alt="Equipping chain mail: Armor Class 12 to 16, with Cancel and Confirm."></figure>
+
+  <h2 id="mistakes" data-shot="img/guide/history.jpg" data-line="Undo anything. History lists every change with its time.">Fixing mistakes</h2>
+  <p><em>Undo</em> and <em>Redo</em> at the top step through every change. <em>History</em> lists them in order with what each one
+    changed and when. When the app has a number wrong for your table, <em>Free Edit</em> lets you set it by hand.</p>
+  <figure><img src="img/guide/history.jpg" width="1920" height="980" loading="lazy" alt="The history window: condition added, damage, and the longsword, shield and chain mail being equipped."></figure>
+
+  <h2 id="homebrew" data-shot="img/guide/homebrew.jpg" data-line="Build what the books lack, step by step, checked as you type.">Homebrew</h2>
+  <p>Open <em>Homebrew</em> to make your own species, classes, spells, items and monsters. Each builder goes step by
+    step and is checked as you type. <em>Show preview</em> shows what a character would get. Your homebrew stays on this computer until
+    you export it as a pack, which a friend can import on the desktop or the phone app.</p>
+  <figure><img src="img/guide/homebrew.jpg" width="1920" height="980" loading="lazy" alt="A new homebrew item, Lantern of Calm: its steps, the game and ruleset, and the category."></figure>
+
+  <h2 id="library" data-shot="img/guide/library.jpg" data-line="Look up any spell, item, monster, feat, class or rule. Works offline.">The library</h2>
+  <p><em>Library</em> holds every spell, item, monster, feat, condition, species, class and background in the installed content. Search,
+    filter by kind, star your favourites, and press <em>Start a homebrew copy</em> to make your own version of anything.</p>
+  <figure><img src="img/guide/library.jpg" width="1920" height="980" loading="lazy" alt="The library on spells: Acid Splash open beside the list, with its casting time, range, duration and text."></figure>
+
+  <h2 id="fight" data-shot="img/guide/fight.jpg" data-line="Add combatants, roll initiative, start the fight, then Next turn.">Running a fight</h2>
+  <p>Open <em>Live play</em>. Press <em>Add combatants</em> for your characters and monsters from the library, then
+    <em>Roll initiative</em> and <em>Start the fight</em>. Click anyone in the order to change their hit points or conditions.
+    <em>Next turn</em> moves on and counts down what lasts a number of rounds. Players do not see enemies' hit points.
+    <em>Secret roll</em> and <em>DM ruling</em> are for the game master.</p>
+  <figure><img src="img/guide/fight.jpg" width="1920" height="980" loading="lazy" alt="A fight in round 1: Ilsa Marrow, two goblins and a hobgoblin in initiative order, and Ilsa's hit points and conditions."></figure>
+
+  <h2 id="room" data-shot="img/guide/join.jpg" data-line="Open a room, or join one with its code. Same Wi-Fi or a phone's hotspot.">Playing together</h2>
+  <p>The <em>Room</em> panel connects the table. <em>Run a fight here</em> and <em>Open the room</em> lets everyone on the same Wi-Fi,
+    or a phone's hotspot, join this fight with its room code. No internet is needed. <em>Host + DM</em> is the usual choice;
+    <em>Host only</em> runs the room and nothing else.</p>
+  <p>To play from another computer, choose <em>Join a room</em> and type the room code the host shows. Phones join from the phone app
+    the same way. Use it on a network you trust: anyone on it who has the code can ask to join.</p>
+  <figure><img src="img/guide/join.jpg" width="1920" height="980" loading="lazy" alt="The room panel on Join a room: the room code or address, the port, and the name to use at the table."></figure>
+
+  </details>
+  </div>
+</main>
+
+<dialog class="guide-detail" aria-label="Details"><div class="bar"><button class="close" type="button">Close</button></div><div class="body"></div></dialog>
+
+<footer>
+  <p>Grimoire is not affiliated with, endorsed by, or sponsored by Wizards of the Coast. It includes the System Reference Documents 5.1 and
+    5.2.1 by Wizards of the Coast LLC, under the Creative Commons Attribution 4.0 licence.</p>
+  <p>Code under the GNU General Public License v3.0 or later. <a href="https://github.com/nkvanch/Grimoire-Desktop">Source on GitHub</a>.</p>
+</footer>
+
+<script src="site.js"></script>
+<script src="theme.js"></script>
+<script src="guide-spiral.js"></script>
+</body>
+</html>
