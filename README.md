@@ -6,7 +6,7 @@ the two read the same character files and content packs, and can sit at the same
 
 It is an early alpha. Expect rough edges, and please say what you find.
 
-The website, with what it does and how to use it: [nkvanch.github.io/Grimoire-Desktop](https://nkvanch.github.io/Grimoire-Desktop/).
+The website, with what it does and how to use it, shared with the phone app: [nkvanch.github.io/Grimoire](https://nkvanch.github.io/Grimoire/?app=desktop).
 
 ## Download
 
