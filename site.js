@@ -66,6 +66,8 @@
       window.addEventListener("resize", () => draw(performance.now()));
       window.addEventListener("scroll", () => { if (still.matches) draw(performance.now()); }, { passive: true });
       window.addEventListener("palettechange", () => draw(performance.now()));
+      // the light / dark button (theme.js) changes data-theme on <html>: redraw in the new colours
+      new MutationObserver(() => draw(performance.now())).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
       still.addEventListener("change", kick);
       kick();
     }
