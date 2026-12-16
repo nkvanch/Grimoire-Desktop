@@ -155,7 +155,7 @@ private:
     void tooMuch();
     void scheduleRetry();
     void tryFailed(const QString& why);
-    bool tryConnected_ = false;   // this try reached the room (a `disconnected` will follow its end)
+    bool tryHeard_ = false;   // the room has said something on this try: an open connection alone is not a room (macOS opens one to a closed port)
     bool reached_ = false;   // this join has been in the room: a try that fails is followed by another
     std::string peerId() const;   // a stable per-install id, made once and kept in QSettings
     std::vector<grimoire::KeptPrep> kept_;   // the session preps this device keeps, read from their file when first needed

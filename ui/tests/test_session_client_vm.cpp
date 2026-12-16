@@ -663,6 +663,31 @@ TEST_CASE("a room that closes without ending is said in plain words, not the soc
     for (int i = 0; i < 40; ++i) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
 }
 
+// found 2026-12-13 on the Mac build: macOS lets a connection to a closed port open for a moment, then fails it, and the app took the
+// open connection for the room. A listener that takes the connection and drops it without a word is the same thing on any system.
+TEST_CASE("a first join to an address that takes the connection and says nothing is not a room, and is not tried again", "[ui][session][reconnect]") {
+    QTcpServer silent;
+    REQUIRE(silent.listen(QHostAddress::LocalHost, 0));
+    int taken = 0;
+    QObject::connect(&silent, &QTcpServer::newConnection, [&] {
+        while (silent.hasPendingConnections()) {
+            QTcpSocket* s = silent.nextPendingConnection();
+            ++taken;
+            s->abort();
+            s->deleteLater();
+        }
+    });
+    auto& client = SessionClientService::instance();
+    struct Disconnector {
+        ~Disconnector() { SessionClientService::instance().disconnectFromRoom(); }
+    } disconnector;
+    client.connectToRoom(QStringLiteral("127.0.0.1"), silent.serverPort(), QStringLiteral("Pat"));
+    REQUIRE(waitUntil([&] { return !client.error().isEmpty(); }, 15000));
+    CHECK(client.error().toStdString() == "The room closed the connection.");
+    waitUntil([] { return false; }, 2500);   // a retry would come after 1 s
+    CHECK(taken == 1);
+}
+
 // found 2026-12-06 (backlog 2/01): a try that failed was never followed by another, so a room that came back a few seconds later was never
 // joined again
 TEST_CASE("a joined app keeps trying while its room is gone, and is back in by itself when it returns", "[ui][session][reconnect]") {

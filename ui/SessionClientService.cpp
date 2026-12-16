@@ -49,10 +49,12 @@ constexpr int kTakeoverGraceMs = 5000;   // the host gone this long: the co-host
 const QString kEnded = QStringLiteral("The host ended the session.");
 constexpr qint64 kMaxLookBytes = 1 << 20;   // an answer to a look larger than this is no room's: without it a look would read without end
 
-// a connection's trouble in words; Qt's own text for the rare rest
-QString socketTrouble(QAbstractSocket::SocketError error, const QString& qtText) {
-    if (error == QAbstractSocket::RemoteHostClosedError) return QStringLiteral("The room closed the connection. Trying again…");
-    if (error == QAbstractSocket::ConnectionRefusedError) return QStringLiteral("Nothing answers at the room's address: it may have closed.");
+// a connection's trouble in words; Qt's own text for the rare rest. A try the room never answered found no room: macOS opens a connection
+// to a closed port for a moment and then fails it in words of its own ("Connection refused" as a network error), so any trouble but a
+// close says nothing answered.
+QString socketTrouble(QAbstractSocket::SocketError error, const QString& qtText, bool heard) {
+    if (error == QAbstractSocket::RemoteHostClosedError) return QStringLiteral("The room closed the connection.");
+    if (!heard || error == QAbstractSocket::ConnectionRefusedError) return QStringLiteral("Nothing answers at the room's address: it may have closed.");
     return qtText;
 }
 
@@ -338,12 +340,10 @@ void SessionClientService::open() {
         socket_->deleteLater();
     }
     buffer_.clear();
-    tryConnected_ = false;
+    tryHeard_ = false;
     refused_ = false;
     socket_ = new QTcpSocket(this);
     connect(socket_, &QTcpSocket::connected, this, [this] {
-        tryConnected_ = true;
-        reached_ = true;
         if (!peer_) return;
         peer_->connecting();
         // the first packet goes as it is: a secure_hello, or the plain hello when this app does not seal. Everything after it goes through sendFrame.
@@ -355,16 +355,18 @@ void SessionClientService::open() {
     connect(socket_, &QTcpSocket::disconnected, this, &SessionClientService::onDisconnected);
     connect(socket_, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError e) {
         // a closed socket never hides why the room turned this app away, or that its host ended the session
-        if (socket_ && !blocked_ && !sessionEnded() && !tryConnected_) return tryFailed(socketTrouble(e, socket_->errorString()));
-        // a room that turned this app away said why just before it closed: that stays, not the closed socket
-        if (socket_ && !blocked_ && (sessionEnded() || !refused_)) error_ = sessionEnded() ? kEnded : socketTrouble(e, socket_->errorString());
+        if (socket_ && !blocked_ && !sessionEnded() && !tryHeard_) return tryFailed(socketTrouble(e, socket_->errorString(), false));
+        // a room that turned this app away said why just before it closed: that stays, not the closed socket. Otherwise the next try follows.
+        if (socket_ && !blocked_ && (sessionEnded() || !refused_))
+            error_ = sessionEnded() ? kEnded : socketTrouble(e, socket_->errorString(), true) + QStringLiteral(" Trying again…");
         emit changed();
     });
     socket_->connectToHost(host_, port_);
     emit changed();
 }
 
-// A try that ended before it connected: no `disconnected` follows it, so the next try is scheduled here, once this app has been in the room
+// A try the room never answered: its socket is dropped unheard (no `disconnected` handling), and the next try is scheduled here once this
+// app has been in the room
 // (a first join that finds nothing stops there: the code may be another room's).
 void SessionClientService::tryFailed(const QString& why) {
     // closed at once: left to the next try, Windows still had it trying, and a room back in the meantime took a connection no one used
@@ -372,6 +374,7 @@ void SessionClientService::tryFailed(const QString& why) {
     socket_->abort();
     socket_->deleteLater();
     socket_ = nullptr;
+    if (peer_) peer_->closed();   // macOS opens the connection before it fails, so the peer may have been told it was connecting
     const bool again = reached_ && !leaving_;
     error_ = again ? why + QStringLiteral(" Trying again…") : why;
     if (again) scheduleRetry();   // which says "Could not stay connected to the room." once the tries are used up
@@ -380,7 +383,9 @@ void SessionClientService::tryFailed(const QString& why) {
 
 void SessionClientService::onReadyRead() {
     if (!socket_ || !peer_) return;
-    buffer_ += socket_->readAll();
+    const QByteArray got = socket_->readAll();
+    if (!got.isEmpty()) tryHeard_ = reached_ = true;   // the room answered: from now on a lost connection is tried again
+    buffer_ += got;
     int newline;
     while ((newline = buffer_.indexOf('\n')) >= 0) {
         const QByteArray line = buffer_.left(newline).trimmed();

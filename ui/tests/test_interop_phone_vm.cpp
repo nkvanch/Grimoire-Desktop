@@ -355,7 +355,7 @@ TEST_CASE("this app's player joins a table the phone app hosts, follows it, answ
     CHECK(QJsonDocument::fromVariant(client.sessionLog()).toJson().contains("the vault is quiet"));
     CHECK(client.resolvedRequests().size() == 1);
     CHECK(client.resolvedRequests()[0].toMap().value("status").toString() == QStringLiteral("ACCEPTED"));
-    CHECK(client.pendingActions() == 0);
+    CHECK(pump([&] { return client.pendingActions() == 0; }));   // the room's acknowledgements arrive a moment after its state
 
     client.disconnectFromRoom();
     REQUIRE(pump([&] { return !client.connected(); }));
