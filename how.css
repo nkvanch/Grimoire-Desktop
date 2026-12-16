@@ -15,7 +15,8 @@
 .sound[aria-pressed="true"] { color: var(--ink); border-color: var(--primary); }
 
 /* ── The dissection ── */
-.dissect { --blue: 0; height: 560vh; position: relative; max-width: none; margin: 0; padding: 0; }
+/* 363vh: the dissection takes 263vh of scrolling (was 460vh; the owner asked for 75% faster, 2026-12-16) */
+.dissect { --blue: 0; height: 363vh; position: relative; max-width: none; margin: 0; padding: 0; }
 .pin {
   position: sticky; top: 0; height: 100vh; overflow: hidden;
   display: grid; grid-template-columns: minmax(280px, 34%) 1fr; align-items: center; gap: 24px; padding: 0 var(--gutter);
