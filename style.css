@@ -23,7 +23,7 @@
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root {
     --base: #0b0b0d;
     --surface: #1a191d;
     --line: #333138;
@@ -130,40 +130,3 @@ main > section { max-width: 1200px; margin: 0 auto; padding: clamp(56px, 8vw, 10
 
 footer { background: color-mix(in srgb, var(--surface) 82%, transparent); border-top: 1px solid var(--line); color: var(--muted); padding: 40px var(--gutter); font-size: 0.92rem; }
 footer p { max-width: 1200px; margin: 0 auto 0.6rem; }
-
-/* Light / dark button (theme.js): it sets data-theme on <html>, and these two sets win over the system setting above. The choice is
-   shared with the phone app's site (same address, same key). */
-:root[data-theme="light"] {
-  --base: #f3f3ee;
-  --surface: #fffffa;
-  --line: #d6d5d2;
-  --primary: #ff312e;
-  --primary-hover: #ff5a57;
-  --primary-text: #c8201d;   /* for links: 5.1:1 on the base */
-  --on-primary: #000103;
-  --accent: #515052;
-  --focus: #333138;
-  --ink: #000103;
-  --text: #1c1b1f;
-  --muted: #515052;
-  --select: #ffd0cf;
-  color-scheme: light;
-}
-:root[data-theme="dark"] {
-  --base: #0b0b0d;
-  --surface: #1a191d;
-  --line: #333138;
-  --primary: #ff4a47;
-  --primary-hover: #ff6e6b;
-  --primary-text: #ff6e6b;
-  --on-primary: #000103;
-  --accent: #8a898c;
-  --focus: #fffffa;
-  --ink: #fffffa;
-  --text: #e8e8e3;
-  --muted: #a7a6a9;
-  color-scheme: dark;
-}
-.theme-toggle { font: inherit; font-size: 0.92rem; line-height: 1.2; cursor: pointer; white-space: nowrap;
-  padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); }
-.theme-toggle:hover { color: var(--ink); border-color: var(--primary-text); }
