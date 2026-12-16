@@ -108,7 +108,6 @@
   // ── A visitor on Linux gets the Linux download in the hero ──
   const onLinux = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
   const hero = document.getElementById("dl-hero");
-  if (!hero) return;   // only the home page has download buttons (a Linux visitor on another page hit a null here)
   if (onLinux) { hero.href = document.getElementById("dl-linux").href; hero.textContent = "Download for Linux"; }
 
   // ── The newest release: the page names 0.1.2; when a newer one is out, point the buttons at it ──
