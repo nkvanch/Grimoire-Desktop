@@ -1011,7 +1011,7 @@ TEST_CASE("the room panel keeps every line inside itself, whatever the window si
         app.window->resize(size);
         app.wait(QStringLiteral("trustNotice"));
         pump(400);
-        QQuickItem* roomLabel = app.findText(QStringLiteral("ROOM"));
+        QQuickItem* roomLabel = app.findText(QStringLiteral("Room"));
         REQUIRE(roomLabel != nullptr);
         QQuickItem* panel = roomLabel->parentItem()->parentItem()->parentItem();   // Label -> row -> column -> the panel's frame
         REQUIRE(panel->width() > 100);

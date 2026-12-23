@@ -111,9 +111,10 @@ TEST_CASE("every class is made correctly at levels 1, 5, 11 and 20, in both rule
                 CHECK(e["resources"]["hitDice"]["remaining"] == level);
 
                 // hit points: the whole die at the first level, the average at each after, and Constitution 14 is +2 at every level
-                // (a subclass that raises the maximum, as the 2024 Draconic sorcerer's resilience does by one a level, is recorded as a bonus on top)
+                // (a subclass that raises the maximum, as the Draconic sorcerer's resilience does by one a level, is recorded as a bonus on top)
                 const int bonus = e["resources"]["hp"].value("bonusApplied", 0);
-                CHECK(bonus == (is2024 && row.id == "sorcerer_2024" && level >= 3 ? level : 0));   // its subclass comes at the third level
+                const bool draconic = is2024 ? row.id == "sorcerer_2024" && level >= 3 : row.id == "sorcerer";   // the 2024 subclass comes at the third level
+                CHECK(bonus == (draconic ? level : 0));
                 // the barbarian's twentieth level raises Constitution by 4 (18: +4), which counts at every level (2026-11-15: max hit points follow Constitution)
                 const int con = (row.id == "barbarian" || row.id == "barbarian_2024") && level == 20 ? 4 : 2;
                 const int hp = row.hitDie + con + (level - 1) * (row.hitDie / 2 + 1 + con);

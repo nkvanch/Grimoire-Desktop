@@ -55,7 +55,7 @@ C.Popup {
             color: Theme.muted; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
         }
         // which source casts it
-        Label { visible: useDialog.card.contexts.length > 1; text: "CAST AS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { visible: useDialog.card.contexts.length > 1; text: "Cast as"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Repeater {
             model: useDialog.card.contexts
             delegate: Rectangle {
@@ -71,7 +71,7 @@ C.Popup {
             }
         }
         // which option
-        Label { visible: useDialog.card.options.length > 0; text: "HOW"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { visible: useDialog.card.options.length > 0; text: "How"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Repeater {
             model: useDialog.card.options
             delegate: Rectangle {
@@ -104,7 +104,7 @@ C.Popup {
             color: Theme.gold; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
         }
         // which slot pays
-        Label { visible: useDialog.card.payments.length > 1 && !useDialog.ritual; text: "SLOT"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { visible: useDialog.card.payments.length > 1 && !useDialog.ritual; text: "Slot"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Flow {
             visible: useDialog.card.payments.length > 1 && !useDialog.ritual
             Layout.fillWidth: true
@@ -132,7 +132,7 @@ C.Popup {
             visible: useDialog.overruling
             Layout.fillWidth: true
             spacing: Theme.space2
-            Label { text: "STANDING IN THE WAY"; color: Theme.red; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+            Label { text: "Standing in the way"; color: Theme.red; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
             Repeater {
                 model: useDialog.blocks
                 delegate: Label {

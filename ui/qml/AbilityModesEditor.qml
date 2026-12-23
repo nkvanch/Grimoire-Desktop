@@ -42,7 +42,7 @@ ColumnLayout {
         edited()
     }
 
-    Label { text: "MODES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Modes"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Label {
         Layout.fillWidth: true
         text: editor.modes.length === 0 ? editor.emptyHint
@@ -100,7 +100,7 @@ ColumnLayout {
                             Layout.preferredWidth: 64
                             Layout.preferredHeight: 32
                             text: changeRow.modelData.value
-                            color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis
+                            color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis
                             horizontalAlignment: Text.AlignRight
                             selectByMouse: true
                             validator: RegularExpressionValidator { regularExpression: /-?\d{0,3}/ }
@@ -115,7 +115,7 @@ ColumnLayout {
                             Layout.preferredHeight: 32
                             text: changeRow.modelData.minimum
                             placeholderText: "-"
-                            color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis
+                            color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis
                             horizontalAlignment: Text.AlignRight
                             selectByMouse: true
                             validator: RegularExpressionValidator { regularExpression: /-?\d{0,3}/ }

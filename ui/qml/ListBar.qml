@@ -25,7 +25,7 @@ RowLayout {
         background: Rectangle { color: Theme.surface; radius: Theme.radiusLg; border.color: searchField.activeFocus ? Theme.gold : Theme.border }
         onTextEdited: builder.search = text
     }
-    Label { text: "SORT"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Sort"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         options: parent.sorts
         value: builder.sortBy

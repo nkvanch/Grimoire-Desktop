@@ -507,7 +507,7 @@ Item {
             { t: "subclass", i: "\ud83c\udfad", l: "Subclass", d: "A specialisation a class picks at a set level." },
             { t: "background", i: "\ud83d\udcdc", l: "Background", d: "Skills, tools and a feature from the character's past." },
             { t: "feat", i: "\ud83c\udf1f", l: "Feat", d: "A talent to take in place of an ability score improvement." },
-            { t: "feature", i: "\ud83c\udf40", l: "Feature", d: "A bare feature a player takes the same way as a feat, with no prerequisite or choice." } ] },
+            { t: "feature", i: "\ud83c\udf40", l: "Feature", d: "Taken like a feat, with no prerequisite or choice." } ] },
         { title: "Spells and gear", items: [
             { t: "spell", i: "\u2728", l: "Spell", d: "A new spell with its casting details and text." },
             { t: "spellList", i: "\ud83d\udcd7", l: "Spell list", d: "The spells a class or a feature can draw from." },

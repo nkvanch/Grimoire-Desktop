@@ -30,9 +30,8 @@ Rectangle {
     property var rulesetDialog
     property var rulingDialog
     // as tall as what it holds: the rows wrap at a narrow window, and a fixed height let the line below cross the hit points (2026-11-19)
-    height: Math.max(104, headerGrid.implicitHeight + headerGrid.anchors.topMargin + headerGrid.anchors.bottomMargin)
+    height: Math.max(116, headerGrid.implicitHeight + headerGrid.anchors.topMargin + headerGrid.anchors.bottomMargin)
     color: "transparent"
-    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
 
     GridLayout {
         id: headerGrid
@@ -113,73 +112,48 @@ Rectangle {
             Layout.alignment: Qt.AlignVCenter
             spacing: Theme.space7
 
-        Card {
+        RowLayout {
             visible: character.loaded
-            Layout.minimumWidth: root.narrowHeader ? 240 : 340
-            Layout.preferredWidth: 400
+            Layout.minimumWidth: root.narrowHeader ? 240 : 290
+            Layout.preferredWidth: 320
             Layout.fillWidth: true
-            Layout.maximumWidth: root.narrowHeader ? 100000 : 400
-            Layout.preferredHeight: 72
-            RowLayout {
-                anchors.fill: parent
-                anchors.margins: Theme.space8
-                spacing: Theme.space8
-                ColumnLayout {
-                    spacing: 0
-                    Label { text: "HIT POINTS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
-                    Row {
-                        spacing: Theme.space3
-                        Text { textFormat: Text.PlainText; text: character.hp; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontDisplay }
-                        Text { textFormat: Text.PlainText; text: "/ " + character.maxHp; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontTitleSmall; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.space3 }
-                    }
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.space4
-                    Rectangle {
-                        Layout.fillWidth: true; Layout.preferredHeight: 8; radius: Theme.radiusFull; color: Theme.surfaceHigh
-                        Rectangle {
-                            height: parent.height; radius: Theme.radiusSm
-                            width: character.maxHp > 0 ? parent.width * character.hp / character.maxHp : 0
-                            color: character.hp * 4 > character.maxHp ? Theme.green : Theme.red
-                            Behavior on width { NumberAnimation { duration: Theme.durationQuick } }
-                        }
-                    }
-                    Row {
-                        spacing: Theme.space4
-                        PushButton { objectName: "actHp"; text: "Damage or heal…"; implicitHeight: 28; onClicked: hpDialog.openDialog() }
-                        Label {
-                            visible: character.tempHp > 0
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "+" + character.tempHp + " temp"
-                            color: Theme.blue
-                            font.pixelSize: Theme.fontBody
-                        }
-                    }
-                }
+            Layout.maximumWidth: root.narrowHeader ? 100000 : 340
+            spacing: Theme.space7
+            HitDie {
+                objectName: "hitDie"
+                value: character.hp
+                maximum: character.maxHp
+                Tappable { anchors.fill: parent; ringRadius: Theme.radius4xl; name: "Hit points: " + character.hp + " of " + character.maxHp; description: "Damage or heal"; onClicked: hpDialog.openDialog() }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.space3
+                Label { Layout.fillWidth: true; text: "of " + character.maxHp + " hit points"; color: Theme.muted }
+                Label { visible: character.tempHp > 0; text: "+" + character.tempHp + " temp"; color: Theme.blue; font.weight: Font.DemiBold }
+                PushButton { objectName: "actHp"; text: "Damage or heal…"; implicitHeight: 30; onClicked: hpDialog.openDialog() }
             }
         }
 
         Repeater {
             model: character.loaded ? [
-                { k: "AC", v: String(character.armorClass), stat: "ac" },
-                { k: "INIT", v: character.initiative, stat: "initiative" },
-                { k: "SPEED", v: String(character.speed), stat: "speed" },
-                { k: "PROF", v: "+" + character.proficiency, stat: "" }
+                { k: "AC", label: "Armor", v: String(character.armorClass), stat: "ac" },
+                { k: "INIT", label: "Initiative", v: character.initiative, stat: "initiative" },
+                { k: "SPEED", label: "Speed", v: String(character.speed), stat: "speed" },
+                { k: "PROF", label: "Proficiency", v: "+" + character.proficiency, stat: "" }
             ] : []
             delegate: Card {
                 required property var modelData
-                Layout.preferredWidth: 76
-                Layout.preferredHeight: 72
+                Layout.preferredWidth: 82
+                Layout.preferredHeight: 76
                 Column {
                     anchors.centerIn: parent
-                    spacing: Theme.space1
-                    Label { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.k; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    spacing: 0
                     Text {
                         textFormat: Text.PlainText
-                        anchors.horizontalCenter: parent.horizontalCenter; text: modelData.v; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontHeadline
-                        Tappable { objectName: "explainTop_" + modelData.k; anchors.fill: parent; anchors.margins: -Theme.space3; enabled: modelData.stat.length > 0; name: "Why " + modelData.k + " is " + modelData.v; onClicked: auditDialog.openFor(modelData.stat, modelData.k) }
+                        anchors.horizontalCenter: parent.horizontalCenter; text: modelData.v; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplaySmall
+                        Tappable { objectName: "explainTop_" + modelData.k; anchors.fill: parent; anchors.margins: -Theme.space3; enabled: modelData.stat.length > 0; name: "Why " + modelData.label + " is " + modelData.v; onClicked: auditDialog.openFor(modelData.stat, modelData.label) }
                     }
+                    Label { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.label; color: Theme.muted; font.pixelSize: Theme.fontBody }
                 }
             }
         }
@@ -209,9 +183,8 @@ Rectangle {
                     objectName: "historyGroup"
                     implicitWidth: historyRow.implicitWidth + 8
                     implicitHeight: historyRow.implicitHeight + 8
-                    radius: Theme.radiusXl
-                    color: Theme.surface
-                    border.color: Theme.border
+                    radius: Theme.radiusMd
+                    color: Theme.field
                     Row {
                         id: historyRow
                         anchors.centerIn: parent
@@ -230,9 +203,8 @@ Rectangle {
                     objectName: "tableGroup"
                     implicitWidth: tableRow.implicitWidth + 8
                     implicitHeight: tableRow.implicitHeight + 8
-                    radius: Theme.radiusXl
-                    color: Theme.surface
-                    border.color: Theme.border
+                    radius: Theme.radiusMd
+                    color: Theme.field
                     Row {
                         id: tableRow
                         anchors.centerIn: parent

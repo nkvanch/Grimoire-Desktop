@@ -163,7 +163,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 120
                     Layout.maximumWidth: 420
-                    Label { text: "LIVE PLAY  \u00b7  the fight and the room (click the name to change it)"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    Label { text: "The fight and the room (click the name to change it)"; color: Theme.muted; font.pixelSize: Theme.fontBody }
                     FieldInput {
                         id: titleField
                         Layout.fillWidth: true
@@ -224,12 +224,12 @@ Item {
             Layout.rightMargin: Theme.space9
             Layout.bottomMargin: Theme.space4
             Layout.preferredHeight: wavesColumn.implicitHeight + 8
-            radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.border
+            radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.surface
             ColumnLayout {
                 id: wavesColumn
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                 spacing: 0
-                Label { text: "REINFORCEMENTS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.margins: Theme.space7; Layout.bottomMargin: Theme.space4 }
+                SectionTitle { text: "Reinforcements"; Layout.margins: Theme.space7; Layout.bottomMargin: Theme.space4 }
                 Repeater {
                     model: enc.waves
                     delegate: Item {
@@ -276,7 +276,7 @@ Item {
                         Layout.rightMargin: Theme.space7
                         Layout.topMargin: Theme.space8
                         Layout.bottomMargin: Theme.space5
-                        Label { text: "INITIATIVE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+                        SectionTitle { text: "Initiative"; Layout.fillWidth: true }
                         PushButton { visible: enc.combatants.length > 0; text: "Clear"; implicitHeight: 26; onClicked: clearDialog.open() }
                     }
                     ListView {
@@ -290,7 +290,7 @@ Item {
                             readonly property bool picked: modelData.id === page.selectedId
                             width: ListView.view.width
                             height: 58
-                            color: modelData.now ? Theme.goldWash : (picked ? Theme.surfaceHigh : (area.containsMouse ? Qt.rgba(1, 1, 1, 0.025) : "transparent"))
+                            color: modelData.now ? Theme.goldWash : (picked ? Theme.surfaceHigh : (area.containsMouse ? Qt.alpha(Theme.text, 0.025) : "transparent"))
                             opacity: modelData.down && modelData.kind === "monster" ? 0.55 : 1
                             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
                             Rectangle { visible: row.modelData.now; width: 3; height: parent.height; color: Theme.gold }
@@ -299,10 +299,10 @@ Item {
                                 anchors.leftMargin: Theme.space7
                                 anchors.rightMargin: Theme.space7
                                 spacing: Theme.space6
-                                Text { textFormat: Text.PlainText; Layout.preferredWidth: 28; text: row.modelData.initiative; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
+                                Text { textFormat: Text.PlainText; Layout.preferredWidth: 28; text: row.modelData.initiative; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
                                 Rectangle {
                                     Layout.preferredWidth: 34; Layout.preferredHeight: 34; radius: Theme.radiusFull
-                                    color: row.modelData.tint
+                                    color: Theme.onPage(row.modelData.tint)
                                     Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: row.modelData.mono; color: Theme.inkOnAccent; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.DemiBold }
                                     // a monster's picture, when its record has one, in place of the initials
                                     Image {
@@ -320,13 +320,13 @@ Item {
                                     spacing: Theme.space3
                                     Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: row.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
                                     Rectangle {
-                                        Layout.fillWidth: true; Layout.maximumWidth: 130; Layout.preferredHeight: 6; radius: Theme.radiusFull; color: Theme.surfaceHigh
-                                        Rectangle { width: parent.width * row.modelData.hpPct / 100; height: parent.height; radius: Theme.radiusSm; color: row.modelData.barColor }
+                                        Layout.fillWidth: true; Layout.maximumWidth: 130; Layout.preferredHeight: 6; radius: Theme.radiusMd; color: Theme.surfaceHigh
+                                        Rectangle { width: parent.width * row.modelData.hpPct / 100; height: parent.height; radius: Theme.radiusSm; color: Theme.onPage(row.modelData.barColor) }
                                     }
                                 }
                                 ColumnLayout {
                                     spacing: Theme.space1
-                                    Text { textFormat: Text.PlainText; Layout.alignment: Qt.AlignRight; text: row.modelData.hpText; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
+                                    Text { textFormat: Text.PlainText; Layout.alignment: Qt.AlignRight; text: row.modelData.hpText; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
                                     Text { textFormat: Text.PlainText; Layout.alignment: Qt.AlignRight; text: row.modelData.flag; color: row.modelData.down ? Theme.red : Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel
                                            elide: Text.ElideRight; Layout.maximumWidth: 100 }
                                 }
@@ -372,7 +372,7 @@ Item {
                         Layout.preferredHeight: roomColumn.implicitHeight + 24
                         radius: Theme.radiusXl
                         color: Theme.surface
-                        border.color: RoomService.running ? Theme.goldDim : Theme.border
+                        border.color: RoomService.running ? Theme.goldDim : Theme.surface
                         ColumnLayout {
                             id: roomColumn
                             anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
@@ -380,11 +380,11 @@ Item {
                             spacing: Theme.space4
                             RowLayout {
                                 Layout.fillWidth: true
-                                Label { text: "ROOM"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+                                SectionTitle { text: "Room"; Layout.fillWidth: true }
                                 Rectangle {
                                     // a join that stops says why in a whole sentence, which is written in full further down: here it is cut short, or this
                                     // small mark would push the whole panel out of the window
-                                    Layout.preferredHeight: 22; Layout.preferredWidth: Math.min(roomState.implicitWidth + 18, roomColumn.width * 0.6); radius: Theme.radiusFull
+                                    Layout.preferredHeight: 22; Layout.preferredWidth: Math.min(roomState.implicitWidth + 18, roomColumn.width * 0.6); radius: Theme.radiusMd
                                     color: Theme.surfaceHigh; border.color: Theme.border
                                     Text {
                                         textFormat: Text.PlainText
@@ -402,15 +402,14 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: trustNotice.implicitHeight + 16
                                 radius: Theme.radiusLg
-                                color: Qt.rgba(Theme.gold.r, Theme.gold.g, Theme.gold.b, 0.10)
-                                border.color: Theme.goldDim
+                                color: Theme.surfaceHigh
                                 Label {
                                     id: trustNotice
                                     objectName: "trustNotice"
                                     anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                                     anchors.margins: Theme.space5
                                     text: "Live play is for networks you trust, such as your own table's Wi-Fi or a phone's hotspot. A room's code is the host's address: anyone on the same network can find the room, see who is in it and join as a player. Connections between this app and the phone app are protected; an older copy of the app that cannot protect its connection is not, and what it sends is not encrypted."
-                                    color: Theme.gold; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
+                                    color: Theme.text; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
                                 }
                             }
                             // run a fight here, or watch someone else's (G21 part 1: read-only -- no acting yet)
@@ -443,7 +442,7 @@ Item {
                         }
                     }
 
-                    Label { text: "COMBAT LOG"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.margins: Theme.space8; Layout.bottomMargin: Theme.space4 }
+                    SectionTitle { text: "Combat log"; Layout.margins: Theme.space8; Layout.bottomMargin: Theme.space4 }
                     ListView {
                         Layout.fillWidth: true
                         Layout.fillHeight: true

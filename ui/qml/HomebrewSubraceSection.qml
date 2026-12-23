@@ -18,7 +18,7 @@ ColumnLayout {
         visible: page.currentStepItem === srParent
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: srParent; text: "THE SPECIES THIS SUBRACE BELONGS TO"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: srParent; text: "The species this subrace belongs to"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         Layout.fillWidth: true
         pills: true
@@ -37,7 +37,7 @@ ColumnLayout {
         visible: page.currentStepItem === srScores
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: srScores; text: "ABILITY SCORE INCREASES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: srScores; text: "Ability score increases"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.space4
@@ -58,7 +58,7 @@ ColumnLayout {
         visible: page.currentStepItem === srTraits
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: srTraits; text: "TRAITS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: srTraits; text: "Traits"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Label {
         visible: !!page.draft.keepOriginalMechanics
         Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
@@ -79,7 +79,7 @@ ColumnLayout {
         visible: page.currentStepItem === srChoices
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: srChoices; text: "CHOICES THE PLAYER MAKES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: srChoices; text: "Choices the player makes"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     ChoiceList {
         maxLevel: page.maxLevel
         Layout.fillWidth: true

@@ -70,7 +70,7 @@ ColumnLayout {
     // none picked is still the part-1 read-only seat
     Label {
         visible: !RoomClientService.connected
-        text: "PLAY AS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1
+        text: "Play as"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
     }
     Chips {
         visible: !RoomClientService.connected
@@ -96,7 +96,7 @@ ColumnLayout {
             id: joinPort
             Layout.preferredWidth: 90; Layout.preferredHeight: 34
             text: "7743"
-            color: Theme.text; font.pixelSize: Theme.fontBodyLarge; font.family: Theme.fontMono
+            color: Theme.text; font.pixelSize: Theme.fontBodyLarge; font.family: Theme.fontUi
             inputMethodHints: Qt.ImhDigitsOnly
             validator: IntValidator { bottom: 1; top: 65535 }
             leftPadding: Theme.space5
@@ -230,7 +230,7 @@ ColumnLayout {
     // or counter-propose your own version ("Modify")
     Label {
         visible: RoomClientService.connected && page.selectedJoinCharacterId.length > 0 && RoomClientService.pendingRequests.length > 0
-        text: "THE DM ASKS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1
+        text: "The DM asks"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
     }
     Repeater {
         model: (RoomClientService.connected && page.selectedJoinCharacterId.length > 0) ? RoomClientService.pendingRequests : []
@@ -291,7 +291,7 @@ ColumnLayout {
                             Layout.preferredWidth: 70; Layout.preferredHeight: 30
                             text: page.modifyAmounts[amountRow.index] !== undefined ? page.modifyAmounts[amountRow.index] : ""
                             validator: IntValidator { bottom: -999; top: 999 }
-                            color: Theme.text; font.pixelSize: Theme.fontBodyLarge; font.family: Theme.fontMono
+                            color: Theme.text; font.pixelSize: Theme.fontBodyLarge; font.family: Theme.fontUi
                             leftPadding: Theme.space4
                             background: Rectangle { color: Theme.field; radius: Theme.radiusMd; border.color: amountField.activeFocus ? Theme.gold : Theme.border }
                             onTextEdited: page.setModifyAmount(amountRow.index, text)
@@ -308,7 +308,7 @@ ColumnLayout {
     }
     Label {
         visible: RoomClientService.connected && page.selectedJoinCharacterId.length > 0 && RoomClientService.resolvedRequests.length > 0
-        text: "RESOLVED"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1
+        text: "Resolved"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
     }
     Repeater {
         model: (RoomClientService.connected && page.selectedJoinCharacterId.length > 0) ? RoomClientService.resolvedRequests : []
@@ -350,7 +350,7 @@ ColumnLayout {
     // public persona (G21 part 2b) -- what OTHER players see instead of your real sheet
     Label {
         visible: RoomClientService.connected && page.selectedJoinCharacterId.length > 0
-        text: "PUBLIC PERSONA"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1
+        text: "Public persona"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
     }
     ColumnLayout {
         visible: RoomClientService.connected && page.selectedJoinCharacterId.length > 0 && !page.personaEditing
@@ -398,7 +398,7 @@ ColumnLayout {
                 Layout.preferredWidth: 70; Layout.preferredHeight: 32
                 placeholderText: "HP"; placeholderTextColor: Theme.dim
                 validator: IntValidator { bottom: 0 }
-                color: Theme.text; font.pixelSize: Theme.fontBodyLarge; font.family: Theme.fontMono; leftPadding: Theme.space4
+                color: Theme.text; font.pixelSize: Theme.fontBodyLarge; font.family: Theme.fontUi; leftPadding: Theme.space4
                 background: Rectangle { color: Theme.field; radius: Theme.radiusMd; border.color: personaHpField.activeFocus ? Theme.gold : Theme.border }
             }
             FieldInput {
@@ -406,7 +406,7 @@ ColumnLayout {
                 Layout.preferredWidth: 70; Layout.preferredHeight: 32
                 placeholderText: "Max HP"; placeholderTextColor: Theme.dim
                 validator: IntValidator { bottom: 1 }
-                color: Theme.text; font.pixelSize: Theme.fontBodyLarge; font.family: Theme.fontMono; leftPadding: Theme.space4
+                color: Theme.text; font.pixelSize: Theme.fontBodyLarge; font.family: Theme.fontUi; leftPadding: Theme.space4
                 background: Rectangle { color: Theme.field; radius: Theme.radiusMd; border.color: personaMaxHpField.activeFocus ? Theme.gold : Theme.border }
             }
             FieldInput {
@@ -414,7 +414,7 @@ ColumnLayout {
                 Layout.preferredWidth: 70; Layout.preferredHeight: 32
                 placeholderText: "AC"; placeholderTextColor: Theme.dim
                 validator: IntValidator { bottom: 0 }
-                color: Theme.text; font.pixelSize: Theme.fontBodyLarge; font.family: Theme.fontMono; leftPadding: Theme.space4
+                color: Theme.text; font.pixelSize: Theme.fontBodyLarge; font.family: Theme.fontUi; leftPadding: Theme.space4
                 background: Rectangle { color: Theme.field; radius: Theme.radiusMd; border.color: personaAcField.activeFocus ? Theme.gold : Theme.border }
             }
         }
@@ -437,7 +437,7 @@ ColumnLayout {
     Label {
         visible: RoomClientService.connected && page.selectedJoinCharacterId.length > 0 &&
                  (RoomClientService.pendingRewards.length > 0 || RoomClientService.resolvedRewards.length > 0)
-        text: "REWARDS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1
+        text: "Rewards"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
     }
     Repeater {
         model: (RoomClientService.connected && page.selectedJoinCharacterId.length > 0) ? RoomClientService.pendingRewards : []
@@ -496,7 +496,7 @@ ColumnLayout {
     // rule suggestions (G21 part 2b) -- propose a house-rule change for the DM to review
     Label {
         visible: RoomClientService.connected && page.selectedJoinCharacterId.length > 0
-        text: "RULE SUGGESTIONS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1
+        text: "Rule suggestions"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
     }
     Repeater {
         model: (RoomClientService.connected && page.selectedJoinCharacterId.length > 0) ? RoomClientService.mySuggestions : []

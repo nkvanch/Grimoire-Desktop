@@ -161,7 +161,7 @@ ColumnLayout {
         return Theme.muted
     }
 
-    Label { visible: root.showHeading; text: "WHAT IT DOES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { visible: root.showHeading; text: "What it does"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Repeater {
         model: root.kindGroups
         delegate: ColumnLayout {
@@ -173,8 +173,8 @@ ColumnLayout {
             spacing: Theme.space2
             RowLayout {
                 spacing: Theme.space4
-                Rectangle { Layout.preferredWidth: 3; Layout.preferredHeight: 12; radius: Theme.radiusFull; color: group.modelData.tint }
-                Label { text: group.modelData.title.toUpperCase(); color: group.modelData.tint; font.pixelSize: Theme.fontFine; font.letterSpacing: 1.3; font.weight: Font.DemiBold }
+                Rectangle { Layout.preferredWidth: 3; Layout.preferredHeight: 12; radius: Theme.radiusMd; color: group.modelData.tint }
+                Label { text: group.modelData.title; color: group.modelData.tint; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
             }
             Chips {
                 Layout.fillWidth: true
@@ -214,7 +214,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.space4
         FieldText { Layout.preferredWidth: 140; label: "Base"; text: root.trait.unarmoredBase || ""; onEdited: v => root.set("unarmoredBase", v) }
-        Label { text: "PLUS THE MODIFIER OF"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Plus the modifier of"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips { Layout.fillWidth: true; multi: true; options: root.abilities; value: root.trait.unarmoredAbilities || []; onPicked: id => root.toggleIn("unarmoredAbilities", id) }
         // a selected modifier's own cap (blank: uncapped) -- e.g. Barbarian's Unarmored Defense is 10 + DEX + CON, both uncapped
         Repeater {
@@ -288,7 +288,7 @@ ColumnLayout {
         visible: root.kind === "movement_condition"
         Layout.fillWidth: true
         spacing: Theme.space4
-        Label { text: "SPEED IS NOT LOST TO"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Speed is not lost to"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips { Layout.fillWidth: true; multi: true; options: ["grappled", "restrained", "paralyzed", "petrified", "stunned", "unconscious"]
                 value: root.trait.moveCondTargets || []; onPicked: id => root.toggleIn("moveCondTargets", id) }
         FieldText { Layout.fillWidth: true; label: "Note"; text: root.trait.moveCondFlavor || ""; onEdited: v => root.set("moveCondFlavor", v) }
@@ -368,7 +368,7 @@ ColumnLayout {
             Layout.fillWidth: true; label: "These forms (names, with commas)"; placeholder: "Wolf, Brown Bear, or your own monsters"
             text: root.trait.transformForms || ""; onEdited: v => root.set("transformForms", v)
         }
-        Label { text: "OR ANY CREATURE OF A KIND"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Or any creature of a kind"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.space6
@@ -416,7 +416,7 @@ ColumnLayout {
             Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: problem; color: Theme.red; font.pixelSize: Theme.fontBody
         }
         FieldText { Layout.fillWidth: true; label: "Immune to (damage types, with commas)"; placeholder: "poison, necrotic"; text: root.trait.companionImmunities || ""; onEdited: v => root.set("companionImmunities", v) }
-        Label { text: "ATTACKS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Attacks"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Repeater {
             model: summonSection.attacks.length   // a count: typing in a field must not rebuild the rows under it
             delegate: RowLayout {
@@ -437,7 +437,7 @@ ColumnLayout {
             }
         }
         PushButton { text: "Add an attack"; onClicked: { const list = summonSection.attacks.slice(); list.push({ name: "", damageDice: "", damageType: "" }); root.set("companionAttacks", list) } }
-        Label { text: "HOW MANY AT ONCE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "How many at once"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.space6
@@ -552,7 +552,7 @@ ColumnLayout {
         visible: root.kind === "spell_grant"
         Layout.fillWidth: true
         spacing: Theme.space5
-        Label { text: "AN AT-WILL CANTRIP"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "An at-will cantrip"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Label { visible: (root.trait.spellGrantCantripId || "").length > 0; text: "Granted: " + root.trait.spellGrantCantripId; color: Theme.gold; font.pixelSize: Theme.fontBodyLarge }
         PushButton {
             visible: (root.trait.spellGrantCantripId || "").length > 0
@@ -589,7 +589,7 @@ ColumnLayout {
             }
         }
         FieldText { Layout.fillWidth: true; label: "Search the cantrips"; placeholder: "Fire Bolt"; text: root.cantripQuery; onEdited: v => root.cantripQuery = v }
-        Label { text: "CASTING ABILITY"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Casting ability"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips { options: root.abilities; value: root.trait.spellGrantAbility || "cha"; onPicked: id => root.set("spellGrantAbility", id) }
 
         Label {
@@ -598,7 +598,7 @@ ColumnLayout {
             text: "Leveled spells are granted by species, class and subclass features. A feat or an item keeps only the cantrip."
             color: Theme.dim; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
         }
-        Label { visible: root.allowLeveledGrants; text: "LEVELED SPELLS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { visible: root.allowLeveledGrants; text: "Leveled spells"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Repeater {
             model: root.allowLeveledGrants ? (root.trait.spellGrants || []) : []
             delegate: Rectangle {
@@ -741,7 +741,7 @@ ColumnLayout {
             FieldText { Layout.preferredWidth: 100; label: "Uses"; text: root.trait.uses || ""; onEdited: v => root.set("uses", v) }
             FieldText { Layout.preferredWidth: 160; label: "Heals (dice)"; placeholder: "1d8"; text: root.trait.healDice || ""; onEdited: v => root.set("healDice", v) }
         }
-        Label { text: "RECOVERS ON"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Recovers on"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips { Layout.fillWidth: true; options: root.recharges; value: root.rechargeChip(root.trait.recharge); onPicked: id => root.set("recharge", id) }
         FieldText {
             visible: root.rechargeChip(root.trait.recharge) === "dawn"
@@ -843,7 +843,7 @@ ColumnLayout {
         visible: !root.ownsResource && !root.trait.limitedUse
         Layout.fillWidth: true
         spacing: Theme.space4
-        Label { text: "SPEND FROM A POOL THAT ALREADY EXISTS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Spend from a pool that already exists"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             visible: root.siblings.length > 0
             Layout.fillWidth: true
@@ -871,7 +871,7 @@ ColumnLayout {
         visible: root.kind === "resource_ability" || !!root.trait.limitedUse
         Layout.fillWidth: true
         spacing: Theme.space4
-        Label { text: "THE NUMBER OF USES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "The number of uses"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             options: [{ id: "none", label: "Fixed" }, { id: "proficiency", label: "Follows proficiency bonus" }, { id: "ability", label: "Follows an ability modifier" },
                       { id: "level", label: "Level times N" }, { id: "formula", label: "A formula" }]
@@ -936,7 +936,7 @@ ColumnLayout {
         visible: root.kind === "resource_ability" || !!root.trait.limitedUse || !!root.trait.atWill
         Layout.fillWidth: true
         spacing: Theme.space4
-        Label { text: "SAVING THROW IT FORCES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Saving throw it forces"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             options: [{ id: "no", label: "None" }, { id: "yes", label: "Forces a saving throw" }]
             value: root.trait.saveEnabled ? "yes" : "no"
@@ -967,7 +967,7 @@ ColumnLayout {
         visible: root.allowRaise
         Layout.fillWidth: true
         spacing: Theme.space4
-        Label { text: "RAISE A POOL AT THIS LEVEL"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Raise a pool at this level"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             visible: root.siblings.length > 0
             Layout.fillWidth: true

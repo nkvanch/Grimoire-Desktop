@@ -17,13 +17,14 @@ using namespace grimoire;
 namespace {
 
 CharacterDocument made(const std::string& rulesetId, const std::string& classId, const std::string& raceId, const std::string& backgroundId,
-                       const std::string& subclassId, const std::map<std::string, int>& stats) {
+                       const std::string& subclassId, const std::map<std::string, int>& stats, const std::string& subraceId = {}) {
     CharacterSpec s;
     s.id = "pack-numbers-" + classId;
     s.name = "Probe";
     s.rulesetId = rulesetId;
     s.classId = classId;
     s.raceId = raceId;
+    s.subraceId = subraceId;
     s.backgroundId = backgroundId;
     s.subclassId = subclassId;
     s.stats = stats;
@@ -51,6 +52,26 @@ TEST_CASE("a Draconic Bloodline sorcerer's armor class without armor is 13 plus 
     const CharacterDocument sorcerer =
         made("dnd5e-2014", "sorcerer", "human", "acolyte", "draconic_bloodline", {{"str", 8}, {"dex", 17}, {"con", 14}, {"int", 10}, {"wis", 12}, {"cha", 15}});
     CHECK(wearing(sorcerer, {}).derived["ac"].get<int>() == 17);
+}
+
+// The phone's fix of 2026-12-13 (3b79ed75), missing here until 2026-12-23: the 2014 records of both traits had no hit point effect.
+TEST_CASE("Dwarven Toughness gives a hit point per level, Draconic Resilience one per Sorcerer level", "[srd][pack-numbers][hp]") {
+    CharacterDocument draco = made("dnd5e-2014", "sorcerer", "dwarf", "acolyte", "draconic_bloodline",
+                                   {{"str", 8}, {"dex", 14}, {"con", 14}, {"int", 10}, {"wis", 12}, {"cha", 15}}, "hill_dwarf");
+    CHECK(recomputeDerived(draco, &testsupport::srdItems()).maxHpBonus == 2);
+
+    OrderedJson& identity = draco.entity()["identity"];   // Fighter 5 / Sorcerer 1: 6 for the dwarf, 1 for the Sorcerer level
+    identity["level"] = 6;
+    identity["classId"] = "fighter";
+    identity["subclassId"] = nullptr;
+    identity["classes"] = OrderedJson::array({OrderedJson{{"classId", "fighter"}, {"subclassId", nullptr}, {"level", 5}},
+                                              OrderedJson{{"classId", "sorcerer"}, {"subclassId", "draconic_bloodline"}, {"level", 1}}});
+    CHECK(recomputeDerived(draco, &testsupport::srdItems()).maxHpBonus == 7);
+
+    // a character made before: its copies of the two traits carry no effect
+    for (auto& f : draco.entity()["features"])
+        if (f["id"] == "dwarven_toughness" || f["id"] == "draconic_resilience") f["effects"] = OrderedJson::array();
+    CHECK(recomputeDerived(draco, &testsupport::srdItems()).maxHpBonus == 7);
 }
 
 TEST_CASE("the 2024 items that make a score 19 never lower a higher one", "[srd][pack-numbers][abilities]") {

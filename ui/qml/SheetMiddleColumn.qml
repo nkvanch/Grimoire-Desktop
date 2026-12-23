@@ -23,6 +23,7 @@ ColumnLayout {
     // Combat, Exploration (D2) or Notes
     Chips {
         objectName: "sheetMode"
+        tabs: true
         options: [{ id: "combat", label: "Combat" }, { id: "exploration", label: "Exploration" }, { id: "notes", label: "Notes" }]
         value: root.mode
         onPicked: id => root.mode = id
@@ -57,7 +58,7 @@ ColumnLayout {
                 anchors.top: parent.top
                 anchors.margins: Theme.space8
                 spacing: 0
-                Label { text: "CHOICES WAITING (" + character.progression.pendingChoices.length + ")"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.bottomMargin: Theme.space3 }
+                Label { text: "Choices waiting (" + character.progression.pendingChoices.length + ")"; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.bottomMargin: Theme.space3 }
                 Repeater {
                     model: character.progression.pendingChoices
                     delegate: ColumnLayout {
@@ -192,7 +193,7 @@ ColumnLayout {
                 anchors.top: parent.top
                 anchors.margins: Theme.space8
                 spacing: Theme.space5
-                Label { text: "ATTACKS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                SectionTitle { text: "Attacks" }
                 Label {
                     visible: character.rules.largeDiceNote.length > 0
                     text: character.rules.largeDiceNote
@@ -214,8 +215,8 @@ ColumnLayout {
                             Layout.fillWidth: true
                             spacing: Theme.space6
                             Label { text: attackRow.modelData.name; Layout.fillWidth: true; font.weight: Font.Medium }
-                            Text { textFormat: Text.PlainText; text: attackRow.modelData.bonus; color: Theme.gold; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis; Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight }
-                            Text { textFormat: Text.PlainText; text: attackRow.modelData.damage; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge; Layout.preferredWidth: 190; horizontalAlignment: Text.AlignRight }
+                            Text { textFormat: Text.PlainText; text: attackRow.modelData.bonus; color: Theme.gold; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight }
+                            Text { textFormat: Text.PlainText; text: attackRow.modelData.damage; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; Layout.preferredWidth: 190; horizontalAlignment: Text.AlignRight }
                         }
                         // a rule the person rolling applies (Great Weapon Fighting): the app rolls no dice
                         Label {
@@ -240,7 +241,7 @@ ColumnLayout {
                 anchors.top: parent.top
                 anchors.margins: Theme.space8
                 spacing: 0
-                Label { text: "ABILITIES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.bottomMargin: Theme.space3 }
+                SectionTitle { text: "Abilities"; Layout.bottomMargin: Theme.space3 }
                 Repeater {
                     model: character.play.actionCards
                     delegate: CardRow {
@@ -268,7 +269,7 @@ ColumnLayout {
                 anchors.top: parent.top
                 anchors.margins: Theme.space8
                 spacing: Theme.space6
-                Label { text: "REST AND RESOURCES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                SectionTitle { text: "Rest and resources" }
                 // the rests wrap onto a second line in a narrow column instead of running past the card
                 Flow {
                     Layout.fillWidth: true
@@ -297,7 +298,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: Theme.space6
                         Label { text: "Hit dice d" + dieRow.modelData.faces; Layout.fillWidth: true; color: Theme.muted }
-                        Text { textFormat: Text.PlainText; text: dieRow.modelData.remaining + " / " + dieRow.modelData.total; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis }
+                        Text { textFormat: Text.PlainText; text: dieRow.modelData.remaining + " / " + dieRow.modelData.total; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis }
                         PushButton { objectName: "spendHitDie_" + dieRow.modelData.die; text: dieRow.modelData.remaining > 0 ? "Roll and heal" : "Overrule…"; implicitHeight: 28
                             onClicked: character.play.spendHitDie(dieRow.modelData.die, 0) }
                     }
@@ -315,7 +316,7 @@ ColumnLayout {
                             Tappable { anchors.fill: parent; name: "What " + poolRow.modelData.name + " is for"; onClicked: aboutPopup.openFor(poolRow.modelData.name, poolRow.modelData.about || []) }
                         }
                         Label { text: poolRow.modelData.recharge; color: Theme.dim; font.pixelSize: Theme.fontBody }
-                        Text { textFormat: Text.PlainText; text: poolRow.modelData.current + " / " + poolRow.modelData.maximum; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis }
+                        Text { textFormat: Text.PlainText; text: poolRow.modelData.current + " / " + poolRow.modelData.maximum; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis }
                         PushButton {
                             objectName: "give_" + poolRow.modelData.id
                             visible: poolRow.modelData.giftable === true
@@ -341,7 +342,7 @@ ColumnLayout {
                 anchors.top: parent.top
                 anchors.margins: Theme.space8
                 spacing: Theme.space3
-                Label { text: "FAVORITES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                SectionTitle { text: "Favorites" }
                 Label {
                     visible: character.play.favoriteGroups.length === 0
                     Layout.fillWidth: true

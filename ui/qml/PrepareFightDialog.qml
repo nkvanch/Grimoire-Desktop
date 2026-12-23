@@ -102,7 +102,7 @@ C.Popup {
         Field { id: nameField; objectName: "fightName"; Layout.fillWidth: true; placeholderText: "Name, e.g. Ambush at the bridge" }
         Field { id: notesField; objectName: "fightNotes"; Layout.fillWidth: true; placeholderText: "Notes for the DM (optional)" }
 
-        Label { text: "MONSTERS IN THE FIGHT"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        SectionTitle { text: "Monsters in the fight" }
         Label { visible: dialog.chosen.length === 0; text: "None yet: add some from the library below."; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge }
         Repeater {
             model: dialog.chosen
@@ -114,7 +114,7 @@ C.Popup {
                 Text { Layout.fillWidth: true; text: modelData.name; textFormat: Text.PlainText; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; elide: Text.ElideRight }
                 Rectangle {
                     visible: !modelData.installed
-                    width: missingText.implicitWidth + 14; height: 22; radius: Theme.radiusFull; color: "transparent"; border.color: Theme.red
+                    width: missingText.implicitWidth + 14; height: 22; radius: Theme.radiusMd; color: "transparent"; border.color: Theme.red
                     Text { textFormat: Text.PlainText; id: missingText; anchors.centerIn: parent; text: "Not installed"; color: Theme.red; font.pixelSize: Theme.fontLabel }
                 }
                 Chips {
@@ -126,13 +126,13 @@ C.Popup {
                     onPicked: id => dialog.setWave(index, id)
                 }
                 PushButton { objectName: "fightCountMinus"; text: "−"; implicitHeight: 28; implicitWidth: 32; onClicked: dialog.setCount(index, modelData.count - 1) }
-                Text { textFormat: Text.PlainText; objectName: "fightCount"; text: String(modelData.count); color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis; Layout.preferredWidth: 24; horizontalAlignment: Text.AlignHCenter }
+                Text { textFormat: Text.PlainText; objectName: "fightCount"; text: String(modelData.count); color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; Layout.preferredWidth: 24; horizontalAlignment: Text.AlignHCenter }
                 PushButton { objectName: "fightCountPlus"; text: "+"; implicitHeight: 28; implicitWidth: 32; onClicked: dialog.setCount(index, modelData.count + 1) }
                 PushButton { text: "Remove"; implicitHeight: 28; onClicked: { const n = dialog.chosen.slice(); n.splice(index, 1); dialog.chosen = n } }
             }
         }
 
-        Label { text: "REINFORCEMENT WAVES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.topMargin: Theme.space3 }
+        SectionTitle { text: "Reinforcement waves"; Layout.topMargin: Theme.space3 }
         Label { visible: dialog.waves.length === 0; text: "None: everyone is in the fight from the start. A wave waits until you deploy it."; color: Theme.muted; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; Layout.fillWidth: true }
         Repeater {
             model: dialog.waves.length   // a count, so typing in a wave's name does not rebuild its row
@@ -166,7 +166,7 @@ C.Popup {
         }
         PushButton { objectName: "fightAddWave"; text: "Add a reinforcement wave"; implicitHeight: 28; onClicked: dialog.addWave() }
 
-        Label { text: "THE LIBRARY"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.topMargin: Theme.space3 }
+        SectionTitle { text: "The library"; Layout.topMargin: Theme.space3 }
         Field { id: searchField; objectName: "fightSearch"; Layout.fillWidth: true; placeholderText: "Search monsters by name"; onTextChanged: dialog.results = dialog.campaigns.findMonsters(text) }
         ListView {
             Layout.fillWidth: true

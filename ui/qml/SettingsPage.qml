@@ -64,7 +64,7 @@ Rectangle {
             spacing: Theme.space5
             readonly property var r: page.restorePreview
             Text { textFormat: Text.PlainText; text: "Restore from a backup"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
-            Label { text: "CHARACTERS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+            SectionTitle { text: "Characters" }
             ColumnLayout {
                 objectName: "restoreCharacters"
                 readonly property string summary: (parent.r.characters || []).map(c => c.name + ":" + c.status).join("|")   // for tests
@@ -111,7 +111,7 @@ Rectangle {
                 textFormat: Text.PlainText
                 color: Theme.gold; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
             }
-            Label { text: "HOMEBREW"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+            SectionTitle { text: "Homebrew" }
             Text {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
@@ -153,7 +153,7 @@ Rectangle {
         }
     }
 
-    component Heading: Label { color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.2; Layout.topMargin: Theme.space7 }
+    component Heading: SectionTitle { Layout.topMargin: Theme.space7 }
     component Note: Label { Layout.fillWidth: true; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap }
 
     RuleProfileDialog { id: rules; character: page.character }
@@ -173,11 +173,11 @@ Rectangle {
             Item { Layout.preferredHeight: 18 }
             Text { textFormat: Text.PlainText; text: "Settings"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplay; font.weight: Font.DemiBold }
 
-            Heading { text: "GAME RULES" }
+            Heading { text: "Game rules" }
             Note { text: "House rules a table plays by: how scores are chosen, hit points, multiclassing, feats and more. A character or a campaign picks one." }
             PushButton { objectName: "settingsRules"; text: "House rules…"; onClicked: rules.openDialog() }
 
-            Heading { text: "DATA" }
+            Heading { text: "Data" }
             ColumnLayout {
                 objectName: "settingsData"
                 Layout.fillWidth: true
@@ -205,7 +205,7 @@ Rectangle {
                 }
             }
 
-            Heading { text: "LIVE PLAY" }
+            Heading { text: "Live play" }
             Toggle {
                 objectName: "settingsOnlyProtected"
                 Layout.fillWidth: true
@@ -222,10 +222,20 @@ Rectangle {
                 onToggled: RoomService.requireProtection = !RoomService.requireProtection
             }
 
-            Heading { text: "WELCOME" }
+            Heading { text: "Colours" }
+            Chips {
+                objectName: "settingsTheme"
+                Layout.fillWidth: true
+                Layout.maximumWidth: 520
+                label: "Colours"
+                options: [{ id: "system", label: "Same as the computer" }, { id: "light", label: "Light" }, { id: "dark", label: "Dark" }]
+                value: appSettings.theme
+                onPicked: id => appSettings.theme = id
+            }
+            Heading { text: "Welcome" }
             PushButton { objectName: "settingsShowWelcome"; text: "Show the welcome again"; onClicked: { appSettings.welcomeDone = false; page.welcomeRequested() } }
 
-            Heading { text: "ABOUT" }
+            Heading { text: "About" }
             PushButton { objectName: "settingsAbout"; text: "About & legal"; onClicked: page.aboutRequested() }
             Item { Layout.preferredHeight: 28 }
         }

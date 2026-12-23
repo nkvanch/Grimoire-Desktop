@@ -8,8 +8,6 @@ Rectangle {
     width: 84
     color: Theme.rail
 
-    Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.border }
-
     // the stroke icons of the desktop design (24 x 24 outlines)
     readonly property var sections: [
         { label: "Home", d: "M3 11l9-8 9 8M5 9.5V20h5v-6h4v6h5V9.5" },
@@ -38,8 +36,8 @@ Rectangle {
                 required property int index
                 readonly property bool on: index === root.current
                 // as tall as the rail allows: every section stays reachable at the window's smallest height
-                width: 64; height: Math.max(44, Math.min(60, Math.floor((root.height - 20) / root.sections.length) - 6)); radius: Theme.radiusXl
-                color: on ? Theme.surfaceHigh : (area.containsMouse ? Qt.rgba(1, 1, 1, 0.04) : "transparent")
+                width: 72; height: Math.max(44, Math.min(60, Math.floor((root.height - 20) / root.sections.length) - 6)); radius: Theme.radiusXl
+                color: on ? Theme.surface : (area.containsMouse ? Qt.alpha(Theme.text, 0.04) : "transparent")
                 Column {
                     anchors.centerIn: parent
                     spacing: Theme.space2
@@ -53,7 +51,7 @@ Rectangle {
                             layer.enabled: true
                             layer.samples: 4
                             ShapePath {
-                                strokeColor: item.on ? Theme.gold : Theme.dim
+                                strokeColor: item.on ? Theme.gold : Theme.muted
                                 strokeWidth: 1.7
                                 fillColor: "transparent"
                                 capStyle: ShapePath.RoundCap
@@ -68,7 +66,8 @@ Rectangle {
                         text: item.modelData.label
                         font.family: Theme.fontUi
                         font.pixelSize: Theme.fontLabel
-                        color: item.on ? Theme.gold : Theme.dim
+                        font.weight: item.on ? Font.DemiBold : Font.Medium
+                        color: item.on ? Theme.text : Theme.muted
                     }
                 }
                 Tappable { id: area; anchors.fill: parent; hoverEnabled: true; name: item.modelData.label; role: Accessible.PageTab; checkable: true; checked: item.on; onClicked: root.picked(item.index) }

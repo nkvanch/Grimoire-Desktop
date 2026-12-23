@@ -30,14 +30,7 @@ Item {
     readonly property var last: rows.length > 0 ? rows[0] : null
     readonly property color lastTint: last ? Theme.classColor(last.classId) : Theme.gold
 
-    // a section title with a bar in the section's colour
-    component Heading: RowLayout {
-        property string text: ""
-        property color tint: Theme.gold
-        spacing: Theme.space5
-        Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 16; radius: Theme.radiusFull; color: parent.tint }
-        Label { text: parent.text.toUpperCase(); color: Theme.muted; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.4; font.weight: Font.DemiBold }
-    }
+    component Heading: SectionTitle { font.pixelSize: Theme.fontTitleLarge }
 
     C.ScrollView {
         anchors.fill: parent
@@ -50,17 +43,7 @@ Item {
             width: Math.min(parent.width - 56, 1080)
             spacing: Theme.space10
 
-            // greeting
-            ColumnLayout {
-                Layout.topMargin: Theme.space13
-                spacing: Theme.space2
-                Text { textFormat: Text.PlainText; text: page.last ? "Welcome back" : "Welcome to Grimoire"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHero; font.weight: Font.DemiBold }
-                Label {
-                    text: page.last ? "Pick up where you left off, or start something new."
-                          : "Build a character, import one from the phone app, or set up a game to run."
-                    color: Theme.muted; font.pixelSize: Theme.fontEmphasis
-                }
-            }
+            Text { Layout.topMargin: Theme.space13; textFormat: Text.PlainText; text: page.last ? "Welcome back" : "Welcome to Grimoire"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHero; font.weight: Font.DemiBold }
 
             // continue: tinted by the class of the character
             Rectangle {
@@ -68,49 +51,38 @@ Item {
                 readonly property string cardName: page.last ? page.last.name : ""
                 visible: page.last !== null
                 Layout.fillWidth: true
-                implicitHeight: 136
+                implicitHeight: 152
                 radius: Theme.radius4xl
-                border.color: Qt.rgba(page.lastTint.r, page.lastTint.g, page.lastTint.b, 0.6)
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: Qt.rgba(page.lastTint.r, page.lastTint.g, page.lastTint.b, 0.26) }
-                    GradientStop { position: 0.65; color: Theme.surface }
-                    GradientStop { position: 1.0; color: Theme.surface }
-                }
+                color: Theme.surface
                 RowLayout {
                     anchors.fill: parent
-                    anchors.margins: Theme.space11
+                    anchors.margins: Theme.space12
                     spacing: Theme.space10
-                    Avatar { size: 76; label: page.last ? page.last.name : ""; tint: page.lastTint; imageUri: page.last ? (page.last.portraitUri || "") : "" }
+                    Avatar { size: 92; label: page.last ? page.last.name : ""; tint: page.lastTint; imageUri: page.last ? (page.last.portraitUri || "") : "" }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: Theme.space2
-                        Label { text: "CONTINUE WHERE YOU STOPPED"; color: page.lastTint; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.2; font.weight: Font.DemiBold }
                         Text {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: page.last ? page.last.name : ""
-                            color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplay; font.weight: Font.DemiBold
+                            color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHero
                             elide: Text.ElideRight
                         }
-                        Label {
-                            Layout.fillWidth: true
-                            text: page.last ? page.last.subtitle + (page.last.maxHp > 0 ? "   ·   HP " + page.last.hp + " / " + page.last.maxHp : "") : ""
-                            color: Theme.muted; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight
-                        }
+                        Label { Layout.fillWidth: true; text: page.last ? page.last.subtitle : ""; color: Theme.muted; font.pixelSize: Theme.fontEmphasis }
                     }
+                    HitDie { visible: page.last !== null && page.last.maxHp > 0; value: page.last ? page.last.hp : 0; maximum: page.last ? page.last.maxHp : 0; size: 92 }
                     PushButton {
                         text: "Open the sheet"
-                        implicitHeight: 42
-                        background: Rectangle { radius: Theme.radiusXl; color: page.lastTint }
-                        contentItem: Text { textFormat: Text.PlainText; text: parent.text; color: Theme.inkOnAccent; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                        primary: true
+                        implicitHeight: 44
                         onClicked: page.openRequested(page.last.id)
                     }
                 }
             }
 
-            // start something: three big coloured doors
-            Heading { text: "Start something"; tint: Theme.gold }
+            // start something
+            Heading { text: "Start something" }
             GridLayout {
                 Layout.fillWidth: true
                 columns: width > 760 ? 3 : 1
@@ -118,33 +90,23 @@ Item {
                 rowSpacing: Theme.space7
                 Repeater {
                     model: [
-                        { icon: "🧙", title: "Create a character", text: "Guided: species, class, background and ability scores, with a live summary.", tint: Theme.gold, go: "builder" },
-                        { icon: "📥", title: "Import a character", text: "Open a character file exported from the Grimoire phone app.", tint: Theme.rules, go: "import" },
-                        { icon: "⚔️", title: "Run a game", text: "Track a fight and open a room so players can join from their phones.", tint: Theme.monsters, go: "live" }
+                        { icon: "🧙", title: "Create a character", tint: Theme.gold, go: "builder" },
+                        { icon: "📥", title: "Import a character", tint: Theme.rules, go: "import" },
+                        { icon: "⚔", title: "Run a game", tint: Theme.monsters, go: "live" }
                     ]
                     delegate: Rectangle {
                         id: tile
                         required property var modelData
                         Layout.fillWidth: true
-                        implicitHeight: 124
+                        implicitHeight: 72
                         radius: Theme.radius3xl
-                        color: Qt.rgba(modelData.tint.r, modelData.tint.g, modelData.tint.b, tileArea.containsMouse ? 0.20 : 0.12)
-                        border.color: Qt.rgba(modelData.tint.r, modelData.tint.g, modelData.tint.b, tileArea.containsMouse ? 0.9 : 0.45)
+                        color: tileArea.containsMouse ? Theme.surfaceHigh : Theme.surface
                         RowLayout {
                             anchors.fill: parent
                             anchors.margins: Theme.space8
                             spacing: Theme.space7
-                            Rectangle {
-                                Layout.preferredWidth: 52; Layout.preferredHeight: 52; radius: Theme.radius3xl
-                                color: Qt.rgba(tile.modelData.tint.r, tile.modelData.tint.g, tile.modelData.tint.b, 0.25)
-                                Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: tile.modelData.icon; font.pixelSize: Theme.fontHeadlineLarge }
-                            }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: Theme.space2
-                                Text { textFormat: Text.PlainText; text: tile.modelData.title; color: tile.modelData.tint; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold }
-                                Label { Layout.fillWidth: true; text: tile.modelData.text; color: Theme.muted; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone }
-                            }
+                            Text { textFormat: Text.PlainText; text: tile.modelData.icon; color: tile.modelData.tint; font.family: Theme.fontUi; font.pixelSize: Theme.fontHeadlineLarge }
+                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: tile.modelData.title; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold; elide: Text.ElideRight }
                         }
                         Tappable {
                             id: tileArea
@@ -166,7 +128,7 @@ Item {
             RowLayout {
                 visible: page.rows.length > 1
                 Layout.fillWidth: true
-                Heading { text: "Your characters"; tint: Theme.feats; Layout.fillWidth: true }
+                Heading { text: "Your characters"; Layout.fillWidth: true }
                 PushButton { text: "See all (" + page.rows.length + ")"; implicitHeight: 28; onClicked: page.charactersRequested() }
             }
             Flow {
@@ -185,8 +147,7 @@ Item {
                         width: recent.cardWidth
                         height: 84
                         radius: Theme.radius2xl
-                        color: miniArea.containsMouse ? Qt.rgba(tint.r, tint.g, tint.b, 0.16) : Qt.rgba(tint.r, tint.g, tint.b, 0.08)
-                        border.color: Qt.rgba(tint.r, tint.g, tint.b, 0.5)
+                        color: miniArea.containsMouse ? Theme.surfaceHigh : Theme.surface
                         RowLayout {
                             anchors.fill: parent
                             anchors.margins: Theme.space6
@@ -216,8 +177,7 @@ Item {
                 Layout.fillWidth: true
                 implicitHeight: activeColumn.implicitHeight + 28
                 radius: Theme.radius2xl
-                color: Qt.rgba(tint.r, tint.g, tint.b, activeArea.containsMouse ? 0.16 : 0.08)
-                border.color: Qt.rgba(tint.r, tint.g, tint.b, 0.5)
+                color: activeArea.containsMouse ? Theme.surfaceHigh : Theme.surface
                 ColumnLayout {
                     id: activeColumn
                     anchors.left: parent.left
@@ -225,7 +185,7 @@ Item {
                     anchors.top: parent.top
                     anchors.margins: Theme.space7
                     spacing: Theme.space3
-                    Label { text: activeCard.marked ? "ACTIVE CAMPAIGN" : "MOST RECENT CAMPAIGN"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.2 }
+                    Label { text: activeCard.marked ? "Active campaign" : "Most recent campaign"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     Text { Layout.fillWidth: true; text: activeCard.campaignName; textFormat: Text.PlainText; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold; elide: Text.ElideRight }
                     Row {
                         spacing: Theme.space4
@@ -236,8 +196,8 @@ Item {
                             ].filter(t => t.length > 0)
                             delegate: Rectangle {
                                 required property string modelData
-                                width: pillText.implicitWidth + 16; height: 24; radius: Theme.radiusFull
-                                color: Theme.surface; border.color: Theme.border
+                                width: pillText.implicitWidth + 16; height: 24; radius: Theme.radiusMd
+                                color: Theme.field
                                 Text { textFormat: Text.PlainText; id: pillText; anchors.centerIn: parent; text: parent.modelData; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                             }
                         }
@@ -266,7 +226,7 @@ Item {
             RowLayout {
                 visible: page.campaigns && page.campaigns.campaigns.length > 0
                 Layout.fillWidth: true
-                Heading { text: "Your campaigns"; tint: Theme.spells; Layout.fillWidth: true }
+                Heading { text: "Your campaigns"; Layout.fillWidth: true }
                 PushButton { text: "Open campaigns"; implicitHeight: 28; onClicked: page.campaignsRequested() }
             }
             Flow {
@@ -285,8 +245,7 @@ Item {
                         width: campaignFlow.cardWidth
                         height: 72
                         radius: Theme.radius2xl
-                        color: Qt.rgba(tint.r, tint.g, tint.b, campArea.containsMouse ? 0.16 : 0.08)
-                        border.color: Qt.rgba(tint.r, tint.g, tint.b, 0.5)
+                        color: campArea.containsMouse ? Theme.surfaceHigh : Theme.surface
                         RowLayout {
                             anchors.fill: parent
                             anchors.margins: Theme.space6
@@ -305,7 +264,7 @@ Item {
             }
 
             // make and look things up
-            Heading { text: "Make and look up"; tint: Theme.homebrew }
+            Heading { text: "Make and look up" }
             GridLayout {
                 Layout.fillWidth: true
                 Layout.bottomMargin: Theme.space14
@@ -314,32 +273,22 @@ Item {
                 rowSpacing: Theme.space7
                 Repeater {
                     model: [
-                        { icon: "🧪", title: "Homebrew", text: "Make your own species, classes, spells, items and monsters.", tint: Theme.homebrew, go: "homebrew" },
-                        { icon: "📖", title: "Library", text: "Every spell, item, monster, feat and rule, searchable.", tint: Theme.spells, go: "library" }
+                        { icon: "🧪", title: "Homebrew", tint: Theme.homebrew, go: "homebrew" },
+                        { icon: "📖", title: "Library", tint: Theme.spells, go: "library" }
                     ]
                     delegate: Rectangle {
                         id: door
                         required property var modelData
                         Layout.fillWidth: true
-                        implicitHeight: 84
+                        implicitHeight: 72
                         radius: Theme.radius3xl
-                        color: Qt.rgba(modelData.tint.r, modelData.tint.g, modelData.tint.b, doorArea.containsMouse ? 0.20 : 0.10)
-                        border.color: Qt.rgba(modelData.tint.r, modelData.tint.g, modelData.tint.b, 0.5)
+                        color: doorArea.containsMouse ? Theme.surfaceHigh : Theme.surface
                         RowLayout {
                             anchors.fill: parent
                             anchors.margins: Theme.space7
                             spacing: Theme.space7
-                            Rectangle {
-                                Layout.preferredWidth: 46; Layout.preferredHeight: 46; radius: Theme.radius2xl
-                                color: Qt.rgba(door.modelData.tint.r, door.modelData.tint.g, door.modelData.tint.b, 0.25)
-                                Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: door.modelData.icon; font.pixelSize: Theme.fontHeadlineSmall }
-                            }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: Theme.space1
-                                Text { textFormat: Text.PlainText; text: door.modelData.title; color: door.modelData.tint; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.DemiBold }
-                                Label { Layout.fillWidth: true; text: door.modelData.text; color: Theme.muted; font.pixelSize: Theme.fontBody; elide: Text.ElideRight }
-                            }
+                            Text { textFormat: Text.PlainText; text: door.modelData.icon; color: door.modelData.tint; font.family: Theme.fontUi; font.pixelSize: Theme.fontHeadlineLarge }
+                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: door.modelData.title; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold; elide: Text.ElideRight }
                         }
                         Tappable {
                             id: doorArea

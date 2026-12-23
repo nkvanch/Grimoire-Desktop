@@ -109,7 +109,7 @@ ColumnLayout {
                 Layout.leftMargin: Theme.space14
                 Layout.rightMargin: Theme.space14
                 spacing: Theme.space3
-                Label { text: "THIS FILE CAN'T BE IMPORTED"; color: Theme.red; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { text: "This file can't be imported"; color: Theme.red; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Repeater {
                     model: page.review.blocking || []
                     delegate: Label {
@@ -166,7 +166,7 @@ ColumnLayout {
                 Layout.leftMargin: Theme.space14
                 Layout.rightMargin: Theme.space14
                 spacing: Theme.space3
-                Label { text: "WORTH KNOWING"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { text: "Worth knowing"; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Repeater {
                     model: page.review.issues || []
                     delegate: Label {
@@ -185,7 +185,7 @@ ColumnLayout {
                 Layout.leftMargin: Theme.space14
                 Layout.rightMargin: Theme.space14
                 spacing: Theme.space3
-                Label { text: "CONTENT (" + (page.review.total || 0) + ")"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { text: "Content (" + (page.review.total || 0) + ")"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Repeater {
                     model: page.review.content || []
                     delegate: ColumnLayout {
@@ -200,7 +200,7 @@ ColumnLayout {
                         }
                     }
                 }
-                Label { visible: (page.review.dependencies || []).length > 0; text: "INCLUDED AUTOMATICALLY, BECAUSE SOMETHING ABOVE NEEDS IT"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.topMargin: Theme.space3 }
+                Label { visible: (page.review.dependencies || []).length > 0; text: "Included automatically, because something above needs it"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.topMargin: Theme.space3 }
                 Repeater {
                     model: page.review.dependencies || []
                     delegate: ColumnLayout {
@@ -224,7 +224,7 @@ ColumnLayout {
                 Layout.leftMargin: Theme.space14
                 Layout.rightMargin: Theme.space14
                 spacing: Theme.space2
-                Label { text: "ALREADY HERE, IDENTICAL (" + (page.review.identical || []).length + ")"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { text: "Already here, identical (" + (page.review.identical || []).length + ")"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Label {
                     Layout.fillWidth: true
                     text: "These are on this computer with no differences, so they are skipped. No choice needed."
@@ -243,7 +243,7 @@ ColumnLayout {
                 Layout.leftMargin: Theme.space14
                 Layout.rightMargin: Theme.space14
                 spacing: Theme.space4
-                Label { text: "ALREADY HERE, AND DIFFERENT (" + (page.review.conflicts || []).length + ")"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { text: "Already here, and different (" + (page.review.conflicts || []).length + ")"; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Label {
                     Layout.fillWidth: true
                     text: "Each of these is on this computer already. Nothing is overwritten unless you choose Replace. A copy is saved under a new name and everything in this file that refers to it follows the copy."

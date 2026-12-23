@@ -14,6 +14,17 @@ void AppSettings::setWelcomeDone(bool done) {
     emit changed();
 }
 
+QString AppSettings::theme() const {
+    const QString kept = settings().value(QStringLiteral("theme")).toString();
+    return kept == QStringLiteral("light") || kept == QStringLiteral("dark") ? kept : QStringLiteral("system");
+}
+
+void AppSettings::setTheme(const QString& theme) {
+    if (this->theme() == theme) return;
+    settings().setValue(QStringLiteral("theme"), theme);
+    emit changed();
+}
+
 bool AppSettings::paletteTrial() const { return settings().value(QStringLiteral("paletteTrial/on")).toBool(); }
 
 void AppSettings::setPaletteTrial(bool on) {

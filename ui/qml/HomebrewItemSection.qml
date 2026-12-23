@@ -18,7 +18,7 @@ ColumnLayout {
         visible: page.currentStepItem === basicsAnchor
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { text: "CATEGORY"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Category"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         Layout.fillWidth: true
         options: [{ id: "weapon", label: "Weapon" }, { id: "armor", label: "Armor" }, { id: "wondrous", label: "Wondrous item" }, { id: "potion", label: "Potion" },
@@ -27,7 +27,7 @@ ColumnLayout {
         value: page.draft.category || "gear"
         onPicked: id => page.setField("category", id)
     }
-    Label { text: "RARITY"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Rarity"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         Layout.fillWidth: true
         options: [{ id: "", label: "Mundane" }, "common", "uncommon", "rare", "very rare", "legendary", "artifact"]
@@ -63,7 +63,7 @@ ColumnLayout {
         visible: page.draft.category === "weapon"
         Layout.fillWidth: true
         spacing: Theme.space4
-        Label { id: itemWeapon; text: "WEAPON"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { id: itemWeapon; text: "Weapon"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             Layout.fillWidth: true
             options: [{ id: "", label: "Class: by name" }, { id: "simple", label: "Simple" }, { id: "martial", label: "Martial" }]
@@ -136,7 +136,7 @@ ColumnLayout {
         visible: page.draft.category === "armor"
         Layout.fillWidth: true
         spacing: Theme.space4
-        Label { id: itemArmor; text: "ARMOR"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { id: itemArmor; text: "Armor"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             options: ["light armor", "medium armor", "heavy armor", "shield"]
             value: page.draft.armorCategory || "light armor"
@@ -164,7 +164,7 @@ ColumnLayout {
     EffectCard {
         id: itemEffect
         open: true
-        title: "ADDITIONAL EFFECT (OPTIONAL)"
+        title: "Additional effect (optional)"
         hint: "Layers on top of the weapon damage or armor class above, with the same effects a feat uses. Granted while the item is equipped."
         summary: page.effectSentence
         tint: Theme.items

@@ -17,7 +17,7 @@ ColumnLayout {
         visible: page.currentStepItem === basicsAnchor
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { text: "A SUBCLASS OF"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "A subclass of"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         Layout.fillWidth: true
         options: page.editType === "subclass" ? homebrew.parentClasses() : []
@@ -35,7 +35,7 @@ ColumnLayout {
         visible: page.currentStepItem === subFeatures
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: subFeatures; text: "FEATURES BY LEVEL"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: subFeatures; text: "Features by level"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     LevelFeatures {
         maxLevel: page.maxLevel
         Layout.fillWidth: true
@@ -52,7 +52,7 @@ ColumnLayout {
         visible: page.currentStepItem === subChoices
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: subChoices; text: "CHOICES THE PLAYER MAKES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: subChoices; text: "Choices the player makes"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     ChoiceList {
         maxLevel: page.maxLevel
         Layout.fillWidth: true

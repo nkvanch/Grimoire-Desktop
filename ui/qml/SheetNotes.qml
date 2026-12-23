@@ -17,7 +17,7 @@ Card {
         anchors.margins: Theme.space8
         spacing: Theme.space6
 
-        Label { text: "NOTES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        SectionTitle { text: "Notes" }
 
         Repeater {
             model: [

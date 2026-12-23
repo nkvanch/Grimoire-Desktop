@@ -183,14 +183,14 @@ C.Popup {
             Rectangle {
                 Layout.preferredHeight: 24
                 Layout.preferredWidth: scopeText.implicitWidth + 20
-                radius: Theme.radiusFull
+                radius: Theme.radiusMd
                 color: Theme.surfaceHigh
                 border.color: root.scope.length > 0 ? Theme.goldDim : Theme.border
                 Text { textFormat: Text.PlainText; id: scopeText; anchors.centerIn: parent; text: root.scopeLabel; color: root.scope.length > 0 ? Theme.gold : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
             }
             Rectangle {
                 Layout.preferredHeight: 20; Layout.preferredWidth: 38; radius: Theme.radiusMd; color: Theme.field; border.color: Theme.border
-                Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "Esc"; color: Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
+                Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "Esc"; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel }
             }
         }
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
@@ -221,7 +221,7 @@ C.Popup {
                             visible: entry.modelData.kind === "header"
                             anchors.left: parent.left; anchors.leftMargin: Theme.space5; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.space3
                             text: entry.modelData.kind === "header" ? entry.modelData.label.toUpperCase() : ""
-                            color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1
+                            color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
                         }
                         Rectangle {
                             visible: entry.modelData.kind === "row"
@@ -233,7 +233,7 @@ C.Popup {
                                 anchors.leftMargin: Theme.space7
                                 anchors.rightMargin: Theme.space7
                                 spacing: Theme.space6
-                                Text { textFormat: Text.PlainText; Layout.preferredWidth: 64; text: entry.modelData.kind === "row" ? entry.modelData.row.a : ""; color: Theme.gold; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
+                                Text { textFormat: Text.PlainText; Layout.preferredWidth: 64; text: entry.modelData.kind === "row" ? entry.modelData.row.a : ""; color: Theme.gold; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
                                 Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: entry.modelData.kind === "row" ? entry.modelData.row.name : ""; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
                                 Text { textFormat: Text.PlainText; text: entry.modelData.kind === "row" ? entry.modelData.row.b : ""; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody; elide: Text.ElideRight; Layout.maximumWidth: 230 }
                             }
@@ -314,7 +314,6 @@ C.Popup {
             Label { text: "Enter opens, or casts"; color: Theme.dim; font.pixelSize: Theme.fontBody }
             Label { text: "Tab narrows to one kind"; color: Theme.dim; font.pixelSize: Theme.fontBody }
             Item { Layout.fillWidth: true }
-            Label { text: "Works offline, searches installed content packs"; color: Theme.dim; font.pixelSize: Theme.fontBody }
         }
     }
 }

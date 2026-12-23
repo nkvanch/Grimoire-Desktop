@@ -41,7 +41,7 @@ C.Popup {
             onPicked: id => exportChoice.format = id
         }
         Label { text: exportChoice.current.hint; color: Theme.dim; font.pixelSize: Theme.fontBody; Layout.fillWidth: true; wrapMode: Text.Wrap }
-        Label { visible: exportChoice.format === "pdf"; text: "LOOK"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { visible: exportChoice.format === "pdf"; text: "Look"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             objectName: "exportTheme"
             label: "Look"

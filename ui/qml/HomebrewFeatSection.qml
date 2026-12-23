@@ -48,7 +48,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.space6
     // an ability the player chooses
-    Label { id: featChoices; text: "ABILITY SCORE CHOICE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: featChoices; text: "Ability score choice"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         options: [{ id: "off", label: "None" }, { id: "on", label: "Raises one ability the player picks" }]
         value: page.draft.abilityChoice ? "on" : "off"
@@ -89,7 +89,7 @@ ColumnLayout {
     }
 
     // skills the player chooses
-    Label { text: "SKILL PICKS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Skill picks"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Repeater {
         model: page.currentField("skillPicks") || []
         delegate: RowLayout {
@@ -121,7 +121,7 @@ ColumnLayout {
         }
     }
 
-    Label { text: "CHOICES THE PLAYER MAKES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Choices the player makes"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     ChoiceList {
         maxLevel: page.maxLevel
         id: poolList

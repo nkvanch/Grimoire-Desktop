@@ -4357,13 +4357,13 @@ TEST_CASE("a feature's text has dice, distances, rests, actions, damage, saves a
           "[ui][builder][detail][req-CREATE-FLOW-001]") {
     const QString out = CharacterViewModel::highlightedRules(
         QStringLiteral("As a bonus action, deal 2d6+3 fire damage within 30 feet; DC 13 Wisdom saving throw or blinded. Once per long rest."));
-    CHECK(out.contains(QStringLiteral("<font color=\"#a08cf5\"><b>bonus action</b></font>")));
-    CHECK(out.contains(QStringLiteral("<font color=\"#ee8f45\"><b>2d6+3</b></font>")));
-    CHECK(out.contains(QStringLiteral("<font color=\"#ee8f45\">fire damage</font>")));
-    CHECK(out.contains(QStringLiteral("<font color=\"#6fa8e8\"><b>30 feet</b></font>")));
-    CHECK(out.contains(QStringLiteral("<font color=\"#e46c5f\">DC 13</font>")));
+    CHECK(out.contains(QStringLiteral("<font color=\"#af9ef7\"><b>bonus action</b></font>")));
+    CHECK(out.contains(QStringLiteral("<font color=\"#ef954e\"><b>2d6+3</b></font>")));
+    CHECK(out.contains(QStringLiteral("<font color=\"#ef954e\">fire damage</font>")));
+    CHECK(out.contains(QStringLiteral("<font color=\"#79aeea\"><b>30 feet</b></font>")));
+    CHECK(out.contains(QStringLiteral("<font color=\"#f0a48f\">DC 13</font>")));
     CHECK(out.contains(QStringLiteral("<font color=\"#e5586b\">blinded</font>")));
-    CHECK(out.contains(QStringLiteral("<font color=\"#62bd90\"><b>long rest</b></font>")));
+    CHECK(out.contains(QStringLiteral("<font color=\"#7fd0a4\"><b>long rest</b></font>")));
     // words are untouched, and text that could be taken for markup is not
     CHECK(CharacterViewModel::highlightedRules(QStringLiteral("interaction Reactionary")) == QStringLiteral("interaction Reactionary"));
     CHECK(CharacterViewModel::highlightedRules(QStringLiteral("a <b> & c\nnext")) == QStringLiteral("a &lt;b&gt; &amp; c<br>next"));

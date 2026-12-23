@@ -94,7 +94,7 @@ C.Popup {
                     emptyHint: "A feature can work in more than one way, each with its own ability changes, switched on the sheet."
                     onEdited: addFeature.error = ""
                 }
-                Label { visible: addFeature.ruling; text: "HOW LONG"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { visible: addFeature.ruling; text: "How long"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Chips {
                     objectName: "rulingDuration"
                     label: "How long"
@@ -120,7 +120,7 @@ C.Popup {
                         Accessible.name: "How many rounds"
                     }
                 }
-                Label { visible: addFeature.ruling && addFeature.targetChoices.length > 0; text: "FOR"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { visible: addFeature.ruling && addFeature.targetChoices.length > 0; text: "For"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Flow {
                     visible: addFeature.ruling && addFeature.targetChoices.length > 0
                     Layout.fillWidth: true

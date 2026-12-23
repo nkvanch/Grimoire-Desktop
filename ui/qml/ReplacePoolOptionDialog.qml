@@ -73,7 +73,7 @@ C.Popup {
                 height: 52
                 radius: Theme.radiusLg
                 color: Theme.surface
-                border.color: Theme.border
+                border.color: Theme.surface
                 opacity: locked ? 0.55 : 1.0
                 ColumnLayout {
                     anchors.fill: parent
@@ -106,7 +106,7 @@ C.Popup {
                 height: 40
                 radius: Theme.radiusLg
                 color: Theme.surface
-                border.color: Theme.border
+                border.color: Theme.surface
                 opacity: locked ? 0.55 : 1.0
                 RowLayout {
                     anchors.fill: parent

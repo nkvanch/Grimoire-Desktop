@@ -78,7 +78,7 @@ Item {
                 Text { textFormat: Text.PlainText; text: "Characters"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplayLarge; font.weight: Font.DemiBold }
                 Label {
                     text: page.rows.length === 0 ? "None kept on this computer yet."
-                          : page.rows.length + (page.rows.length === 1 ? " character" : " characters") + " kept on this computer. Pick one to open its sheet."
+                          : page.rows.length + (page.rows.length === 1 ? " character" : " characters")
                     color: Theme.muted; font.pixelSize: Theme.fontBodyLarge
                 }
             }
@@ -136,7 +136,7 @@ Item {
             Chips {
                 objectName: "characterClassFilter"
                 visible: page.classOptions.length > 1
-                pills: true
+                tabs: true
                 options: [{ id: "", label: "Any class" }].concat(page.classOptions.map(c => ({ id: c, label: c })))
                 value: page.classFilter
                 onPicked: id => page.classFilter = id
@@ -144,7 +144,7 @@ Item {
             Chips {
                 objectName: "characterSpeciesFilter"
                 visible: page.speciesOptions.length > 1
-                pills: true
+                tabs: true
                 options: [{ id: "", label: "Any species" }].concat(page.speciesOptions.map(s => ({ id: s, label: s })))
                 value: page.speciesFilter
                 onPicked: id => page.speciesFilter = id
@@ -198,10 +198,9 @@ Item {
                         readonly property string cardName: modelData.name
                         readonly property color tint: Theme.classColor(modelData.classId)
                         width: flow.cardWidth
-                        height: 150
+                        height: 132
                         radius: Theme.radius2xl
-                        color: Qt.rgba(tint.r, tint.g, tint.b, area.containsMouse ? 0.16 : 0.08)
-                        border.color: Qt.rgba(tint.r, tint.g, tint.b, modelData.current ? 0.95 : 0.5)
+                        color: area.containsMouse ? Theme.surfaceHigh : Theme.surface
 
                         Tappable { id: area; anchors.fill: parent; hoverEnabled: true; name: "Open " + card.modelData.name; ringRadius: 12; onClicked: page.openRequested(card.modelData.id) }
 
@@ -212,7 +211,7 @@ Item {
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: Theme.space6
-                                Avatar { size: 42; label: card.modelData.name; tint: card.tint; imageUri: card.modelData.portraitUri || "" }
+                                Avatar { size: 52; label: card.modelData.name; tint: card.tint; imageUri: card.modelData.portraitUri || "" }
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: Theme.hairline
@@ -226,25 +225,16 @@ Item {
                                         font.weight: Font.DemiBold
                                         elide: Text.ElideRight
                                     }
-                                    Label { Layout.fillWidth: true; text: card.modelData.subtitle; color: card.tint; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
+                                    Label { Layout.fillWidth: true; text: card.modelData.subtitle; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
+                                }
+                                HitDie {
+                                    visible: card.modelData.maxHp > 0
+                                    size: 62; value: card.modelData.hp; maximum: card.modelData.maxHp
+                                    Accessible.role: Accessible.StaticText
+                                    Accessible.name: "Hit points: " + card.modelData.hp + " of " + card.modelData.maxHp
                                 }
                             }
                             Item { Layout.fillHeight: true }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                visible: card.modelData.maxHp > 0
-                                spacing: Theme.space5
-                                Label { text: "HP"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
-                                Rectangle {
-                                    Layout.fillWidth: true; Layout.preferredHeight: 6; radius: Theme.radiusFull; color: Theme.surfaceHigh
-                                    Rectangle {
-                                        height: parent.height; radius: Theme.radiusSm
-                                        width: card.modelData.maxHp > 0 ? parent.width * Math.max(0, card.modelData.hp) / card.modelData.maxHp : 0
-                                        color: card.modelData.hp * 4 > card.modelData.maxHp ? Theme.green : Theme.red
-                                    }
-                                }
-                                Text { textFormat: Text.PlainText; text: card.modelData.hp + " / " + card.modelData.maxHp; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
-                            }
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: Theme.space2

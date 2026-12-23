@@ -111,7 +111,7 @@ C.Popup {
                 anchors.top: parent.top
                 anchors.margins: Theme.space6
                 spacing: Theme.space3
-                Label { text: "THIS ALSO CHANGES"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { text: "This also changes"; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Label {
                     visible: root.impact.parties.length > 0
                     Layout.fillWidth: true
@@ -146,7 +146,7 @@ C.Popup {
             PushButton {
                 text: "Delete character"
                 background: Rectangle { radius: Theme.radiusLg; color: Theme.red }
-                contentItem: Text { textFormat: Text.PlainText; text: parent.text; color: "white"; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.Medium; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                contentItem: Text { textFormat: Text.PlainText; text: parent.text; color: Theme.redInk; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.Medium; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                 onClicked: root.confirm()
             }
         }

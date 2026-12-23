@@ -143,7 +143,7 @@ void EncounterViewModel::refresh() {
     const QString snapshot = QString::fromStdString(e.toJson().dump());
     LiveSession::instance().publish(snapshot);
     SessionService::instance().syncEncounter(snapshot);   // the room, when it is open
-    static const char* const playerTints[] = {"#6fa8e8", "#d6a64f", "#a78bfa", "#62bd90"};
+    static const char* const playerTints[] = {"#79aeea", "#d6a64f", "#a78bfa", "#7fd0a4"};
     int playerIndex = 0;
     refreshRulingTargets();
     combatants_.clear();
@@ -184,7 +184,7 @@ void EncounterViewModel::refresh() {
         row["hpText"] = c.maxHp > 0 ? QStringLiteral("%1 / %2").arg(c.hp).arg(c.maxHp) + (c.tempHp > 0 ? QStringLiteral(" +%1").arg(c.tempHp) : QString())
                                     : QStringLiteral("—");
         row["barColor"] =
-            down ? QStringLiteral("#e46c5f") : (pct > 50 ? QStringLiteral("#62bd90") : (pct > 25 ? QStringLiteral("#d6a64f") : QStringLiteral("#e46c5f")));
+            down ? QStringLiteral("#f0a48f") : (pct > 50 ? QStringLiteral("#7fd0a4") : (pct > 25 ? QStringLiteral("#d6a64f") : QStringLiteral("#f0a48f")));
         row["tint"] = c.kind == "player" ? QString::fromLatin1(playerTints[playerIndex++ % 4]) : QStringLiteral("#c97b6a");
         QStringList conditions;
         for (const auto& s : c.conditions) conditions << qs(s);

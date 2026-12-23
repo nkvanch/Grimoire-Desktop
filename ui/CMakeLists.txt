@@ -204,6 +204,8 @@ set(GRIMOIRE_UI_QML
     qml/LevelFeatures.qml
     qml/TraitAdvanced.qml
     qml/Toggle.qml
+    qml/HitDie.qml
+    qml/SectionTitle.qml
     qml/ChoiceList.qml
     qml/Chips.qml
     qml/FieldText.qml
@@ -217,13 +219,11 @@ set(GRIMOIRE_UI_QML
 )
 
 set(GRIMOIRE_UI_RESOURCES
-    fonts/IBMPlexMono-Regular.ttf
-    fonts/IBMPlexMono-Medium.ttf
-    fonts/IBMPlexSans-Regular.ttf
-    fonts/IBMPlexSans-Medium.ttf
-    fonts/IBMPlexSans-SemiBold.ttf
-    fonts/Newsreader-Medium.ttf
-    fonts/Newsreader-SemiBold.ttf
+    fonts/GrimoireText-Regular.ttf
+    fonts/GrimoireText-Medium.ttf
+    fonts/GrimoireText-SemiBold.ttf
+    fonts/GrimoireText-Bold.ttf
+    fonts/GrimoireDisplay-SemiBold.ttf
 )
 
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)

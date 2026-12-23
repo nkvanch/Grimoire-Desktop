@@ -73,10 +73,10 @@ C.Popup {
         const roles = (m.roleTags || []).map(t => ({ text: t.label, color: String(Theme.roleGroupColor(t.group)) }))
         const abilities = (m.primaryAbilities || []).map(a => ({ text: a.name, color: String(Theme.abilityColor(a.key)) }))
         return [
-            { label: "ROLE", pills: roles.length > 0 ? roles : [{ text: m.role, color: String(tint) }] },
-            { label: "PRIMARY ABILITY", pills: abilities.length > 0 ? abilities : (m.primary ? [{ text: m.primary, color: String(tint) }] : []) },
-            { label: "HIT DIE", pills: hitDie > 0 ? [{ text: "d" + hitDie, color: String(Theme.hitDieColor(hitDie)) }] : [] },
-            { label: "COMPLEXITY", pills: m.complexity ? [{ text: m.complexity, color: complexityColor(m.complexity) }] : [] }
+            { label: "Role", pills: roles.length > 0 ? roles : [{ text: m.role, color: String(tint) }] },
+            { label: "Primary ability", pills: abilities.length > 0 ? abilities : (m.primary ? [{ text: m.primary, color: String(tint) }] : []) },
+            { label: "Hit die", pills: hitDie > 0 ? [{ text: "d" + hitDie, color: String(Theme.hitDieColor(hitDie)) }] : [] },
+            { label: "Complexity", pills: m.complexity ? [{ text: m.complexity, color: complexityColor(m.complexity) }] : [] }
         ].filter(g => g.pills.length > 0)
     }
 
@@ -146,7 +146,7 @@ C.Popup {
                     Layout.preferredHeight: 32
                     Layout.preferredWidth: tabText.implicitWidth + 28
                     radius: Theme.radiusLg
-                    color: on ? Qt.rgba(root.tint.r, root.tint.g, root.tint.b, 0.2) : (tabArea.containsMouse ? Qt.rgba(1, 1, 1, 0.04) : "transparent")
+                    color: on ? Qt.rgba(root.tint.r, root.tint.g, root.tint.b, 0.2) : (tabArea.containsMouse ? Qt.alpha(Theme.text, 0.04) : "transparent")
                     border.color: on ? root.tint : Theme.border
                     Text { textFormat: Text.PlainText; id: tabText; anchors.centerIn: parent; text: tab.modelData.label; color: tab.on ? Theme.text : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: tab.on ? Font.DemiBold : Font.Normal }
                     Tappable { id: tabArea; anchors.fill: parent; hoverEnabled: true; name: tab.modelData.label; role: Accessible.PageTab; checkable: true; checked: tab.on; onClicked: root.layer = tab.modelData.id }
@@ -211,7 +211,7 @@ C.Popup {
                                     id: cellCol
                                     anchors.centerIn: parent
                                     spacing: Theme.space3
-                                    Label { text: cell.modelData.label; color: root.tint; font.pixelSize: Theme.fontFine; font.letterSpacing: 1.1 }
+                                    Label { text: cell.modelData.label; color: root.tint; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                                     Row {
                                         spacing: Theme.space3
                                         Repeater {
@@ -222,10 +222,11 @@ C.Popup {
                                                 objectName: "metaPill"
                                                 property string pillText: modelData.text
                                                 property string pillColor: modelData.color
-                                                width: pillLabel.implicitWidth + 22; height: 26; radius: Theme.radiusFull
-                                                color: Qt.alpha(modelData.color, 0.18)
-                                                border.color: Qt.alpha(modelData.color, 0.75)
-                                                Text { textFormat: Text.PlainText; id: pillLabel; anchors.centerIn: parent; text: pill.modelData.text; color: pill.modelData.color; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.DemiBold }
+                                                readonly property color tint: Theme.onPage(modelData.color)
+                                                width: pillLabel.implicitWidth + 22; height: 26; radius: Theme.radiusMd
+                                                color: Qt.alpha(tint, 0.18)
+                                                border.color: Qt.alpha(tint, 0.75)
+                                                Text { textFormat: Text.PlainText; id: pillLabel; anchors.centerIn: parent; text: pill.modelData.text; color: pill.tint; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.DemiBold }
                                             }
                                         }
                                     }
@@ -255,7 +256,7 @@ C.Popup {
                         visible: chips.count > 0
                         Layout.fillWidth: true
                         spacing: Theme.space3
-                        Label { text: root.kind === "class" ? "KEY MECHANICS" : "KEY TRAITS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                        Label { text: root.kind === "class" ? "Key mechanics" : "Key traits"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                         Flow {
                             Layout.fillWidth: true
                             spacing: Theme.space3
@@ -265,7 +266,7 @@ C.Popup {
                                                              : (root.detail.traits || []).slice(0, 6).map(t => t.name)
                                 delegate: Rectangle {
                                     required property string modelData
-                                    width: chipLabel.implicitWidth + 22; height: 28; radius: Theme.radiusFull
+                                    width: chipLabel.implicitWidth + 22; height: 28; radius: Theme.radiusMd
                                     color: Qt.rgba(root.tint.r, root.tint.g, root.tint.b, 0.14)
                                     border.color: Qt.rgba(root.tint.r, root.tint.g, root.tint.b, 0.5)
                                     Text { textFormat: Text.PlainText; id: chipLabel; anchors.centerIn: parent; text: parent.modelData; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
@@ -294,14 +295,14 @@ C.Popup {
                                     anchors.centerIn: parent
                                     width: parent.width - 28
                                     spacing: Theme.space1
-                                    Label { text: factCell.modelData.label.toUpperCase(); color: root.tint; font.pixelSize: Theme.fontFine; font.letterSpacing: 1.1 }
+                                    Label { text: factCell.modelData.label; color: root.tint; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                                     Text { objectName: "detailPlain"; textFormat: Text.PlainText; Layout.fillWidth: true; text: factCell.modelData.value; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; wrapMode: Text.Wrap }
                                 }
                             }
                         }
                     }
 
-                    Label { visible: root.kind === "class" && !!root.detail.meta; text: "PLAYSTYLE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    Label { visible: root.kind === "class" && !!root.detail.meta; text: "Playstyle"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     Label {
                         visible: root.kind === "class" && !!root.detail.meta
                         Layout.fillWidth: true
@@ -320,7 +321,7 @@ C.Popup {
                             anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                             anchors.margins: Theme.space6
                             spacing: Theme.space2
-                            Label { text: "RECOMMENDED BUILD"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.1 }
+                            Label { text: "Recommended build"; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                             Label { Layout.fillWidth: true; text: root.detail.meta ? root.detail.meta.recommendation : ""; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap; elide: Text.ElideNone }
                         }
                     }
@@ -411,19 +412,20 @@ C.Popup {
                                                 delegate: Rectangle {
                                                     id: tagChip
                                                     required property var modelData
-                                                    width: tagText.implicitWidth + 14; height: 20; radius: Theme.radiusFull
-                                                    color: Qt.alpha(modelData.color, 0.16)
-                                                    border.color: Qt.alpha(modelData.color, 0.6)
-                                                    Text { textFormat: Text.PlainText; id: tagText; anchors.centerIn: parent; text: tagChip.modelData.text; color: tagChip.modelData.color; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel; font.weight: Font.Medium }
+                                                    width: tagText.implicitWidth + 14; height: 20; radius: Theme.radiusMd
+                                                    readonly property color tint: Theme.onPage(modelData.color)
+                                                    color: Qt.alpha(tint, 0.16)
+                                                    border.color: Qt.alpha(tint, 0.6)
+                                                    Text { textFormat: Text.PlainText; id: tagText; anchors.centerIn: parent; text: tagChip.modelData.text; color: tagChip.tint; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel; font.weight: Font.Medium }
                                                 }
                                             }
                                         }
                                         Item { Layout.fillWidth: true }
                                         Rectangle {
                                             visible: featRow.modelData.level !== undefined
-                                            Layout.preferredHeight: 22; Layout.preferredWidth: lvText.implicitWidth + 16; radius: Theme.radiusFull
+                                            Layout.preferredHeight: 22; Layout.preferredWidth: lvText.implicitWidth + 16; radius: Theme.radiusMd
                                             color: Qt.rgba(root.tint.r, root.tint.g, root.tint.b, 0.2)
-                                            Text { textFormat: Text.PlainText; id: lvText; anchors.centerIn: parent; text: "Lv " + featRow.modelData.level; color: root.tint; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
+                                            Text { textFormat: Text.PlainText; id: lvText; anchors.centerIn: parent; text: "Lv " + featRow.modelData.level; color: root.tint; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel }
                                         }
                                         Text { textFormat: Text.PlainText; text: featRow.open ? "▲" : "▼"; color: Theme.dim; font.pixelSize: Theme.fontBody }
                                     }
@@ -436,12 +438,12 @@ C.Popup {
                                     Layout.rightMargin: Theme.space7
                                     Layout.bottomMargin: Theme.space6
                                     spacing: Theme.space5
-                                    Rectangle { Layout.preferredWidth: 3; Layout.fillHeight: true; radius: Theme.radiusFull; color: root.tint }
+                                    Rectangle { Layout.preferredWidth: 3; Layout.fillHeight: true; radius: Theme.radiusMd; color: root.tint }
                                     Label {
                                         objectName: "featureText"
                                         Layout.fillWidth: true
                                         textFormat: Text.StyledText
-                                        text: root.character ? root.character.highlightRules(featRow.modelData.text) : featRow.modelData.text
+                                        text: root.character ? Theme.onPageHtml(root.character.highlightRules(featRow.modelData.text)) : featRow.modelData.text
                                         color: Theme.text; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap; elide: Text.ElideNone
                                         lineHeight: 1.2
                                     }
@@ -470,8 +472,8 @@ C.Popup {
                         Layout.fillWidth: true
                         Layout.bottomMargin: Theme.space3
                         spacing: 0   // as in the rows below, or the headings drift off their columns
-                        Label { text: "LV"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.preferredWidth: 36 }
-                        Label { text: "FEATURES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+                        Label { text: "LV"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.preferredWidth: 36 }
+                        Label { text: "Features"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
                         Repeater {
                             model: root.slotColumns
                             delegate: Label { required property int index; text: root.ordinal(index + 1); color: Theme.spells; font.pixelSize: Theme.fontLabel; Layout.preferredWidth: 34; horizontalAlignment: Text.AlignHCenter }
@@ -485,12 +487,12 @@ C.Popup {
                             required property int index
                             Layout.fillWidth: true
                             implicitHeight: Math.max(36, levelText.implicitHeight + 16)
-                            color: index % 2 === 0 ? "transparent" : Qt.rgba(1, 1, 1, 0.02)
+                            color: index % 2 === 0 ? "transparent" : Qt.alpha(Theme.text, 0.02)
                             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
                             RowLayout {
                                 anchors.fill: parent
                                 spacing: 0
-                                Text { textFormat: Text.PlainText; Layout.preferredWidth: 36; text: levelRow.modelData.level; color: root.tint; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
+                                Text { textFormat: Text.PlainText; Layout.preferredWidth: 36; text: levelRow.modelData.level; color: root.tint; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
                                 Text {
                                     textFormat: Text.PlainText
                                     id: levelText
@@ -514,7 +516,7 @@ C.Popup {
                                         horizontalAlignment: Text.AlignHCenter
                                         text: count > 0 ? count : "–"
                                         color: count > 0 ? Theme.spells : Theme.border
-                                        font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge
+                                        font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge
                                     }
                                 }
                             }
@@ -554,7 +556,7 @@ C.Popup {
                                         anchors.rightMargin: Theme.space7
                                         spacing: Theme.space5
                                         Text { objectName: "detailPlain"; textFormat: Text.PlainText; Layout.fillWidth: true; text: subRow.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium }
-                                        Text { textFormat: Text.PlainText; visible: subRow.modelData.bonus.length > 0; text: subRow.modelData.bonus; color: root.tint; font.family: Theme.fontMono; font.pixelSize: Theme.fontBody }
+                                        Text { textFormat: Text.PlainText; visible: subRow.modelData.bonus.length > 0; text: subRow.modelData.bonus; color: root.tint; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                                         Text { textFormat: Text.PlainText; text: subRow.open ? "▲" : "▼"; color: Theme.dim; font.pixelSize: Theme.fontBody }
                                     }
                                     Tappable { anchors.fill: parent; name: subRow.modelData.name || ""; checkable: true; checked: subRow.open; onClicked: root.openIndex = subRow.open ? -1 : subRow.index }
@@ -569,7 +571,7 @@ C.Popup {
                                         Layout.bottomMargin: Theme.space5
                                         spacing: Theme.space1
                                         Text { objectName: "detailPlain"; textFormat: Text.PlainText; text: modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.Medium }
-                                        Label { Layout.fillWidth: true; textFormat: Text.StyledText; text: root.character ? root.character.highlightRules(modelData.text) : modelData.text; color: Theme.text; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.15 }
+                                        Label { Layout.fillWidth: true; textFormat: Text.StyledText; text: root.character ? Theme.onPageHtml(root.character.highlightRules(modelData.text)) : modelData.text; color: Theme.text; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.15 }
                                     }
                                 }
                             }

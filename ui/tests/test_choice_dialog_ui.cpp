@@ -290,7 +290,7 @@ TEST_CASE("the attacks card tells the table's flanking rule", "[app][effectiveru
     App app(fighterAtFour("asi_or_feat", dir));
     CharacterViewModel* vm = builderViewModelOf(app);
     pump(200);
-    REQUIRE(app.findText(QStringLiteral("ATTACKS")) != nullptr);   // the fighter has attacks to put it under
+    REQUIRE(app.findText(QStringLiteral("Attacks")) != nullptr);   // the fighter has attacks to put it under
     CHECK(app.findText(QStringLiteral("Flanking: advantage on melee attacks (table rule)")) == nullptr);
 
     QVariantMap rules;

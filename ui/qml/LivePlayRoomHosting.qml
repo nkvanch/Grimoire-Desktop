@@ -36,7 +36,7 @@ ColumnLayout {
     // before it is open: which network the players are on, when this computer is on more than one (a router and a hotspot it makes, say)
     Label {
         visible: !RoomService.running && RoomService.addresses.length > 1
-        text: "THE PLAYERS ARE ON"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1
+        text: "The players are on"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
     }
     Chips {
         objectName: "roomNetwork"
@@ -73,7 +73,7 @@ ColumnLayout {
             id: roomLimit
             Layout.preferredWidth: 104; Layout.preferredHeight: 34
             placeholderText: "Max players"; placeholderTextColor: Theme.dim
-            color: Theme.text; font.pixelSize: Theme.fontBodyLarge; font.family: Theme.fontMono
+            color: Theme.text; font.pixelSize: Theme.fontBodyLarge; font.family: Theme.fontUi
             inputMethodHints: Qt.ImhDigitsOnly
             validator: IntValidator { bottom: 1; top: 99 }
             leftPadding: Theme.space5
@@ -99,7 +99,7 @@ ColumnLayout {
         visible: RoomService.running
         Layout.alignment: Qt.AlignHCenter
         text: RoomService.roomCode
-        color: Theme.gold; font.family: Theme.fontMono; font.pixelSize: Theme.fontDisplay; font.letterSpacing: 4
+        color: Theme.gold; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplay
     }
     Label {
         visible: RoomService.running

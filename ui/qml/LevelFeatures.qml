@@ -103,8 +103,8 @@ ColumnLayout {
                     Rectangle {
                         visible: root.withLevel
                         Layout.preferredWidth: 54; Layout.preferredHeight: 26; radius: Theme.radiusMd
-                        color: Theme.surface; border.color: Theme.border
-                        Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "Lv " + row.modelData.level; color: Theme.gold; font.family: Theme.fontMono; font.pixelSize: Theme.fontBody }
+                        color: Theme.surface; border.color: Theme.surface
+                        Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "Lv " + row.modelData.level; color: Theme.gold; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true

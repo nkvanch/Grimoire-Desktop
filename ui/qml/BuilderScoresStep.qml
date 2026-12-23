@@ -65,12 +65,12 @@ ColumnLayout {
                     Column {
                         anchors.centerIn: parent
                         spacing: Theme.hairline
-                        Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: result.modelData; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontTitleLarge }
+                        Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: result.modelData; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge }
                         // which ability holds it now
                         Text {
                             textFormat: Text.PlainText
                             anchors.horizontalCenter: parent.horizontalCenter
-                            color: Theme.dim; font.pixelSize: Theme.fontFine; font.letterSpacing: 1
+                            color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
                             text: { for (const a of builder.abilities) if (builder.rollOrder[a] === result.index) return a.toUpperCase(); return "" }
                         }
                     }
@@ -102,11 +102,11 @@ ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: Theme.space6
                     spacing: Theme.space2
-                    Label { Layout.alignment: Qt.AlignHCenter; text: builder.abilityNames[tile.modelData].toUpperCase(); color: tile.tint; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.2; font.weight: Font.DemiBold }
+                    Label { Layout.alignment: Qt.AlignHCenter; text: builder.abilityNames[tile.modelData]; color: tile.tint; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     RowLayout {
                         Layout.alignment: Qt.AlignHCenter
                         spacing: Theme.space5
-                        Text { textFormat: Text.PlainText; visible: builder.method !== "manual"; text: builder.scores[tile.modelData]; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontHero }
+                        Text { textFormat: Text.PlainText; visible: builder.method !== "manual"; text: builder.scores[tile.modelData]; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHero }
                         // Manual: the score can be typed as well as stepped (asked 2026-11-19); kept to 3 and the table's cap when the typing ends
                         FieldInput {
                             id: scoreField
@@ -115,7 +115,7 @@ ColumnLayout {
                             Layout.preferredWidth: 64
                             Layout.preferredHeight: 48
                             text: String(builder.scores[tile.modelData])
-                            color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontDisplay
+                            color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplay
                             horizontalAlignment: Text.AlignHCenter
                             selectByMouse: true
                             validator: IntValidator { bottom: 0; top: 99 }
@@ -123,7 +123,7 @@ ColumnLayout {
                             Accessible.name: builder.abilityNames[tile.modelData] + " score"
                             onEditingFinished: builder.setScore(tile.modelData, parseInt(text))
                         }
-                        Text { textFormat: Text.PlainText; text: builder.modText(builder.scores[tile.modelData]); color: tile.tint; font.family: Theme.fontMono; font.pixelSize: Theme.fontTitle; Layout.alignment: Qt.AlignVCenter }
+                        Text { textFormat: Text.PlainText; text: builder.modText(builder.scores[tile.modelData]); color: tile.tint; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; Layout.alignment: Qt.AlignVCenter }
                     }
                     Flow {
                         visible: builder.method === "standard"
@@ -138,7 +138,7 @@ ColumnLayout {
                                 width: 34; height: 26; radius: Theme.radiusMd
                                 color: on ? Qt.rgba(tile.tint.r, tile.tint.g, tile.tint.b, 0.3) : Theme.surface
                                 border.color: on ? tile.tint : Theme.border
-                                Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: parent.modelData; color: parent.on ? Theme.text : Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontBody }
+                                Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: parent.modelData; color: parent.on ? Theme.text : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                                 Tappable { anchors.fill: parent; name: "Give " + parent.modelData + " to " + builder.abilityNames[tile.modelData]; checkable: true; checked: parent.on; ringRadius: 6; onClicked: builder.giveValue(tile.modelData, parent.modelData) }
                             }
                         }

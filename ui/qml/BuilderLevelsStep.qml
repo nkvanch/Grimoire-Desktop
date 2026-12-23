@@ -30,7 +30,7 @@ ColumnLayout {
             implicitHeight: levelColumn.implicitHeight + 20
             radius: Theme.radiusXl
             color: Theme.surface
-            border.color: Theme.border
+            border.color: Theme.surface
             ColumnLayout {
                 id: levelColumn
                 anchors.left: parent.left
@@ -41,7 +41,7 @@ ColumnLayout {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.space5
-                    Text { textFormat: Text.PlainText; text: "Level " + levelRow.modelData; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis; font.weight: Font.DemiBold }
+                    Text { textFormat: Text.PlainText; text: "Level " + levelRow.modelData; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.DemiBold }
                     Label {
                         Layout.fillWidth: true
                         text: levelRow.info ? builder.nameIn(builder.options.classes, levelRow.info.classId) + " " + levelRow.info.classLevel : ""

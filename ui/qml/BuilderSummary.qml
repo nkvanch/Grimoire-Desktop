@@ -6,9 +6,7 @@ import Grimoire
 Rectangle {
     // what it uses from the page it sits in
     property var builder
-    color: Qt.rgba(builder.classTint.r, builder.classTint.g, builder.classTint.b, 0.05)
-    Rectangle { anchors.left: parent.left; width: 1; height: parent.height; color: Theme.border }
-    Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 4; color: builder.classTint }
+    color: Theme.chrome
 
     ColumnLayout {
         anchors.fill: parent
@@ -16,7 +14,7 @@ Rectangle {
         anchors.topMargin: Theme.space11
         spacing: Theme.space6
 
-        Label { text: "YOUR CHARACTER"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.4; font.weight: Font.DemiBold }
+        SectionTitle { text: "Your character" }
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.space6
@@ -36,7 +34,7 @@ Rectangle {
                     Layout.fillWidth: true
                     text: (builder.raceId.length > 0 ? builder.nameIn(builder.options.species, builder.raceId) : "?") + " "
                           + (builder.classId.length > 0 ? builder.nameIn(builder.options.classes, builder.classId) : "?") + " " + builder.level
-                    color: builder.classTint; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight
+                    color: Theme.muted; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight
                 }
                 Label {
                     Layout.fillWidth: true
@@ -53,50 +51,33 @@ Rectangle {
             rowSpacing: Theme.space4
             Repeater {
                 model: builder.abilities
-                delegate: Rectangle {
+                delegate: Card {
                     id: mini
                     required property string modelData
-                    readonly property color tint: Theme.abilityColor(modelData)
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 58
-                    radius: Theme.radiusXl
-                    color: Qt.rgba(tint.r, tint.g, tint.b, 0.12)
-                    border.color: Qt.rgba(tint.r, tint.g, tint.b, 0.45)
+                    Layout.preferredHeight: 66
+                    border.color: Theme.surface
                     Column {
                         anchors.centerIn: parent
                         spacing: 0
-                        Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: mini.modelData.toUpperCase(); color: mini.tint; font.family: Theme.fontUi; font.pixelSize: Theme.fontFine; font.letterSpacing: 1 }
-                        Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: builder.scores[mini.modelData]; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontTitle }
-                        Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: builder.modText(builder.scores[mini.modelData]); color: Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
+                        Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: mini.modelData.toUpperCase(); color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel; font.weight: Font.DemiBold }
+                        Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: builder.scores[mini.modelData]; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge }
+                        Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: builder.modText(builder.scores[mini.modelData]); color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel }
                     }
                 }
             }
         }
 
-        // what follows from it: hit points and the die, in the die's colour
-        Rectangle {
-            id: dieBox
-            readonly property color dieTint: Theme.hitDieColor(builder.chosenClass ? builder.chosenClass.hitDie : 0)
+        // what follows from it: the hit points and the die they come from
+        RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 64
-            radius: Theme.radiusXl
-            color: Qt.rgba(dieTint.r, dieTint.g, dieTint.b, 0.12)
-            border.color: Qt.rgba(dieTint.r, dieTint.g, dieTint.b, 0.5)
-            RowLayout {
-                anchors.fill: parent
-                anchors.margins: Theme.space6
-                spacing: Theme.space8
-                ColumnLayout {
-                    spacing: 0
-                    Label { text: "HIT POINTS (ABOUT)"; color: dieBox.dieTint; font.pixelSize: Theme.fontFine; font.letterSpacing: 1 }
-                    Text { textFormat: Text.PlainText; text: builder.hpEstimate > 0 ? builder.hpEstimate : "—"; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontHeadline }
-                }
-                ColumnLayout {
-                    spacing: 0
-                    Label { text: "HIT DIE"; color: dieBox.dieTint; font.pixelSize: Theme.fontFine; font.letterSpacing: 1 }
-                    Text { textFormat: Text.PlainText; text: builder.chosenClass && builder.chosenClass.hitDie > 0 ? "d" + builder.chosenClass.hitDie : "—"; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontHeadline }
-                }
-                Item { Layout.fillWidth: true }
+            spacing: Theme.space6
+            HitDie { size: 72; value: Math.max(0, builder.hpEstimate); maximum: value }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.space1
+                Label { text: "hit points, about"; color: Theme.muted }
+                Label { visible: !!builder.chosenClass && builder.chosenClass.hitDie > 0; text: visible ? "d" + builder.chosenClass.hitDie + " hit die" : ""; color: Theme.muted }
             }
         }
 
@@ -105,7 +86,7 @@ Rectangle {
             visible: builder.hasDraft
             Layout.fillWidth: true
             spacing: Theme.space2
-            Label { text: "DECISIONS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.2; font.weight: Font.DemiBold }
+            SectionTitle { text: "Decisions" }
             Repeater {
                 model: builder.choiceSteps
                 delegate: Rectangle {
@@ -117,14 +98,13 @@ Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 30
                     radius: Theme.radiusLg
-                    color: Qt.rgba(modelData.tint.r, modelData.tint.g, modelData.tint.b, decArea.containsMouse ? 0.2 : 0.1)
-                    border.color: Qt.rgba(modelData.tint.r, modelData.tint.g, modelData.tint.b, 0.4)
+                    color: decArea.containsMouse ? Theme.surfaceHigh : Theme.surface
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.space5
                         anchors.rightMargin: Theme.space5
                         Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: dec.modelData.label; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
-                        Text { textFormat: Text.PlainText; text: dec.done === dec.total ? "✓" : dec.done + "/" + dec.total; color: dec.done === dec.total ? Theme.green : dec.modelData.tint; font.family: Theme.fontMono; font.pixelSize: Theme.fontBody }
+                        Text { textFormat: Text.PlainText; text: dec.done === dec.total ? "✓" : dec.done + "/" + dec.total; color: dec.done === dec.total ? Theme.green : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                     }
                     Tappable { id: decArea; anchors.fill: parent; hoverEnabled: true; name: dec.modelData.label; onClicked: builder.goTo(dec.modelData.id) }
                 }
@@ -150,8 +130,7 @@ Rectangle {
             implicitHeight: 46
             text: "Create character"
             enabled: builder.ready
-            background: Rectangle { radius: Theme.radiusXl; color: builder.classTint; opacity: parent.enabled ? 1 : 0.35 }
-            contentItem: Text { textFormat: Text.PlainText; text: parent.text; color: Theme.inkOnAccent; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            primary: true
             onClicked: builder.create()
         }
     }

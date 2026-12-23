@@ -9,7 +9,7 @@ Card {
     property var character
     readonly property var saves: character ? character.play.deathSaves : ({ atZero: false, successes: 0, failures: 0, stable: false, dead: false })
     implicitHeight: column.implicitHeight + 32
-    border.color: saves.atZero ? Theme.red : (character && character.play.wildShape.active === true ? Theme.goldDim : Theme.border)
+    border.color: saves.atZero ? Theme.red : (character && character.play.wildShape.active === true ? Theme.goldDim : Theme.surface)
 
     function openAdd() { conditionDialog.openDialog() }
 
@@ -29,7 +29,7 @@ Card {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.space5
-                Label { text: "WILD SHAPE"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+                Label { text: "Wild shape"; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
                 PushButton { text: "Leave the form"; implicitHeight: 26; onClicked: root.character.play.endWildShape() }
             }
             RowLayout {
@@ -39,11 +39,11 @@ Card {
                 Text {
                     textFormat: Text.PlainText
                     text: "Form " + root.character.play.wildShape.beastHp + " / " + root.character.play.wildShape.beastHpMax
-                    color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis
+                    color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis
                 }
             }
             Rectangle {
-                Layout.fillWidth: true; Layout.preferredHeight: 6; radius: Theme.radiusFull; color: Theme.surfaceHigh
+                Layout.fillWidth: true; Layout.preferredHeight: 6; radius: Theme.radiusMd; color: Theme.surfaceHigh
                 Rectangle {
                     height: parent.height; radius: Theme.radiusSm; color: Theme.gold
                     width: root.character.play.wildShape.beastHpMax > 0 ? parent.width * root.character.play.wildShape.beastHp / root.character.play.wildShape.beastHpMax : 0
@@ -65,7 +65,7 @@ Card {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.space5
-                Label { text: "COMPANION"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+                Label { text: "Companion"; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
                 PushButton {
                     visible: root.character.play.companion.active !== true
                     text: "Summon " + (root.character.play.companion.name ? root.character.play.companion.name : "")
@@ -83,16 +83,16 @@ Card {
                     text: root.character.play.companion.name ? root.character.play.companion.name : ""
                     color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold; Layout.fillWidth: true
                 }
-                Text { textFormat: Text.PlainText; text: "AC " + root.character.play.companion.ac; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
+                Text { textFormat: Text.PlainText; text: "AC " + root.character.play.companion.ac; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
                 Text {
                     textFormat: Text.PlainText
                     text: root.character.play.companion.hp + " / " + root.character.play.companion.hpMax
-                    color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis
+                    color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis
                 }
             }
             Rectangle {
                 visible: root.character.play.companion.active === true
-                Layout.fillWidth: true; Layout.preferredHeight: 6; radius: Theme.radiusFull; color: Theme.surfaceHigh
+                Layout.fillWidth: true; Layout.preferredHeight: 6; radius: Theme.radiusMd; color: Theme.surfaceHigh
                 Rectangle {
                     height: parent.height; radius: Theme.radiusSm; color: Theme.gold
                     width: root.character.play.companion.hpMax > 0 ? parent.width * root.character.play.companion.hp / root.character.play.companion.hpMax : 0
@@ -148,7 +148,7 @@ Card {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 0
-                    Label { text: "HEROIC INSPIRATION"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    Label { text: "Heroic inspiration"; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     Label { objectName: "heroicState"; text: heroic.has ? "\u2605 You have it" : "None"; color: heroic.has ? Theme.gold : Theme.text; font.pixelSize: Theme.fontEmphasis }
                 }
                 PushButton {
@@ -202,7 +202,7 @@ Card {
                     required property var modelData
                     Layout.fillWidth: true
                     spacing: Theme.space3
-                    Label { text: shape.modelData.name.toUpperCase(); textFormat: Text.PlainText; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    Label { text: shape.modelData.name; textFormat: Text.PlainText; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     Label { visible: shape.modelData.forms.length === 0; text: "No form fits right now."; color: Theme.dim; font.pixelSize: Theme.fontBody }
                     Flow {
                         Layout.fillWidth: true
@@ -230,7 +230,7 @@ Card {
             visible: root.character.play.summonables.length > 0 || root.character.play.summons.length > 0
             Layout.fillWidth: true
             spacing: Theme.space4
-            Label { text: "SUMMONS"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+            Label { text: "Summons"; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
             Repeater {
                 model: root.character.play.summonables
                 delegate: RowLayout {
@@ -271,8 +271,8 @@ Card {
                         Layout.fillWidth: true
                         spacing: Theme.space5
                         Label { text: one.modelData.name; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; Layout.fillWidth: true }
-                        Text { textFormat: Text.PlainText; text: "AC " + (one.modelData.ac || 0); color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
-                        Text { textFormat: Text.PlainText; objectName: "summonHp_" + one.modelData.id; text: one.modelData.hp + " / " + one.modelData.hpMax; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis }
+                        Text { textFormat: Text.PlainText; text: "AC " + (one.modelData.ac || 0); color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
+                        Text { textFormat: Text.PlainText; objectName: "summonHp_" + one.modelData.id; text: one.modelData.hp + " / " + one.modelData.hpMax; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis }
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -314,7 +314,7 @@ Card {
             visible: root.character.play.receivedGifts.length > 0
             Layout.fillWidth: true
             spacing: Theme.space4
-            Label { text: "GIVEN TO YOU"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+            Label { text: "Given to you"; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
             Repeater {
                 model: root.character.play.receivedGifts
                 delegate: RowLayout {
@@ -356,7 +356,7 @@ Card {
             visible: root.character.play.marks.length > 0
             Layout.fillWidth: true
             spacing: Theme.space4
-            Label { text: "MARKS ON TARGETS"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+            Label { text: "Marks on targets"; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
             Repeater {
                 model: root.character.play.marks
                 delegate: ColumnLayout {
@@ -376,7 +376,7 @@ Card {
                         Label {
                             text: mark.modelData.status === "due" ? "DUE" : ""
                             visible: mark.modelData.status === "due"
-                            color: Theme.red; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1
+                            color: Theme.red; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
                         }
                         PushButton {
                             objectName: "endMark_" + mark.modelData.id
@@ -389,7 +389,7 @@ Card {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.space4
-                        Label { text: "TARGET"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                        Label { text: "Target"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                         // the name is kept when the field is left (or Enter), as one step: a step per key would rebuild the row under the cursor and fill the history
                         FieldInput {
                             objectName: "markTarget_" + mark.modelData.id
@@ -441,7 +441,7 @@ Card {
             visible: root.saves.atZero
             Layout.fillWidth: true
             spacing: Theme.space4
-            Label { text: "DEATH SAVES"; color: Theme.red; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+            Label { text: "Death saves"; color: Theme.red; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
             Label {
                 Layout.fillWidth: true
                 text: root.saves.dead ? "Dead: three failed death saves."
@@ -505,7 +505,7 @@ Card {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.space4
-            Label { text: "CONDITIONS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+            SectionTitle { text: "Conditions"; Layout.fillWidth: true }
             PushButton {
                 visible: {
                     for (let i = 0; i < root.character.play.conditions.length; ++i) if (root.character.play.conditions[i].rounds > 0) return true
@@ -535,7 +535,7 @@ Card {
                     required property var modelData
                     height: 28
                     width: chipRow.implicitWidth + 18
-                    radius: Theme.radiusFull
+                    radius: Theme.radiusMd
                     color: Qt.alpha(Theme.gold, 0.12)
                     border.color: Theme.goldDim
                     Row {
@@ -560,7 +560,7 @@ Card {
                 visible: root.character.play.exhaustion > 0
                 height: 28
                 width: exhaustRow.implicitWidth + 18
-                radius: Theme.radiusFull
+                radius: Theme.radiusMd
                 color: Qt.rgba(0.82, 0.30, 0.30, 0.12)
                 border.color: Theme.red
                 Row {
@@ -629,7 +629,7 @@ Card {
                     placeholderText: "until removed"
                     placeholderTextColor: Theme.dim
                     color: Theme.text
-                    font.family: Theme.fontMono
+                    font.family: Theme.fontUi
                     font.pixelSize: Theme.fontBodyLarge
                     leftPadding: Theme.space5
                     inputMethodHints: Qt.ImhDigitsOnly

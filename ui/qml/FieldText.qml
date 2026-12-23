@@ -14,10 +14,10 @@ ColumnLayout {
 
     Label {
         visible: root.label.length > 0
-        text: root.label.toUpperCase()
-        color: Theme.dim
-        font.pixelSize: Theme.fontLabel
-        font.letterSpacing: 1
+        text: root.label
+        color: Theme.muted
+        font.pixelSize: Theme.fontBody
+        font.weight: Font.DemiBold
     }
 
     FieldInput {

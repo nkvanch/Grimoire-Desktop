@@ -53,7 +53,7 @@ Card {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
-                Label { text: "WEAPON MASTERY"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { text: "Weapon mastery"; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Text { textFormat: Text.PlainText; text: root.mastery.mastered.length + " of " + root.mastery.capacity + " weapon kinds mastered"; color: Theme.text; font.pixelSize: Theme.fontBodyLarge }
             }
             PushButton {

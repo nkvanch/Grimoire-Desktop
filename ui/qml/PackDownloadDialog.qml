@@ -49,7 +49,7 @@ C.Popup {
             text: "A pack is downloaded over https only, then opened for review like any pack file: nothing is installed until you confirm."
         }
 
-        Label { text: "A LINK TO A PACK FILE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.topMargin: Theme.space2 }
+        Label { text: "A link to a pack file"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.topMargin: Theme.space2 }
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.space4
@@ -64,7 +64,7 @@ C.Popup {
             }
         }
 
-        Label { text: "OR A CATALOG"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.topMargin: Theme.space4 }
+        Label { text: "Or a catalog"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.topMargin: Theme.space4 }
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.space4
@@ -102,7 +102,7 @@ C.Popup {
                 height: rowColumn.implicitHeight + 20
                 radius: Theme.radiusLg
                 color: Theme.surface
-                border.color: Theme.border
+                border.color: Theme.surface
                 RowLayout {
                     anchors.fill: parent
                     anchors.margins: Theme.space5

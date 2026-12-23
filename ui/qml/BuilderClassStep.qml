@@ -12,14 +12,14 @@ ColumnLayout {
     spacing: Theme.space8
     RowLayout {
         spacing: Theme.space7
-        Label { text: "HIT DIE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Hit die"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Repeater {
             model: [6, 8, 10, 12]
             delegate: RowLayout {
                 required property int modelData
                 spacing: Theme.space2
                 Rectangle { Layout.preferredWidth: 10; Layout.preferredHeight: 10; radius: Theme.radiusFull; color: Theme.hitDieColor(modelData) }
-                Text { textFormat: Text.PlainText; text: "d" + modelData; color: Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontBody }
+                Text { textFormat: Text.PlainText; text: "d" + modelData; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
             }
         }
         Label { text: "the bigger the die, the more hit points"; color: Theme.dim; font.pixelSize: Theme.fontBody }
@@ -96,9 +96,9 @@ ColumnLayout {
     }
     RowLayout {
         spacing: Theme.space5
-        Label { text: "STARTING LEVEL"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Starting level"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         PushButton { objectName: "classLevelMinus"; text: "−"; implicitWidth: 32; implicitHeight: 28; onClicked: builder.level = Math.max(1, builder.level - 1) }
-        Text { textFormat: Text.PlainText; objectName: "classLevel"; text: builder.level; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontTitleSmall; Layout.preferredWidth: 26; horizontalAlignment: Text.AlignHCenter }
+        Text { textFormat: Text.PlainText; objectName: "classLevel"; text: builder.level; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleSmall; Layout.preferredWidth: 26; horizontalAlignment: Text.AlignHCenter }
         PushButton { objectName: "classLevelPlus"; text: "+"; implicitWidth: 32; implicitHeight: 28; onClicked: builder.level = Math.min(20 - builder.extraLevels, builder.level + 1) }
         Label { text: builder.level > 1 ? (builder.rollsHitPoints ? "Hit points are rolled: roll them in the Levels step." : "Hit points use the average of the die.") : "Level 1: the whole hit die."; color: Theme.dim; font.pixelSize: Theme.fontBody }
     }
@@ -107,7 +107,7 @@ ColumnLayout {
         visible: builder.classId.length > 0 && builder.tableRules.allowMulticlass !== false
         Layout.fillWidth: true
         spacing: Theme.space4
-        Label { text: "ADDITIONAL CLASSES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Additional classes"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Repeater {
             model: builder.extraClasses
             delegate: Rectangle {
@@ -121,7 +121,7 @@ ColumnLayout {
                 implicitHeight: extraBody.implicitHeight + 12
                 radius: Theme.radiusLg
                 color: Theme.surface
-                border.color: Theme.border
+                border.color: Theme.surface
                 ColumnLayout {
                     id: extraBody
                     anchors.left: parent.left
@@ -136,7 +136,7 @@ ColumnLayout {
                     spacing: Theme.space4
                     Label { Layout.fillWidth: true; text: builder.nameIn(builder.options.classes, extraRow.modelData.classId); font.weight: Font.Medium; elide: Text.ElideRight }
                     PushButton { objectName: "extraClassMinus_" + extraRow.modelData.classId; text: "−"; implicitWidth: 32; implicitHeight: 28; onClicked: builder.setExtraLevel(extraRow.modelData.classId, extraRow.modelData.level - 1) }
-                    Text { textFormat: Text.PlainText; text: extraRow.modelData.level; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontTitleSmall; Layout.preferredWidth: 26; horizontalAlignment: Text.AlignHCenter }
+                    Text { textFormat: Text.PlainText; text: extraRow.modelData.level; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleSmall; Layout.preferredWidth: 26; horizontalAlignment: Text.AlignHCenter }
                     PushButton { objectName: "extraClassPlus_" + extraRow.modelData.classId; text: "+"; implicitWidth: 32; implicitHeight: 28; onClicked: builder.setExtraLevel(extraRow.modelData.classId, extraRow.modelData.level + 1) }
                     PushButton { objectName: "extraClassRemove_" + extraRow.modelData.classId; text: "Remove"; implicitHeight: 28; onClicked: builder.removeExtraClass(extraRow.modelData.classId) }
                 }

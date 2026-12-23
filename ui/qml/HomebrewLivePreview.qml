@@ -30,11 +30,11 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.space12
                 Layout.rightMargin: Theme.space12
-                Label { text: "TEST CHARACTER"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+                Label { text: "Test character"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
                 Rectangle {
                     Layout.preferredHeight: 24
                     Layout.preferredWidth: scoresText.implicitWidth + 20
-                    radius: Theme.radiusFull
+                    radius: Theme.radiusMd
                     color: Theme.surfaceHigh
                     border.color: Theme.border
                     Text { textFormat: Text.PlainText; id: scoresText; anchors.centerIn: parent; text: "Every score 10"; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
@@ -50,7 +50,7 @@ Rectangle {
                 Layout.preferredHeight: levelColumn.implicitHeight + 28
                 radius: Theme.radiusXl
                 color: Theme.surface
-                border.color: Theme.border
+                border.color: Theme.surface
                 ColumnLayout {
                     id: levelColumn
                     anchors.left: parent.left
@@ -60,7 +60,7 @@ Rectangle {
                     spacing: Theme.space4
                     RowLayout {
                         Layout.fillWidth: true
-                        Label { text: "LEVEL TO TEST"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+                        Label { text: "Level to test"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
                         FieldInput {
                             id: levelField
                             Layout.preferredWidth: 64
@@ -70,7 +70,7 @@ Rectangle {
                             color: Theme.gold
                             font.pixelSize: Theme.fontTitleSmall
                             font.weight: Font.DemiBold
-                            font.family: Theme.fontMono
+                            font.family: Theme.fontUi
                             selectByMouse: true
                             inputMethodHints: Qt.ImhDigitsOnly
                             validator: IntValidator { bottom: 1; top: 20 }
@@ -88,7 +88,7 @@ Rectangle {
                         background: Rectangle {
                             x: levelSlider.leftPadding
                             y: levelSlider.topPadding + levelSlider.availableHeight / 2 - height / 2
-                            width: levelSlider.availableWidth; height: 4; radius: Theme.radiusFull
+                            width: levelSlider.availableWidth; height: 4; radius: Theme.radiusMd
                             color: Theme.surfaceHigh
                             Rectangle { width: levelSlider.visualPosition * parent.width; height: parent.height; radius: Theme.radiusXs; color: Theme.gold }
                         }
@@ -102,14 +102,14 @@ Rectangle {
                     RowLayout {
                         Layout.fillWidth: true
                         Label { text: "1"; color: Theme.dim; font.pixelSize: Theme.fontLabel; Layout.fillWidth: true }
-                        Text { textFormat: Text.PlainText; text: "Level " + page.testLevel; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontBody }
+                        Text { textFormat: Text.PlainText; text: "Level " + page.testLevel; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                         Label { text: "20"; color: Theme.dim; font.pixelSize: Theme.fontLabel; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight }
                     }
                 }
             }
 
             // the card
-            Label { text: "CARD AS IT WILL APPEAR"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.leftMargin: Theme.space12 }
+            Label { text: "Card as it will appear"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.leftMargin: Theme.space12 }
             Rectangle {
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.space12
@@ -138,7 +138,7 @@ Rectangle {
                         Rectangle {
                             Layout.preferredHeight: 24
                             Layout.preferredWidth: kindChipText.implicitWidth + 20
-                            radius: Theme.radiusFull
+                            radius: Theme.radiusMd
                             color: Theme.surfaceHigh
                             border.color: Theme.border
                             Text { textFormat: Text.PlainText; id: kindChipText; anchors.centerIn: parent; text: page.kindLabel.charAt(0).toUpperCase() + page.kindLabel.slice(1); color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
@@ -157,7 +157,7 @@ Rectangle {
                             required property string modelData
                             Layout.fillWidth: true
                             text: modelData
-                            color: Theme.gold; font.pixelSize: Theme.fontBody; font.family: Theme.fontMono; wrapMode: Text.Wrap; elide: Text.ElideNone
+                            color: Theme.gold; font.pixelSize: Theme.fontBody; font.family: Theme.fontUi; wrapMode: Text.Wrap; elide: Text.ElideNone
                         }
                     }
                     Label {
@@ -169,7 +169,7 @@ Rectangle {
             }
 
             // what it changes
-            Label { visible: page.testable; text: "WHAT CHANGES ON THAT CHARACTER"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.leftMargin: Theme.space12 }
+            Label { visible: page.testable; text: "What changes on that character"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.leftMargin: Theme.space12 }
             Rectangle {
                 visible: page.testable
                 Layout.fillWidth: true
@@ -178,7 +178,7 @@ Rectangle {
                 Layout.preferredHeight: changesColumn.implicitHeight + 8
                 radius: Theme.radiusXl
                 color: Theme.surface
-                border.color: Theme.border
+                border.color: Theme.surface
                 ColumnLayout {
                     id: changesColumn
                     anchors.left: parent.left
@@ -209,13 +209,13 @@ Rectangle {
                                 anchors.rightMargin: Theme.space8
                                 spacing: Theme.space4
                                 Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: changeRow.parts.name; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
-                                Text { textFormat: Text.PlainText; visible: changeRow.parts.changed && changeRow.parts.before.length > 0; text: changeRow.parts.before; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
+                                Text { textFormat: Text.PlainText; visible: changeRow.parts.changed && changeRow.parts.before.length > 0; text: changeRow.parts.before; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
                                 Text { textFormat: Text.PlainText; visible: changeRow.parts.changed && changeRow.parts.before.length > 0; text: "→"; color: Theme.dim; font.pixelSize: Theme.fontBodyLarge }
                                 Text {
                                     textFormat: Text.PlainText
                                     text: changeRow.parts.after
                                     color: changeRow.parts.changed || changeRow.parts.name.indexOf("New ") === 0 ? Theme.green : Theme.text
-                                    font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge
+                                    font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge
                                 }
                             }
                         }

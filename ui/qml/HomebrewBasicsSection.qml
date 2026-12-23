@@ -29,7 +29,7 @@ ColumnLayout {
             text: "This content's ruleset (\"" + page.draft.rulesetId + "\") isn't in the registry — preserved as-is. Pick a new one below to replace it, or leave it alone to keep editing in degraded mode."
             color: Theme.gold; font.pixelSize: Theme.fontLabel; font.italic: true; wrapMode: Text.Wrap; elide: Text.ElideNone
         }
-        Label { text: "GAME"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Game"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             Layout.fillWidth: true
             pills: true
@@ -37,7 +37,7 @@ ColumnLayout {
             value: page.rulesetGameId
             onPicked: id => page.pickGame(id)
         }
-        Label { text: "RULESET"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Ruleset"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             Layout.fillWidth: true
             pills: true

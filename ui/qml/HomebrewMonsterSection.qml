@@ -17,8 +17,8 @@ ColumnLayout {
         visible: page.currentStepItem === monStats
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: monStats; text: "STAT BLOCK"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
-    Label { text: "CHALLENGE RATING"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: monStats; text: "Stat block"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
+    Label { text: "Challenge rating"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         Layout.fillWidth: true
         pills: true
@@ -29,7 +29,7 @@ ColumnLayout {
         value: String(page.draft.cr === undefined ? 1 : page.draft.cr)
         onPicked: id => page.setField("cr", parseFloat(id))
     }
-    Label { text: "SIZE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Size"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         Layout.fillWidth: true
         options: ["tiny", "small", "medium", "large", "huge", "gargantuan"]
@@ -42,7 +42,7 @@ ColumnLayout {
         FieldText { Layout.fillWidth: true; label: "Type"; placeholder: "humanoid, beast, undead..."; text: page.draft.type || ""; onEdited: v => page.setField("type", v) }
         FieldText { Layout.fillWidth: true; label: "Alignment"; placeholder: "chaotic evil, any non-lawful"; text: page.draft.alignment || ""; onEdited: v => page.setField("alignment", v) }
     }
-    Label { text: "ABILITY SCORES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Ability scores"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.space4
@@ -68,7 +68,7 @@ ColumnLayout {
         visible: page.currentStepItem === monDefenses
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: monDefenses; text: "HIT POINTS, ARMOR AND SPEED"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: monDefenses; text: "Hit points, armor and speed"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.space6
@@ -91,7 +91,7 @@ ColumnLayout {
         FieldText { Layout.preferredWidth: 120; label: "Armor class"; text: page.draft.acValue || ""; onEdited: v => page.setField("acValue", v) }
         FieldText { Layout.fillWidth: true; label: "Armor from"; placeholder: "natural armor, chain mail"; text: page.draft.acSource || ""; onEdited: v => page.setField("acSource", v) }
     }
-    Label { text: "SAVING THROW PROFICIENCIES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Saving throw proficiencies"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         Layout.fillWidth: true
         multi: true
@@ -107,7 +107,7 @@ ColumnLayout {
         visible: page.currentStepItem === monTraits
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: monTraits; text: "TRAITS AND ABILITIES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: monTraits; text: "Traits and abilities"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Label {
         Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
         text: !!page.draft.keepOriginalMechanics ? "This monster's traits came from a saved record and are kept unless you change them below."

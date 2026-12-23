@@ -17,7 +17,7 @@ ColumnLayout {
     readonly property bool has: iconUri.indexOf("data:image/") === 0
     spacing: Theme.space4
 
-    Label { text: "PICTURE (OPTIONAL)"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Picture (optional)"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.space6

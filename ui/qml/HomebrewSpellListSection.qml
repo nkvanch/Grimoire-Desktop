@@ -20,9 +20,9 @@ ColumnLayout {
         visible: page.currentStepItem === slAbout
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: slAbout; text: "ABOUT THIS LIST"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: slAbout; text: "About this list"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     FieldText { Layout.fillWidth: true; multiline: true; label: "Description"; text: page.draft.description || ""; onEdited: v => page.setField("description", v) }
-    Label { text: "SUGGESTED FOR THIS CLASS (OPTIONAL)"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Suggested for this class (optional)"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         Layout.fillWidth: true
         pills: true
@@ -41,7 +41,7 @@ ColumnLayout {
         visible: page.currentStepItem === slSpells
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: slSpells; text: "SPELLS ON THE LIST (" + (page.draft.spellIds || []).length + ")"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: slSpells; text: "Spells on the list (" + (page.draft.spellIds || []).length + ")"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Label {
         visible: (page.draft.spellIds || []).length === 0
         text: "Nothing yet. Search below and add spells."
@@ -57,7 +57,7 @@ ColumnLayout {
                 required property var modelData
                 height: 28
                 width: chosenRow.implicitWidth + 18
-                radius: Theme.radiusFull
+                radius: Theme.radiusMd
                 color: Qt.alpha(Theme.gold, 0.12)
                 border.color: modelData.known ? Theme.goldDim : Theme.red
                 Row {

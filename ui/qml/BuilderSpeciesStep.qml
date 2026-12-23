@@ -76,7 +76,7 @@ ColumnLayout {
         visible: builder.subraces.length > 0
         Layout.fillWidth: true
         spacing: Theme.space3
-        Label { text: "SUBRACE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Subrace"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             Layout.fillWidth: true
             pills: true
@@ -97,7 +97,7 @@ ColumnLayout {
                 visible: text.length > 0
                 text: subraceDetail.picked ? (subraceDetail.picked.bonus || "") : ""
                 color: Theme.gold
-                font.family: Theme.fontMono
+                font.family: Theme.fontUi
             }
             Repeater {
                 model: subraceDetail.picked ? subraceDetail.picked.traits : []

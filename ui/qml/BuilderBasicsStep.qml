@@ -28,9 +28,9 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.space5
-        Label { text: "STARTING LEVEL"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Starting level"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         PushButton { objectName: "basicsLevelMinus"; text: "−"; implicitWidth: 32; implicitHeight: 28; onClicked: builder.level = Math.max(1, builder.level - 1) }
-        Text { textFormat: Text.PlainText; objectName: "basicsLevel"; text: builder.level; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontTitleSmall; Layout.preferredWidth: 26; horizontalAlignment: Text.AlignHCenter }
+        Text { textFormat: Text.PlainText; objectName: "basicsLevel"; text: builder.level; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleSmall; Layout.preferredWidth: 26; horizontalAlignment: Text.AlignHCenter }
         PushButton { objectName: "basicsLevelPlus"; text: "+"; implicitWidth: 32; implicitHeight: 28; onClicked: builder.level = Math.min(20 - builder.extraLevels, builder.level + 1) }
         Label { text: builder.level > 1 ? "A character who starts above the first level takes every level now." : "A new character starts at the first level."; color: Theme.dim; font.pixelSize: Theme.fontBody }
     }
@@ -38,7 +38,7 @@ ColumnLayout {
     ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.space4
-        Label { text: "CAMPAIGN (OPTIONAL)"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Campaign (optional)"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             objectName: "campaignChips"
             Layout.fillWidth: true
@@ -66,7 +66,7 @@ ColumnLayout {
         visible: builder.rulesets.length > 0
         Layout.fillWidth: true
         spacing: Theme.space4
-        Label { text: "RULES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Rules"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         GridLayout {
             Layout.fillWidth: true
             columns: 2

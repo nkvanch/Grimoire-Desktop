@@ -47,7 +47,7 @@ C.Popup {
                         required property var modelData
                         Layout.fillWidth: true
                         spacing: Theme.space3
-                        Label { text: section.modelData.title.toUpperCase(); color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                        Label { text: section.modelData.title; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
                         Repeater {
                             model: section.modelData.rows

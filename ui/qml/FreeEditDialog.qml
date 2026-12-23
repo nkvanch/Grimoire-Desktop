@@ -67,7 +67,7 @@ C.Popup {
         Text { textFormat: Text.PlainText; text: "Free Edit"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
         Label { text: "A manual correction, tracked and cancelable — not a raw edit."; color: Theme.dim; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; Layout.fillWidth: true }
 
-        Label { text: "STAT"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Stat"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             Layout.fillWidth: true
             pills: true
@@ -81,7 +81,7 @@ C.Popup {
             spacing: Theme.space5
             ColumnLayout {
                 spacing: Theme.space2
-                Label { text: "OPERATION"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { text: "Operation"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Chips {
                     options: [{ id: "set", label: "Set to" }, { id: "add", label: "Add" }]
                     value: freeEditDialog.operation
@@ -91,7 +91,7 @@ C.Popup {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.space2
-                Label { text: "VALUE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { text: "Value"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 FieldInput {
                     id: valueField
                     Layout.fillWidth: true
@@ -99,7 +99,7 @@ C.Popup {
                     placeholderText: "e.g. 18 or -2"
                     placeholderTextColor: Theme.dim
                     color: Theme.text
-                    font.family: Theme.fontMono
+                    font.family: Theme.fontUi
                     font.pixelSize: Theme.fontEmphasis
                     validator: RegularExpressionValidator { regularExpression: /-?\d*\.?\d*/ }
                     background: Rectangle { color: Theme.surface; radius: Theme.radiusLg; border.color: valueField.activeFocus ? Theme.gold : Theme.border }
@@ -129,7 +129,7 @@ C.Popup {
         PushButton { Layout.fillWidth: true; text: "Apply"; primary: true; onClicked: freeEditDialog.apply() }
 
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
-        Label { text: "ACTIVE OVERRIDES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Active overrides"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Label {
             visible: freeEditDialog.character && freeEditDialog.character.edits.characterOverrides.length === 0
             text: "None right now."; color: Theme.dim; font.pixelSize: Theme.fontBody

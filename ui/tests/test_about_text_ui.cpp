@@ -45,11 +45,12 @@ TEST_CASE("clicking an ability's name or a resource's name shows what it does", 
 TEST_CASE("clicking AC or Speed at the top of the sheet shows what makes the number", "[app][about][explain]") {
     App app(wizard());
     CharacterViewModel* vm = viewModelOf(app);
-    for (const auto& [name, value] : {std::pair<QString, int>{QStringLiteral("AC"), vm->armorClass()}, {QStringLiteral("SPEED"), vm->speed()}}) {
+    for (const auto& [name, label, value] : {std::tuple<QString, QString, int>{QStringLiteral("AC"), QStringLiteral("Armor"), vm->armorClass()},
+                                             {QStringLiteral("SPEED"), QStringLiteral("Speed"), vm->speed()}}) {
         INFO(name.toStdString());
         app.click(app.wait(QStringLiteral("explainTop_") + name));
         pump(200);
-        QQuickItem* title = app.findText(name + QStringLiteral(" = ") + QString::number(value));
+        QQuickItem* title = app.findText(label + QStringLiteral(" = ") + QString::number(value));
         REQUIRE(title != nullptr);
         CHECK(title->isVisible());
         QQuickItem* empty = app.findText(QStringLiteral("Nothing is contributing to this number yet."));

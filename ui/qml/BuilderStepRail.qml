@@ -8,7 +8,6 @@ Rectangle {
     // what it uses from the page it sits in
     property var builder
     color: Theme.chrome
-    Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.border }
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Theme.space7
@@ -32,14 +31,10 @@ Rectangle {
                         required property int index
                         readonly property bool on: builder.stepId === modelData.id
                         readonly property bool complete: builder.completeOf(modelData.id)
-                        readonly property bool isChoice: !!modelData.group
-                        readonly property color tint: isChoice ? modelData.tint : builder.classTint
                         Layout.fillWidth: true
                         implicitHeight: 52
                         radius: Theme.radiusXl
-                        color: on ? Qt.rgba(tint.r, tint.g, tint.b, 0.14) : (rowArea.containsMouse ? Qt.rgba(1, 1, 1, 0.03) : "transparent")
-                        border.color: on ? tint : "transparent"
-                        // a group of choices is set apart from the steps that say who the character is
+                        color: on ? Theme.surfaceHigh : (rowArea.containsMouse ? Theme.surface : "transparent")
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: Theme.space4
@@ -47,13 +42,12 @@ Rectangle {
                             spacing: Theme.space4
                             Rectangle {
                                 width: 26; height: 26; radius: Theme.radiusFull
-                                color: stepRow.complete ? Theme.green : "transparent"
-                                border.color: stepRow.complete ? Theme.green : (stepRow.on ? stepRow.tint : Theme.borderStrong)
+                                color: stepRow.on ? Theme.picked : (stepRow.complete ? Theme.green : Theme.surface)
                                 Text {
                                     textFormat: Text.PlainText
                                     anchors.centerIn: parent
                                     text: stepRow.complete ? "✓" : String(stepRow.index + 1)
-                                    color: stepRow.complete ? Theme.greenInk : (stepRow.on ? stepRow.tint : Theme.muted)
+                                    color: stepRow.on ? Theme.pickedInk : (stepRow.complete ? Theme.greenInk : Theme.muted)
                                     font.family: Theme.fontUi; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
                                 }
                             }

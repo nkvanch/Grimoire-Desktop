@@ -27,7 +27,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.space6
         Rectangle {
-            Layout.fillWidth: true; Layout.preferredHeight: 8; radius: Theme.radiusFull; color: Theme.surfaceHigh
+            Layout.fillWidth: true; Layout.preferredHeight: 8; radius: Theme.radiusMd; color: Theme.surfaceHigh
             Rectangle {
                 height: parent.height; radius: Theme.radiusSm
                 color: builder.isChoiceStep ? builder.currentStep.tint : Theme.gold
@@ -159,7 +159,7 @@ ColumnLayout {
         visible: builder.currentStep.id === "equipment" && builder.extras.length > 0
         Layout.fillWidth: true
         spacing: Theme.space3
-        Label { text: "ADDITIONAL EQUIPMENT"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Additional equipment"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Repeater {
             model: builder.extras
             delegate: Rectangle {
@@ -169,7 +169,7 @@ ColumnLayout {
                 implicitHeight: 42
                 radius: Theme.radiusLg
                 color: Theme.surface
-                border.color: Theme.border
+                border.color: Theme.surface
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.space6
@@ -189,7 +189,7 @@ ColumnLayout {
         spacing: Theme.space3
         Label {
             visible: builder.character.edits.customFeatures.length > 0
-            text: "ADDED BY HAND"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1
+            text: "Added by hand"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
         }
         Repeater {
             model: builder.currentStep.id === "skills" ? builder.character.edits.customFeatures : []
@@ -200,7 +200,7 @@ ColumnLayout {
                 implicitHeight: 42
                 radius: Theme.radiusLg
                 color: Theme.surface
-                border.color: Theme.border
+                border.color: Theme.surface
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.space6

@@ -83,8 +83,7 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Theme.space1
-                    Text { textFormat: Text.PlainText; text: "Campaigns"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineLarge; font.weight: Font.DemiBold }
-                    Label { text: "A campaign keeps a party, the fights you prepare and your session notes. Start a fight from it to run it in Live play."; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge }
+                    Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: "Campaigns"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineLarge; font.weight: Font.DemiBold }
                 }
                 PushButton { text: "New campaign"; primary: true; onClicked: newDialog.openDialog() }
             }
@@ -112,7 +111,7 @@ Item {
                         readonly property bool on: modelData.id === campaigns.selectedId
                         width: ListView.view.width
                         height: 64
-                        color: on ? Qt.rgba(tint.r, tint.g, tint.b, 0.14) : (area.containsMouse ? Qt.rgba(1, 1, 1, 0.025) : "transparent")
+                        color: on ? Qt.rgba(tint.r, tint.g, tint.b, 0.14) : (area.containsMouse ? Qt.alpha(Theme.text, 0.025) : "transparent")
                         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
                         readonly property color tint: Theme.nameColor(modelData.name)
                         Rectangle { visible: row.on; width: 3; height: parent.height; color: row.tint }
@@ -157,18 +156,12 @@ Item {
 
                     // a band in the campaign's own colour
                     Rectangle {
-                        id: band
                         Layout.fillWidth: true
                         Layout.leftMargin: Theme.space16
                         Layout.rightMargin: Theme.space16
                         Layout.preferredHeight: 6
-                        radius: Theme.radiusFull
-                        readonly property color tint: Theme.nameColor(page.current.name || "")
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0.0; color: band.tint }
-                            GradientStop { position: 1.0; color: Qt.rgba(band.tint.r, band.tint.g, band.tint.b, 0.0) }
-                        }
+                        radius: Theme.radiusMd
+                        color: Theme.nameColor(page.current.name || "")
                     }
 
                     // name
@@ -291,8 +284,8 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.margins: Theme.space7
                                 spacing: Theme.space4
-                                Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 16; radius: Theme.radiusFull; color: Theme.rules }
-                                Label { text: "RULES"; color: Theme.rules; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.4; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                                Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 16; radius: Theme.radiusMd; color: Theme.rules }
+                                Label { text: "Rules"; color: Theme.rules; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
                                 PushButton {
                                     text: "Save rules"; implicitHeight: 28; primary: true
                                     onClicked: {
@@ -326,24 +319,24 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.leftMargin: Theme.space7; Layout.rightMargin: Theme.space7; Layout.bottomMargin: Theme.space7
                                 spacing: Theme.space5
-                                Label { text: "RULESET"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                                Label { text: "Ruleset"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                                 Chips { id: rRuleset; value: ""
                                         options: [{ id: "", label: "Any" }].concat(Rulesets.playable().map(r => ({ id: r.id, label: r.label })))
                                         onPicked: id => value = id }
                                 FieldText { id: rMaxLevel; Layout.preferredWidth: 160; label: "Highest level (blank: none)"; onEdited: v => text = v }
-                                Label { text: "HOW MUCH OF A MONSTER THE TABLE SEES, BY DEFAULT"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                                Label { text: "How much of a monster the table sees, by default"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                                 Chips { id: rVisibility; value: "standard"
                                         options: [{ id: "hidden", label: "Nothing" }, { id: "minimal", label: "Its name" }, { id: "standard", label: "Name, how hurt, AC" }, { id: "full", label: "Everything" }]
                                         onPicked: id => value = id }
-                                Label { text: "MOST OF A MONSTER'S HIT POINTS THE PLAYERS MAY SEE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                                Label { text: "Most of a monster's hit points the players may see"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                                 Chips { id: rHpDisplay; objectName: "rHpDisplay"; value: "exact"
                                         options: [{ id: "off", label: "None" }, { id: "bloodied", label: "Bloodied or not" }, { id: "percent", label: "Percent (shown as bloodied or not)" }, { id: "exact", label: "Exact, unless hidden for one" }]
                                         onPicked: id => value = id }
-                                Label { text: "A MONSTER IS BLOODIED AT OR BELOW"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                                Label { text: "A monster is bloodied at or below"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                                 Chips { id: rBloodied; objectName: "rBloodied"; value: "0.5"
                                         options: [{ id: "0.5", label: "Half" }, { id: "0.33", label: "One third" }, { id: "0.25", label: "One quarter" }]
                                         onPicked: id => value = id }
-                                Label { text: "A MONSTER'S ARMOR CLASS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                                Label { text: "A monster's armor class"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                                 Chips { id: rAcReveal; objectName: "rAcReveal"; value: "always"
                                         options: [{ id: "never", label: "Never shown" }, { id: "after_hit", label: "Once you show it" }, { id: "always", label: "Always shown" }]
                                         onPicked: id => value = id }
@@ -373,8 +366,8 @@ Item {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Layout.margins: Theme.space7
-                                Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 16; radius: Theme.radiusFull; color: Theme.rules }
-                                Label { text: "PARTY"; color: Theme.rules; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.4; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                                Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 16; radius: Theme.radiusMd; color: Theme.rules }
+                                Label { text: "Party"; color: Theme.rules; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
                                 PushButton { text: "Add a character"; implicitHeight: 28; onClicked: partyDialog.openDialog() }
                             }
                             Label {
@@ -416,7 +409,7 @@ Item {
                                             Layout.maximumWidth: 320
                                             color: Theme.gold; font.pixelSize: Theme.fontBody; elide: Text.ElideRight
                                         }
-                                        Text { textFormat: Text.PlainText; visible: !member.modelData.missing; text: "Level " + member.modelData.level; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontBody }
+                                        Text { textFormat: Text.PlainText; visible: !member.modelData.missing; text: "Level " + member.modelData.level; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                                         PushButton { visible: !member.modelData.missing; text: "Open"; implicitHeight: 28; onClicked: page.openCharacter(member.modelData.id) }
                                         PushButton { text: "Remove"; implicitHeight: 28; onClicked: campaigns.removeMember(page.current.id, member.modelData.id) }
                                     }
@@ -440,8 +433,8 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.margins: Theme.space7
                                 spacing: Theme.space4
-                                Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 16; radius: Theme.radiusFull; color: Theme.monsters }
-                                Label { text: "PREPARED FIGHTS"; color: Theme.monsters; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.4; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                                Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 16; radius: Theme.radiusMd; color: Theme.monsters }
+                                Label { text: "Prepared fights"; color: Theme.monsters; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
                                 PushButton { objectName: "prepareFight"; text: "Prepare a fight…"; implicitHeight: 28; onClicked: prepareFightDialog.openNew(page.current.id) }
                                 PushButton { text: "Save the current fight here"; implicitHeight: 28; onClicked: campaigns.saveCurrentEncounter(page.current.id, "") }
                                 PushButton { text: "Start a fight with this party"; implicitHeight: 28; primary: true; onClicked: page.runAsking("", "a new fight with this party") }
@@ -543,8 +536,8 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.margins: Theme.space7
                                 spacing: Theme.space4
-                                Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 16; radius: Theme.radiusFull; color: Theme.monsters }
-                                Label { text: "QUESTS"; color: Theme.monsters; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.4; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                                Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 16; radius: Theme.radiusMd; color: Theme.monsters }
+                                Label { text: "Quests"; color: Theme.monsters; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
                             }
                             RowLayout {
                                 Layout.fillWidth: true
@@ -629,8 +622,8 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.margins: Theme.space7
                                 spacing: Theme.space4
-                                Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 16; radius: Theme.radiusFull; color: Theme.rules }
-                                Label { text: "SESSION LOG"; color: Theme.rules; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.4; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                                Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 16; radius: Theme.radiusMd; color: Theme.rules }
+                                Label { text: "Session log"; color: Theme.rules; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
                             }
                             RowLayout {
                                 Layout.fillWidth: true
@@ -671,7 +664,7 @@ Item {
                                             Layout.fillWidth: true
                                             spacing: 0
                                             Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: entry.modelData.text; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap }
-                                            Text { textFormat: Text.PlainText; text: entry.modelData.at; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
+                                            Text { textFormat: Text.PlainText; text: entry.modelData.at; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel }
                                         }
                                         PushButton {
                                             objectName: "logRemove"
@@ -780,7 +773,7 @@ Item {
                     height: 48
                     radius: Theme.radiusLg
                     color: Theme.surface
-                    border.color: Theme.border
+                    border.color: Theme.surface
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.space6

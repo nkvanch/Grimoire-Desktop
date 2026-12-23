@@ -36,7 +36,7 @@ ColumnLayout {
             spacing: 0
             RowLayout {
                 Layout.fillWidth: true
-                Label { text: "SPELLS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+                SectionTitle { text: "Spells"; Layout.fillWidth: true }
                 Label {
                     objectName: "preparedLine"
                     readonly property var summary: character.play.spellCards.length >= 0 ? character.spells.preparedSummary() : ({})
@@ -83,7 +83,7 @@ ColumnLayout {
             anchors.top: parent.top
             anchors.margins: Theme.space8
             spacing: Theme.space5
-            Label { text: "SPELL SLOTS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+            SectionTitle { text: "Spell slots" }
             Repeater {
                 model: character.spells.spellSlots
                 delegate: RowLayout {
@@ -150,7 +150,7 @@ ColumnLayout {
             anchors.top: parent.top
             anchors.margins: Theme.space8
             spacing: Theme.space4
-            Label { text: "ADDED BY HAND"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+            SectionTitle { text: "Added by hand" }
             Repeater {
                 model: character.edits.customFeatures
                 delegate: RowLayout {

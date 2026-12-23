@@ -76,7 +76,7 @@ C.Popup {
                     spacing: Theme.space6
                     FieldText { id: effectName; Layout.fillWidth: true; label: "Name (players see it, unless it is secret)"; placeholder: "Bless"
                                 onEdited: v => text = v }
-                    Label { text: "WHAT IT CHANGES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    Label { text: "What it changes"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     Chips { id: effectStat; pills: true; value: "ac"
                             options: [{ id: "ac", label: "AC" }, { id: "speed", label: "Speed" }, { id: "initiative", label: "Initiative" }, { id: "save", label: "Saves" },
                                       { id: "spell_attack", label: "Spell attack" }, { id: "spell_dc", label: "Spell DC" }]
@@ -86,11 +86,11 @@ C.Popup {
                         FieldText { id: effectAmount; Layout.preferredWidth: 120; label: "By (add)"; text: "1"; onEdited: v => text = v }
                         FieldText { id: effectRounds; Layout.preferredWidth: 160; label: "For rounds (blank: until ended)"; text: ""; onEdited: v => text = v }
                     }
-                    Label { text: "WHO SEES IT"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    Label { text: "Who sees it"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     Chips { id: effectVisibility; value: "public"
                             options: [{ id: "public", label: "Everyone" }, { id: "target", label: "Only who it is on" }, { id: "secret", label: "Secret (no name)" }]
                             onPicked: id => value = id }
-                    Label { text: "ON WHOM"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    Label { text: "On whom"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     Chips { id: effectTargets; multi: true; pills: true; options: root.players; value: []
                             onPicked: id => { const l = value.slice(); const i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id); value = l } }
                     PushButton {
@@ -112,7 +112,7 @@ C.Popup {
                     }
                     RowLayout {
                         visible: RoomService.effects.length > 0
-                        Label { text: "RUNNING"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+                        SectionTitle { text: "Running"; Layout.fillWidth: true }
                         PushButton { text: "A round passes"; implicitHeight: 28; onClicked: root.say(RoomService.dmOp("dm.tick_rounds", { rounds: 1 }), "A round passed.") }
                     }
                     Repeater {
@@ -155,7 +155,7 @@ C.Popup {
                             root.say(RoomService.askParticipant(askTarget.value, askLabel.text.trim().length > 0 ? askLabel.text.trim() : "A change", [change]), "Asked.")
                         }
                     }
-                    Label { visible: RoomService.requests.length > 0; text: "ASKED SO FAR"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    SectionTitle { visible: RoomService.requests.length > 0; text: "Asked so far" }
                     Repeater {
                         model: RoomService.requests
                         delegate: RowLayout {
@@ -195,7 +195,7 @@ C.Popup {
                             root.say(RoomService.dmOp("dm.grant_reward", f), "Granted.")
                         }
                     }
-                    Label { visible: RoomService.rewards.length > 0; text: "GRANTED"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    SectionTitle { visible: RoomService.rewards.length > 0; text: "Granted" }
                     Repeater {
                         model: RoomService.rewards
                         delegate: RowLayout {
@@ -276,7 +276,7 @@ C.Popup {
                         color: Theme.muted; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap; elide: Text.ElideNone
                     }
                     FieldText { id: cpName; Layout.fillWidth: true; label: "Campaign name"; onEdited: v => text = v }
-                    Label { text: "RULESET"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    Label { text: "Ruleset"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     Chips { id: cpRuleset; value: ""
                             options: [{ id: "", label: "Any" }].concat(Rulesets.playable().map(r => ({ id: r.id, label: r.label })))
                             onPicked: id => value = id }
@@ -284,7 +284,7 @@ C.Popup {
                         spacing: Theme.space6
                         FieldText { id: cpMaxLevel; Layout.preferredWidth: 160; label: "Highest level (blank: none)"; onEdited: v => text = v }
                     }
-                    Label { text: "HOW MUCH OF A MONSTER THE TABLE SEES, BY DEFAULT"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    Label { text: "How much of a monster the table sees, by default"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     Chips { id: cpVisibility; value: "standard"
                             options: [{ id: "hidden", label: "Nothing" }, { id: "minimal", label: "Its name" }, { id: "standard", label: "Name, how hurt, AC" }, { id: "full", label: "Everything" }]
                             onPicked: id => value = id }
@@ -350,7 +350,7 @@ C.Popup {
                             required property var modelData
                             Layout.fillWidth: true
                             Layout.preferredHeight: sgColumn.implicitHeight + 24
-                            radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.border
+                            radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.surface
                             ColumnLayout {
                                 id: sgColumn
                                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top

@@ -34,7 +34,6 @@ ColumnLayout {
             ColumnLayout {
                 spacing: Theme.space2
                 Text { textFormat: Text.PlainText; text: "Homebrew"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplaySmall; font.weight: Font.DemiBold }
-                Label { text: "Make your own species, classes, spells, items and monsters. They sit alongside the official content."; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge }
             }
             Item { Layout.fillWidth: true }
             PushButton { objectName: "defineCategory"; text: "Define a category…"; onClicked: categoryDialog.openNew() }
@@ -91,7 +90,7 @@ ColumnLayout {
                     required property var modelData
                     Layout.fillWidth: true
                     spacing: Theme.space4
-                    Label { text: group.modelData.title.toUpperCase(); color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.topMargin: Theme.space3 }
+                    Label { text: group.modelData.title; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.topMargin: Theme.space3 }
                     Flow {
                         id: cards
                         Layout.fillWidth: true
@@ -108,26 +107,25 @@ ColumnLayout {
                                 width: cards.cardWidth
                                 height: 104
                                 radius: Theme.radius3xl
-                                color: Qt.rgba(card.accent.r, card.accent.g, card.accent.b, cardArea.containsMouse ? 0.22 : 0.11)
-                                border.color: Qt.rgba(card.accent.r, card.accent.g, card.accent.b, cardArea.containsMouse ? 0.95 : 0.5)
+                                color: cardArea.containsMouse ? Theme.surfaceHigh : Theme.surface
                                 RowLayout {
                                     anchors.fill: parent
                                     anchors.margins: Theme.space7
                                     spacing: Theme.space7
                                     Rectangle {
                                         Layout.preferredWidth: 52; Layout.preferredHeight: 52; radius: Theme.radius3xl
-                                        color: Qt.rgba(card.accent.r, card.accent.g, card.accent.b, 0.28)
-                                        Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: card.modelData.i; font.pixelSize: Theme.fontHeadlineLarge }
+                                        color: Theme.bg
+                                        Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: card.modelData.i; color: card.accent; font.family: Theme.fontUi; font.pixelSize: Theme.fontHeadlineLarge }
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: Theme.space1
                                         RowLayout {
                                             Layout.fillWidth: true
-                                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: "New " + card.modelData.l.toLowerCase(); color: card.accent; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: "New " + card.modelData.l.toLowerCase(); color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold; elide: Text.ElideRight }
                                             Rectangle {
                                                 visible: card.made > 0
-                                                Layout.preferredHeight: 20; Layout.preferredWidth: madeText.implicitWidth + 14; radius: Theme.radiusFull
+                                                Layout.preferredHeight: 20; Layout.preferredWidth: madeText.implicitWidth + 14; radius: Theme.radiusMd
                                                 color: Qt.rgba(card.accent.r, card.accent.g, card.accent.b, 0.25)
                                                 Text { textFormat: Text.PlainText; id: madeText; anchors.centerIn: parent; text: card.made; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel; font.weight: Font.DemiBold }
                                             }
@@ -156,7 +154,7 @@ ColumnLayout {
                 visible: homebrew.categories.length > 0
                 Layout.fillWidth: true
                 spacing: Theme.space4
-                Label { text: "YOUR CATEGORIES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.topMargin: Theme.space3 }
+                Label { text: "Your categories"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.topMargin: Theme.space3 }
                 Flow {
                     id: categoryCards
                     Layout.fillWidth: true
@@ -173,18 +171,17 @@ ColumnLayout {
                             width: categoryCards.cardWidth
                             height: 84
                             radius: Theme.radius3xl
-                            color: Qt.rgba(accent.r, accent.g, accent.b, categoryArea.containsMouse ? 0.22 : 0.11)
-                            border.color: Qt.rgba(accent.r, accent.g, accent.b, categoryArea.containsMouse ? 0.95 : 0.5)
+                            color: categoryArea.containsMouse ? Theme.surfaceHigh : Theme.surface
                             ColumnLayout {
                                 anchors.fill: parent
                                 anchors.margins: Theme.space7
                                 spacing: Theme.space1
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: "New " + categoryCard.modelData.label.toLowerCase(); color: categoryCard.accent; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: "New " + categoryCard.modelData.label.toLowerCase(); color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold; elide: Text.ElideRight }
                                     Rectangle {
                                         visible: categoryCard.modelData.count > 0
-                                        Layout.preferredHeight: 20; Layout.preferredWidth: categoryCount.implicitWidth + 14; radius: Theme.radiusFull
+                                        Layout.preferredHeight: 20; Layout.preferredWidth: categoryCount.implicitWidth + 14; radius: Theme.radiusMd
                                         color: Qt.rgba(categoryCard.accent.r, categoryCard.accent.g, categoryCard.accent.b, 0.25)
                                         Text { textFormat: Text.PlainText; id: categoryCount; anchors.centerIn: parent; text: categoryCard.modelData.count; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel; font.weight: Font.DemiBold }
                                     }
@@ -208,14 +205,14 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.space7
-                Label { text: "YOUR HOMEBREW"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { text: "Your homebrew"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Label { text: homebrew.total === 0 ? "" : String(homebrew.total); color: Theme.muted; font.pixelSize: Theme.fontLabel }
                 Item { Layout.fillWidth: true }
             }
             Chips {
                 visible: homebrew.total > 0
                 Layout.fillWidth: true
-                pills: true
+                tabs: true
                 options: {
                     const all = [{ id: "", label: "All (" + homebrew.total + ")" }]
                     const order = ["race", "subrace", "class", "subclass", "background", "feat", "feature", "spell", "spellList", "item", "condition", "monster"]
@@ -260,7 +257,7 @@ ColumnLayout {
                     border.color: Qt.rgba(row.accent.r, row.accent.g, row.accent.b, 0.4)
                     objectName: "record:" + modelData.type + ":" + modelData.id
                     MouseArea { id: rowArea; objectName: "pointerOnly"; anchors.fill: parent; hoverEnabled: true; onDoubleClicked: if (row.modelData.editable) page.editRow(row.modelData) }   // a double-click shortcut; the row's Edit button is the keyboard's way
-                    Rectangle { x: 0; y: 10; width: 4; height: parent.height - 20; radius: Theme.radiusFull; color: row.accent }
+                    Rectangle { x: 0; y: 10; width: 4; height: parent.height - 20; radius: Theme.radiusMd; color: row.accent }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.space10
@@ -269,7 +266,7 @@ ColumnLayout {
                         Rectangle {
                             Layout.preferredWidth: 122
                             Layout.preferredHeight: 28
-                            radius: Theme.radiusFull
+                            radius: Theme.radiusMd
                             color: Qt.rgba(row.accent.r, row.accent.g, row.accent.b, 0.18)
                             border.color: row.accent
                             Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: (page.typeIcons[row.modelData.type] || "") + "  " + row.modelData.typeLabel; color: row.accent; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
@@ -279,7 +276,7 @@ ColumnLayout {
                         Rectangle {
                             Layout.preferredHeight: 24
                             Layout.preferredWidth: rulesetText.implicitWidth + 20
-                            radius: Theme.radiusFull
+                            radius: Theme.radiusMd
                             color: Theme.surfaceHigh
                             border.color: Theme.border
                             Text { textFormat: Text.PlainText; id: rulesetText; anchors.centerIn: parent; text: row.modelData.ruleset; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }

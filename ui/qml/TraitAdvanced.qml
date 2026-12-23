@@ -80,7 +80,7 @@ ColumnLayout {
         }
 
         // ── riders ──────────────────────────────────────────────────────────────────────────────────────────────────────
-        Label { text: "RIDERS ON ATTACKS AND SPELLS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Riders on attacks and spells"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Repeater {
             model: root.riders
             delegate: Rectangle {
@@ -154,7 +154,7 @@ ColumnLayout {
         }
 
         // ── timing ──────────────────────────────────────────────────────────────────────────────────────────────────────
-        Label { text: "TIMING"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Timing"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         FieldText {
             Layout.fillWidth: true; label: "Switches off when you take this damage type"; placeholder: "fire"
             text: root.trait.suspendDamageType || ""; onEdited: v => root.set("suspendDamageType", v)
@@ -165,7 +165,7 @@ ColumnLayout {
             value: root.trait.suspendUntil || "end_of_next_turn"
             onPicked: id => root.set("suspendUntil", id)
         }
-        Label { text: "ALSO USES YOUR"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Also uses your"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             options: [{ id: "", label: "Nothing else" }, { id: "bonus_action", label: "Bonus action" }, { id: "action", label: "Action" }]
             value: root.trait.alsoCosts || ""
@@ -173,7 +173,7 @@ ColumnLayout {
         }
 
         // ── card effects ────────────────────────────────────────────────────────────────────────────────────────────────
-        Label { text: "CARD EFFECTS (MAKE THE TRAIT A USABLE ABILITY)"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Card effects (make the trait a usable ability)"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         FieldText {
             objectName: "tempHpDice"
             Layout.fillWidth: true; label: "Temporary hit points"; placeholder: "2d6 or (proficiency_bonus)d6"
@@ -187,7 +187,7 @@ ColumnLayout {
             Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText
             text: problem; color: Theme.red; font.pixelSize: Theme.fontBody
         }
-        Label { text: "HEAL FROM DAMAGE YOU TOOK"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Heal from damage you took"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             options: [{ id: "", label: "No" }, { id: "0.5", label: "Half" }, { id: "1", label: "All" }]
             value: root.trait.healFromDamageFraction || ""
@@ -209,7 +209,7 @@ ColumnLayout {
             spacing: Theme.space4
             Toggle { text: "Add up the damage the target takes"; checked: !!root.trait.trackRecords; onToggled: root.set("trackRecords", !root.trait.trackRecords) }
             Chips { options: root.untilOptionsNone; value: root.trait.trackUntil || "none"; onPicked: id => root.set("trackUntil", id) }
-            Label { visible: !!root.trait.trackRecords; text: "STOP ADDING UP DAMAGE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+            Label { visible: !!root.trait.trackRecords; text: "Stop adding up damage"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
             Chips {
                 visible: !!root.trait.trackRecords
                 options: [{ id: "none", label: "When it ends" }, { id: "end_of_this_turn", label: "End of this turn" }, { id: "end_of_next_turn", label: "End of my next turn" }]
@@ -219,7 +219,7 @@ ColumnLayout {
         }
 
         // ── aura ────────────────────────────────────────────────────────────────────────────────────────────────────────
-        Label { text: "AURA"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Aura"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Toggle { text: "This trait is an aura that benefits others"; checked: !!root.trait.auraEnabled; onToggled: root.set("auraEnabled", !root.trait.auraEnabled) }
         ColumnLayout {
             visible: !!root.trait.auraEnabled
@@ -235,7 +235,7 @@ ColumnLayout {
                 options: [{ id: "allies", label: "Allies" }, { id: "allies_and_self", label: "Allies and you" }, { id: "enemies", label: "Enemies" }]
                 value: root.trait.auraAffects || "allies"; onPicked: id => root.set("auraAffects", id)
             }
-            Label { text: "GIVES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+            Label { text: "Gives"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
             Chips {
                 options: [{ id: "ac", label: "AC" }, { id: "saves", label: "All saves" }, { id: "speed", label: "Speed" }, { id: "initiative", label: "Initiative" }, { id: "resistance", label: "Resistance" }]
                 value: root.trait.auraStat || "ac"; onPicked: id => root.set("auraStat", id)
@@ -249,7 +249,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.space4
                 FieldText { Layout.preferredWidth: 160; label: "Bonus (+N)"; text: root.trait.auraAmount || ""; onEdited: v => root.set("auraAmount", v) }
-                Label { text: "PLUS THE SOURCE'S MODIFIER"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { text: "Plus the source's modifier"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Chips {
                     options: [{ id: "", label: "None" }].concat(root.abilities)
                     value: root.trait.auraAddAbility || ""; onPicked: id => root.set("auraAddAbility", id)
@@ -262,7 +262,7 @@ ColumnLayout {
         // HP isn't visible to effect resolution at all (core/ruleset/dnd5e/rules/EffectPipeline.cpp), so this can't be an ordinary
         // effect -- it's read directly in core/ruleset/dnd5e/rules/Rest.cpp's reconcileEntity, right after HP is finalized for the
         // change, the same "one more small pass over entity" pattern already used there for other HP-derived resyncs.
-        Label { text: "HP THRESHOLD"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "HP threshold"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Toggle {
             text: "Activate a condition as HP crosses a percentage"
             checked: !!root.trait.hpThresholdEnabled
@@ -291,7 +291,7 @@ ColumnLayout {
         }
 
         // ── derived-stat rules ──────────────────────────────────────────────────────────────────────────────────────────
-        Label { text: "DERIVED-STAT RULES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Derived-stat rules"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Toggle { text: "Full Dexterity bonus in medium armor"; checked: !!root.trait.armorDexCap; onToggled: root.set("armorDexCap", !root.trait.armorDexCap) }
         Toggle { text: "Critical hits against you are normal hits"; checked: !!root.trait.critImmune; onToggled: root.set("critImmune", !root.trait.critImmune) }
         Toggle { text: "AC and speed bonuses also apply in a Wild Shape form"; checked: !!root.trait.appliesInBeastForm; onToggled: root.set("appliesInBeastForm", !root.trait.appliesInBeastForm) }
@@ -301,7 +301,7 @@ ColumnLayout {
         }
 
         // ── a speed for a while ─────────────────────────────────────────────────────────────────────────────────────────
-        Label { text: "A MOVEMENT SPEED FOR A WHILE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "A movement speed for a while"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             options: [{ id: "", label: "None" }, { id: "fly", label: "Fly" }, { id: "swim", label: "Swim" }, { id: "climb", label: "Climb" }, { id: "walk", label: "Walking +" }]
             value: root.trait.grantSpeedType || ""; onPicked: id => root.set("grantSpeedType", id)
@@ -327,7 +327,7 @@ ColumnLayout {
         }
 
         // ── after it is used ────────────────────────────────────────────────────────────────────────────────────────────
-        Label { text: "AFTER IT IS USED"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "After it is used"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             Layout.fillWidth: true
             options: [{ id: "none", label: "Nothing" }, { id: "hit", label: "If it hit" }, { id: "miss", label: "If it missed" },
@@ -341,12 +341,12 @@ ColumnLayout {
         }
 
         // ── infusions and substitution ──────────────────────────────────────────────────────────────────────────────────
-        Label { text: "INFUSIONS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Infusions"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         FieldText {
             Layout.preferredWidth: 360; label: "Extra items you can have infused at once"
             text: root.trait.infusionBonus || ""; onEdited: v => root.set("infusionBonus", root.digits(v))
         }
-        Label { text: "USE ONE ABILITY INSTEAD OF ANOTHER"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Use one ability instead of another"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Label { text: "Instead of"; color: Theme.muted; font.pixelSize: Theme.fontBody }
         Chips { options: root.abilities; value: root.trait.substituteFrom || ""; onPicked: id => root.set("substituteFrom", id) }
         Label { text: "Use"; color: Theme.muted; font.pixelSize: Theme.fontBody }

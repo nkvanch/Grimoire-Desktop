@@ -5,7 +5,7 @@ import QtQuick.Layouts
 // the content of the card. A person reads the sentence and opens the editor only to change it.
 Rectangle {
     id: root
-    property string title: "WHAT IT DOES"
+    property string title: "What it does"
     property string summary: ""
     property string hint: ""            // a plain line under the summary about when the effect applies
     property bool open: false
@@ -29,11 +29,11 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.space6
-            Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 34; radius: Theme.radiusFull; color: root.tint }
+            Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 34; radius: Theme.radiusMd; color: root.tint }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.space1
-                Label { text: root.title; color: root.tint; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.3; font.weight: Font.DemiBold }
+                Label { text: root.title; color: root.tint; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Label {
                     Layout.fillWidth: true
                     text: root.summary.length > 0 ? root.summary : "Only text. It changes no numbers."

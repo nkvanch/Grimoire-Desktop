@@ -2,16 +2,18 @@ import QtQuick
 import QtQuick.Layouts
 
 // A row of chips to pick from: one value, or several (`multi`). Options are strings, or {id, label}.
-// A short list of one-of-N choices is drawn as one segmented control; anything longer, or any multi-select, as pills.
+// A short list of one-of-N choices is drawn as one segmented control; anything longer, or any multi-select, as pills. A row that changes what the
+// page shows (`tabs`) is words, the picked one underlined.
 Flow {
     id: root
     property var options: []
     property var value: ""
     property bool multi: false
     property bool pills: false          // always draw pills, however short the list
+    property bool tabs: false
     signal picked(var id)
     property string label: ""           // what a screen reader calls the row (optional)
-    spacing: Theme.space3
+    spacing: tabs ? Theme.space6 : Theme.space3
 
     // the keyboard: the row is one tab stop; Left and Right move between the options (picking at once in a one-of-N row), Space and Enter pick
     activeFocusOnTab: enabled && visible && options.length > 0
@@ -60,17 +62,27 @@ Flow {
         for (const o of options) widest = Math.max(widest, metrics.advanceWidth(labelOf(o)))
         return widest + 32
     }
-    readonly property bool segmented: !pills && !multi && options.length >= 2 && options.length <= 5 && segmentWidth <= 190
+    readonly property bool segmented: !pills && !tabs && !multi && options.length >= 2 && options.length <= 5 && segmentWidth <= 190
 
-    // one control, hairlines between the segments
+    // one control: a tray, and a tinted piece that slides to what is picked
     Rectangle {
         visible: root.segmented
         width: root.segmented ? (root.width > 0 ? root.width : root.segmentWidth * root.options.length) : 0   // the width it is given, else what its labels need
         height: 38
-        radius: Theme.radiusLg
-        color: "transparent"
-        border.color: Theme.border
-        clip: true
+        radius: Theme.radiusMd
+        color: Theme.field
+        readonly property int pickedIndex: root.segmented ? root.options.findIndex(o => root.isOn(o)) : -1
+        Rectangle {
+            visible: parent.pickedIndex >= 0
+            width: parent.width / Math.max(1, root.options.length) - 6
+            height: parent.height - 6
+            x: 3 + Math.max(0, parent.pickedIndex) * parent.width / Math.max(1, root.options.length)
+            y: 3
+            radius: Theme.radiusMd
+            color: Theme.picked
+            border.color: Theme.gold
+            Behavior on x { NumberAnimation { duration: Theme.durationMove; easing.type: Easing.OutCubic } }
+        }
         Row {
             anchors.fill: parent
             Repeater {
@@ -82,7 +94,7 @@ Flow {
                     readonly property bool on: root.isOn(modelData)
                     width: parent.width / root.options.length
                     height: parent.height
-                    color: on ? Qt.alpha(Theme.gold, 0.12) : (segArea.containsMouse ? Qt.rgba(1, 1, 1, 0.03) : "transparent")
+                    color: "transparent"
                     Accessible.role: Accessible.RadioButton
                     Accessible.name: root.labelOf(modelData)
                     Accessible.checkable: true
@@ -92,9 +104,8 @@ Flow {
                         objectName: "focusRing"
                         visible: root.keyboardFocus && root.cursor === segment.index
                         anchors.fill: parent; anchors.margins: Theme.space1
-                        radius: Theme.radiusMd; color: "transparent"; border.color: Theme.focus; border.width: 2
+                        radius: Theme.radiusMd; color: "transparent"; border.color: segment.on ? Theme.pickedInk : Theme.focus; border.width: 2
                     }
-                    Rectangle { visible: segment.index < root.options.length - 1; anchors.right: parent.right; width: 1; height: parent.height; color: Theme.border }
                     Text {
                         textFormat: Text.PlainText
                         anchors.centerIn: parent
@@ -102,10 +113,10 @@ Flow {
                         elide: Text.ElideRight
                         horizontalAlignment: Text.AlignHCenter
                         text: root.labelOf(segment.modelData)
-                        color: segment.on ? Theme.gold : Theme.muted
+                        color: segment.on ? Theme.pickedInk : (segArea.containsMouse ? Theme.text : Theme.muted)
                         font.family: Theme.fontUi
                         font.pixelSize: Theme.fontBodyLarge
-                        font.weight: segment.on ? Font.Medium : Font.Normal
+                        font.weight: segment.on ? Font.DemiBold : Font.Medium
                     }
                     MouseArea { id: segArea; anchors.fill: parent; hoverEnabled: true; onClicked: root.picked(root.idOf(segment.modelData)) }
                 }
@@ -129,19 +140,21 @@ Flow {
                 objectName: "focusRing"
                 visible: root.keyboardFocus && root.cursor === chip.index
                 anchors.fill: parent; anchors.margins: -Theme.space1
-                radius: Theme.radius4xl; color: "transparent"; border.color: Theme.focus; border.width: 2
+                radius: Theme.radiusMd; color: "transparent"; border.color: Theme.focus; border.width: 2
             }
             readonly property bool on: root.isOn(modelData)
             // an option may name its own colour (a kind of content): a dot always, the whole chip when it is the one picked
             readonly property bool tinted: typeof modelData === "object" && modelData.color !== undefined
             readonly property color accent: tinted ? modelData.color : Theme.gold
-            width: chipText.implicitWidth + 24 + (tinted ? 14 : 0)
-            height: 28
-            radius: Theme.radiusFull
-            color: on ? Qt.rgba(accent.r, accent.g, accent.b, 0.16) : Theme.surfaceHigh
-            border.color: on ? (tinted ? accent : Theme.goldDim) : Theme.border
+            width: chipText.implicitWidth + (root.tabs ? 8 : 24 + (tinted ? 14 : 0))
+            height: root.tabs ? 32 : 28
+            radius: root.tabs ? Theme.radiusSm : Theme.radiusMd
+            color: root.tabs ? "transparent" : on ? Theme.picked : Theme.surfaceHigh
+            border.color: Theme.gold
+            border.width: on && !root.tabs ? 1 : 0
+            Rectangle { visible: root.tabs && chip.on; anchors.bottom: parent.bottom; width: parent.width; height: 2; color: chip.accent }
             Rectangle {
-                visible: chip.tinted
+                visible: chip.tinted && !root.tabs
                 x: 11; anchors.verticalCenter: parent.verticalCenter
                 width: 8; height: 8; radius: Theme.radiusFull
                 color: chip.accent
@@ -150,13 +163,13 @@ Flow {
                 textFormat: Text.PlainText
                 id: chipText
                 anchors.centerIn: parent
-                anchors.horizontalCenterOffset: chip.tinted ? 7 : 0
+                anchors.horizontalCenterOffset: chip.tinted && !root.tabs ? 7 : 0
                 text: root.labelOf(chip.modelData)
-                color: chip.on ? (chip.tinted ? Theme.text : Theme.gold) : Theme.muted
+                color: chip.on ? (root.tabs ? Theme.text : Theme.pickedInk) : (chipArea.containsMouse ? Theme.text : Theme.muted)
                 font.family: Theme.fontUi
                 font.pixelSize: Theme.fontBodyLarge
             }
-            MouseArea { anchors.fill: parent; onClicked: root.picked(root.idOf(chip.modelData)) }
+            MouseArea { id: chipArea; anchors.fill: parent; hoverEnabled: true; onClicked: root.picked(root.idOf(chip.modelData)) }
         }
     }
 }

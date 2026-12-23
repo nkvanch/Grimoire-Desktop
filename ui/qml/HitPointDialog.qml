@@ -56,7 +56,7 @@ C.Popup {
             placeholderTextColor: Theme.dim
             color: Theme.text
             font.pixelSize: Theme.fontHeadline
-            font.family: Theme.fontMono
+            font.family: Theme.fontUi
             validator: IntValidator { bottom: 0; top: 9999 }
             inputMethodHints: Qt.ImhDigitsOnly
             background: Rectangle { color: Theme.surface; radius: Theme.radiusXl; border.color: amountField.activeFocus ? Theme.gold : Theme.border }
@@ -91,7 +91,7 @@ C.Popup {
             PushButton {
                 objectName: "hpDamage"; Layout.fillWidth: true; text: "Damage"; enabled: hpDialog.valid
                 background: Rectangle { radius: Theme.radiusLg; color: Theme.red; opacity: parent.enabled ? 1 : 0.4 }
-                contentItem: Text { textFormat: Text.PlainText; text: parent.text; color: "white"; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                contentItem: Text { textFormat: Text.PlainText; text: parent.text; color: Theme.redInk; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                 onClicked: hpDialog.submit("damage")
             }
             PushButton {

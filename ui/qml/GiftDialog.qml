@@ -34,7 +34,7 @@ C.Popup {
         Text { text: "Give " + giftDialog.pool.name; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineSmall; font.weight: Font.DemiBold; textFormat: Text.PlainText }
         Label { text: giftDialog.pool.current + " left"; color: Theme.dim; font.pixelSize: Theme.fontBody }
         Label { visible: giftDialog.receivers.length === 0; text: "There is no other kept character to give to."; color: Theme.dim; font.pixelSize: Theme.fontBodyLarge; Layout.fillWidth: true; wrapMode: Text.Wrap }
-        Label { visible: giftDialog.receivers.length > 0; text: "TO"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { visible: giftDialog.receivers.length > 0; text: "TO"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             objectName: "giftReceiver"
             label: "Give to"

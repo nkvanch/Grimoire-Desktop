@@ -47,7 +47,7 @@ C.Popup {
                 implicitHeight: row.modelData.notice.length > 0 ? 70 : 44
                 radius: Theme.radiusLg
                 color: Theme.surface
-                border.color: Theme.border
+                border.color: Theme.surface
                 Toggle {
                     objectName: "membership_" + row.modelData.id
                     anchors.verticalCenter: parent.verticalCenter

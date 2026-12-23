@@ -29,7 +29,7 @@ Card {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.space5
-            Label { text: "EQUIPMENT"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+            SectionTitle { text: "Equipment"; Layout.fillWidth: true }
             Label {
                 visible: root.character.bag.attunedCount > 0 || root.character.bag.attunementLimit !== 3
                 text: "Attuned " + root.character.bag.attunedCount + " / " + root.character.bag.attunementLimit
@@ -58,7 +58,7 @@ Card {
                         Layout.preferredHeight: 28
                         text: String(root.character.bag.coins[coin.modelData.k])
                         color: Theme.text
-                        font.family: Theme.fontMono
+                        font.family: Theme.fontUi
                         font.pixelSize: Theme.fontBodyLarge
                         horizontalAlignment: Text.AlignRight
                         leftPadding: Theme.space3
@@ -123,7 +123,7 @@ Card {
                                     textFormat: Text.PlainText
                                     visible: row.modelData.quantity > 1
                                     text: "×" + row.modelData.quantity
-                                    color: Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge
+                                    color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge
                                 }
                             }
                             Label {
@@ -234,11 +234,13 @@ Card {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.space4
-            Label { text: "LOADOUTS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+            SectionTitle { text: "Loadouts"; Layout.fillWidth: true; Layout.minimumWidth: implicitWidth }
             FieldInput {
                 id: loadoutNameField
                 objectName: "loadoutName"
-                Layout.preferredWidth: 160
+                Layout.fillWidth: true   // the field gives way before the heading is cut
+                Layout.minimumWidth: 60
+                Layout.maximumWidth: 160
                 Layout.preferredHeight: 28
                 placeholderText: "Name this loadout"
                 placeholderTextColor: Theme.dim

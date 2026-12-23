@@ -160,7 +160,6 @@ Window {
         anchors.top: parent.top
         height: 36
         color: Theme.chrome
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
 
         // drag it to move the window; double-click to maximize or restore
         DragHandler {
@@ -200,14 +199,14 @@ Window {
             // minimize
             Rectangle {
                 width: 46; height: parent.height
-                color: minArea.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
+                color: minArea.containsMouse ? Qt.alpha(Theme.text, 0.07) : "transparent"
                 Rectangle { anchors.centerIn: parent; width: 12; height: 1.5; color: Theme.muted }
                 Tappable { id: minArea; anchors.fill: parent; hoverEnabled: true; name: "Minimize"; ringRadius: 0; onClicked: window.showMinimized() }
             }
             // maximize / restore
             Rectangle {
                 width: 46; height: parent.height
-                color: maxArea.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
+                color: maxArea.containsMouse ? Qt.alpha(Theme.text, 0.07) : "transparent"
                 Rectangle {
                     visible: !window.maximized
                     anchors.centerIn: parent
@@ -455,6 +454,8 @@ Window {
         interval: 700
         onTriggered: deleteDialog.openFor(sheet.viewModel.currentId(), sheet.viewModel.name, sheet.viewModel.subtitle)
     }
+
+    Binding { target: Theme; property: "theme"; value: debugTheme || appSettings.theme }
 
     // Ctrl+K: search the whole library from anywhere
     CommandPalette {

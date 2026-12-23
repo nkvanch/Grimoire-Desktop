@@ -240,16 +240,16 @@ struct TextRule {
 const std::vector<TextRule>& textRules() {
     const auto ci = QRegularExpression::CaseInsensitiveOption;
     static const std::vector<TextRule> rules = {
-        {QRegularExpression(QStringLiteral("\\b\\d+d\\d+(?:\\s?[+-]\\s?\\d+)?\\b")), "#ee8f45", true},   // dice
+        {QRegularExpression(QStringLiteral("\\b\\d+d\\d+(?:\\s?[+-]\\s?\\d+)?\\b")), "#ef954e", true},   // dice
         {QRegularExpression(
              QStringLiteral("\\b(?:acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder)\\s+damage\\b"), ci),
-         "#ee8f45", false},
-        {QRegularExpression(QStringLiteral("\\b\\d+[\\s-]?(?:feet|foot|miles?|minutes?|hours?|rounds?|days?|turns?)\\b"), ci), "#6fa8e8",
+         "#ef954e", false},
+        {QRegularExpression(QStringLiteral("\\b\\d+[\\s-]?(?:feet|foot|miles?|minutes?|hours?|rounds?|days?|turns?)\\b"), ci), "#79aeea",
          true},   // distances and times
-        {QRegularExpression(QStringLiteral("\\b(?:short|long)\\s+rests?\\b|\\bonce\\s+per\\s+day\\b|\\bper\\s+day\\b"), ci), "#62bd90",
+        {QRegularExpression(QStringLiteral("\\b(?:short|long)\\s+rests?\\b|\\bonce\\s+per\\s+day\\b|\\bper\\s+day\\b"), ci), "#7fd0a4",
          true},   // what comes back, and when
-        {QRegularExpression(QStringLiteral("\\b(?:bonus\\s+actions?|reactions?|actions?)\\b"), ci), "#a08cf5", true},
-        {QRegularExpression(QStringLiteral("\\bDC\\s?\\d+\\b|\\bsaving\\s+throws?\\b|\\bsaves?\\b"), ci), "#e46c5f", false},
+        {QRegularExpression(QStringLiteral("\\b(?:bonus\\s+actions?|reactions?|actions?)\\b"), ci), "#af9ef7", true},
+        {QRegularExpression(QStringLiteral("\\bDC\\s?\\d+\\b|\\bsaving\\s+throws?\\b|\\bsaves?\\b"), ci), "#f0a48f", false},
         {QRegularExpression(
              QStringLiteral("\\bproficiency\\s+bonus\\b|\\b(?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\\s+(?:modifier|score|check)s?\\b"),
              ci),

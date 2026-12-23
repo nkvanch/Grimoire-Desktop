@@ -67,7 +67,7 @@ ColumnLayout {
             Rectangle {
                 Layout.preferredWidth: kindBadge.implicitWidth + 22
                 Layout.preferredHeight: 26
-                radius: Theme.radiusFull
+                radius: Theme.radiusMd
                 color: Qt.rgba(Theme.typeColor(page.editType).r, Theme.typeColor(page.editType).g, Theme.typeColor(page.editType).b, 0.16)
                 border.color: Theme.typeColor(page.editType)
                 Text { textFormat: Text.PlainText; id: kindBadge; anchors.centerIn: parent; text: (page.typeIcons[page.editType] || "") + "  " + page.kindLabel; color: Theme.typeColor(page.editType); font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
@@ -87,7 +87,7 @@ ColumnLayout {
                 readonly property int problems: page.preview.errors.length
                 Layout.preferredHeight: 30
                 Layout.preferredWidth: statusRow.implicitWidth + 24
-                radius: Theme.radiusFull
+                radius: Theme.radiusMd
                 color: Theme.surfaceHigh
                 border.color: Theme.border
                 RowLayout {
@@ -160,7 +160,7 @@ ColumnLayout {
                 anchors.margins: Theme.space7
                 anchors.topMargin: Theme.space10
                 spacing: Theme.space2
-                Label { text: "STEPS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.leftMargin: Theme.space5; Layout.bottomMargin: Theme.space4 }
+                Label { text: "Steps"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.leftMargin: Theme.space5; Layout.bottomMargin: Theme.space4 }
                 Repeater {
                     model: page.steps
                     delegate: Rectangle {
@@ -172,7 +172,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 34
                         radius: Theme.radiusLg
-                        color: on ? Theme.surfaceHigh : (stepArea.containsMouse ? Qt.rgba(1, 1, 1, 0.03) : "transparent")
+                        color: on ? Theme.surfaceHigh : (stepArea.containsMouse ? Qt.alpha(Theme.text, 0.03) : "transparent")
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: Theme.space5

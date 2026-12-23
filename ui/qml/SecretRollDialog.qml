@@ -34,7 +34,7 @@ C.Popup {
             visible: hiddenDialog.result.length > 0
             Layout.alignment: Qt.AlignHCenter
             text: hiddenDialog.result
-            color: Theme.gold; font.family: Theme.fontMono; font.pixelSize: Theme.fontHeadlineSmall
+            color: Theme.gold; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineSmall
         }
         RowLayout {
             Layout.fillWidth: true

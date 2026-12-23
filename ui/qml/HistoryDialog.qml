@@ -46,7 +46,7 @@ C.Popup {
                 height: row.modelData.summary.length > 0 ? 64 : 48
                 radius: Theme.radiusLg
                 color: Theme.surface
-                border.color: Theme.border
+                border.color: Theme.surface
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.space6
@@ -54,7 +54,7 @@ C.Popup {
                     spacing: 0
                     Text { textFormat: Text.PlainText; text: row.modelData.label; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; elide: Text.ElideRight; Layout.fillWidth: true }
                     Text { textFormat: Text.PlainText; visible: row.modelData.summary.length > 0; text: row.modelData.summary; color: Theme.muted; font.pixelSize: Theme.fontBody; elide: Text.ElideRight; Layout.fillWidth: true }
-                    Text { textFormat: Text.PlainText; text: row.modelData.timestamp; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
+                    Text { textFormat: Text.PlainText; text: row.modelData.timestamp; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel }
                 }
             }
         }

@@ -10,7 +10,7 @@ Item {
     // the campaigns kept on this computer (CampaignViewModel), for the Campaigns action
     property var campaigns
     // the page is narrow in a small window or at a large display scale: the header takes two rows, and the AC explanation moves under the scores
-    readonly property bool narrowHeader: width < 1400   // the title, the hit points and the grouped actions side by side need about 1390 px
+    readonly property bool narrowHeader: width < 1500   // the title, the hit points and the grouped actions side by side need about 1490 px
     readonly property bool narrowBody: width < 1100
     // the three columns of the body: the scores and skills, what the character does, and spells and belongings (two columns on a narrow window)
     readonly property real bodyWidth: Math.max(0, Math.min(width - 56, contentMax))
@@ -295,20 +295,6 @@ Item {
         anchors.bottom: parent.bottom
         readonly property real bodyX: (width - root.bodyWidth) / 2
         readonly property real columnsTop: hitPointNotice.visible ? hitPointNotice.y + hitPointNotice.height + 4 : 0
-        // a thin line between the columns, where the person drew the sections (17 px into the 20 px gap: the scroll bar has the first 14)
-        Repeater {
-            model: root.narrowBody || root.wideMiddle ? [root.leftWidth] : [root.leftWidth, root.leftWidth + 20 + root.middleWidth]
-            delegate: Rectangle {
-                required property real modelData
-                objectName: "columnDivider"
-                x: sheetBody.bodyX + modelData + 17
-                y: sheetBody.columnsTop + 16
-                width: 1
-                height: sheetBody.height - y - 16
-                color: Theme.border
-            }
-        }
-
             // a character made when new ones began from a placeholder of ten hit points has ten too many (CRE-01): said once, and the person decides
             Rectangle {
                 id: hitPointNotice

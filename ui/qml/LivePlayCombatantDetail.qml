@@ -32,7 +32,7 @@ C.ScrollView {
             spacing: Theme.space8
             Rectangle {
                 Layout.preferredWidth: 56; Layout.preferredHeight: 56; radius: Theme.radiusFull
-                color: page.selected ? page.selected.tint : "transparent"
+                color: page.selected ? Theme.onPage(page.selected.tint) : "transparent"
                 Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: page.selected ? page.selected.mono : ""; color: Theme.inkOnAccent; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
             }
             ColumnLayout {
@@ -45,21 +45,21 @@ C.ScrollView {
                 }
             }
             Rectangle {
-                Layout.preferredWidth: 110; Layout.preferredHeight: 64; radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.border
+                Layout.preferredWidth: 110; Layout.preferredHeight: 64; radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.surface
                 Column {
                     anchors.centerIn: parent
                     spacing: Theme.space1
-                    Label { anchors.horizontalCenter: parent.horizontalCenter; text: "HP"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
-                    Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: page.selected ? page.selected.hp + " / " + page.selected.maxHp : ""; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontTitleLarge }
+                    Label { anchors.horizontalCenter: parent.horizontalCenter; text: "HP"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
+                    Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: page.selected ? page.selected.hp + " / " + page.selected.maxHp : ""; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge }
                 }
             }
             Rectangle {
-                Layout.preferredWidth: 76; Layout.preferredHeight: 64; radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.border
+                Layout.preferredWidth: 76; Layout.preferredHeight: 64; radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.surface
                 Column {
                     anchors.centerIn: parent
                     spacing: Theme.space1
-                    Label { anchors.horizontalCenter: parent.horizontalCenter; text: "AC"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
-                    Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: page.selected ? page.selected.ac : ""; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontTitleLarge }
+                    Label { anchors.horizontalCenter: parent.horizontalCenter; text: "AC"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
+                    Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: page.selected ? page.selected.ac : ""; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge }
                 }
             }
         }
@@ -70,7 +70,7 @@ C.ScrollView {
             Layout.leftMargin: Theme.space14
             Layout.rightMargin: Theme.space14
             Layout.preferredHeight: hpColumn.implicitHeight + 28
-            radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.border
+            radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.surface
             ColumnLayout {
                 id: hpColumn
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
@@ -83,7 +83,7 @@ C.ScrollView {
                         id: amountField
                         Layout.preferredWidth: 90; Layout.preferredHeight: 38
                         placeholderText: "Amount"; placeholderTextColor: Theme.dim
-                        color: Theme.text; font.pixelSize: Theme.fontEmphasis; font.family: Theme.fontMono
+                        color: Theme.text; font.pixelSize: Theme.fontEmphasis; font.family: Theme.fontUi
                         inputMethodHints: Qt.ImhDigitsOnly
                         validator: IntValidator { bottom: 0; top: 9999 }
                         leftPadding: Theme.space6
@@ -107,13 +107,13 @@ C.ScrollView {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.space5
-                    Label { text: "INITIATIVE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    SectionTitle { text: "Initiative" }
                     FieldInput {
                         id: initField
                         Layout.preferredWidth: 70; Layout.preferredHeight: 34
                         horizontalAlignment: Text.AlignHCenter
                         text: page.selected ? String(page.selected.initiative) : ""
-                        color: Theme.gold; font.pixelSize: Theme.fontEmphasis; font.family: Theme.fontMono
+                        color: Theme.gold; font.pixelSize: Theme.fontEmphasis; font.family: Theme.fontUi
                         inputMethodHints: Qt.ImhDigitsOnly
                         validator: IntValidator { bottom: -10; top: 60 }
                         background: Rectangle { color: Theme.field; radius: Theme.radiusLg; border.color: initField.activeFocus ? Theme.gold : Theme.border }
@@ -129,7 +129,7 @@ C.ScrollView {
                                  onClicked: enc.setAcRevealed(page.selectedId, !page.selected.acRevealed) }
                     PushButton { text: "Remove"; onClicked: enc.removeCombatant(page.selectedId) }
                 }
-                Label { text: "CONDITIONS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                SectionTitle { text: "Conditions" }
                 Chips {
                     Layout.fillWidth: true
                     multi: true
@@ -152,13 +152,13 @@ C.ScrollView {
             Layout.leftMargin: Theme.space14
             Layout.rightMargin: Theme.space14
             Layout.preferredHeight: vitalsColumn.implicitHeight + 28
-            radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.border
+            radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.surface
             ColumnLayout {
                 id: vitalsColumn
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                 anchors.margins: Theme.space7
                 spacing: Theme.space4
-                Label { text: "FROM THEIR PHONE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                SectionTitle { text: "From their phone" }
                 Label {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
                     text: {
@@ -234,13 +234,13 @@ C.ScrollView {
             Layout.leftMargin: Theme.space14
             Layout.rightMargin: Theme.space14
             Layout.preferredHeight: actionsColumn.implicitHeight + 8
-            radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.border
+            radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.surface
             id: actionsCard
             ColumnLayout {
                 id: actionsColumn
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                 spacing: 0
-                Label { text: "ACTIONS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.margins: Theme.space7; Layout.bottomMargin: Theme.space4 }
+                SectionTitle { text: "Actions"; Layout.margins: Theme.space7; Layout.bottomMargin: Theme.space4 }
                 Repeater {
                     model: actionsCard.attacks
                     delegate: Item {
@@ -261,7 +261,7 @@ C.ScrollView {
                                 Text { textFormat: Text.PlainText; text: attackRow.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium }
                                 Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: attackRow.modelData.note; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody; elide: Text.ElideRight }
                             }
-                            Text { textFormat: Text.PlainText; text: attackRow.modelData.hit + (attackRow.modelData.damage.length > 0 ? "  " + attackRow.modelData.damage : ""); color: Theme.gold; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
+                            Text { textFormat: Text.PlainText; text: attackRow.modelData.hit + (attackRow.modelData.damage.length > 0 ? "  " + attackRow.modelData.damage : ""); color: Theme.gold; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
                             PushButton { text: "Roll"; implicitHeight: 30; onClicked: enc.rollAttack(page.selectedId, attackRow.index) }
                         }
                     }
@@ -279,12 +279,12 @@ C.ScrollView {
             Layout.leftMargin: Theme.space14
             Layout.rightMargin: Theme.space14
             Layout.preferredHeight: rechargeColumn.implicitHeight + 8
-            radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.border
+            radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.surface
             ColumnLayout {
                 id: rechargeColumn
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                 spacing: 0
-                Label { text: "RECHARGING ABILITIES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.margins: Theme.space7; Layout.bottomMargin: Theme.space4 }
+                SectionTitle { text: "Recharging abilities"; Layout.margins: Theme.space7; Layout.bottomMargin: Theme.space4 }
                 Repeater {
                     model: rechargeCard.abilities
                     delegate: Item {
@@ -321,13 +321,13 @@ C.ScrollView {
             Layout.leftMargin: Theme.space14
             Layout.rightMargin: Theme.space14
             Layout.preferredHeight: partyColumn.implicitHeight + 28
-            radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.border
+            radius: Theme.radiusXl; color: Theme.surface; border.color: Theme.surface
             ColumnLayout {
                 id: partyColumn
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                 anchors.margins: Theme.space7
                 spacing: Theme.space5
-                Label { text: "PASSIVE SCORES OF THE PARTY"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                SectionTitle { text: "Passive scores of the party" }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 4
@@ -341,13 +341,13 @@ C.ScrollView {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             Layout.preferredHeight: 58
-                            radius: Theme.radiusFull; color: Theme.surfaceHigh
+                            radius: Theme.radiusMd; color: Theme.surfaceHigh
                             Column {
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.left: parent.left; anchors.leftMargin: Theme.space6
                                 spacing: Theme.space2
                                 Text { textFormat: Text.PlainText; text: passive.modelData.name; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
-                                Text { textFormat: Text.PlainText; text: passive.modelData.line; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis }
+                                Text { textFormat: Text.PlainText; text: passive.modelData.line; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis }
                             }
                         }
                     }
@@ -369,9 +369,9 @@ C.ScrollView {
                 spacing: Theme.space6
                 RowLayout {
                     Layout.fillWidth: true
-                    Label { text: "PREVIEW BEFORE YOU APPLY"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+                    Label { text: "Preview before you apply"; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
                     Rectangle {
-                        Layout.preferredHeight: 24; Layout.preferredWidth: areaChipText.implicitWidth + 20; radius: Theme.radiusFull; color: Theme.surfaceHigh; border.color: Theme.border
+                        Layout.preferredHeight: 24; Layout.preferredWidth: areaChipText.implicitWidth + 20; radius: Theme.radiusMd; color: Theme.surfaceHigh; border.color: Theme.border
                         Text { textFormat: Text.PlainText; id: areaChipText; anchors.centerIn: parent; text: "Nothing changed yet"; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                     }
                 }
@@ -387,7 +387,7 @@ C.ScrollView {
                         id: areaAmount
                         Layout.preferredWidth: 90; Layout.preferredHeight: 38
                         placeholderText: "Damage"; placeholderTextColor: Theme.dim
-                        color: Theme.text; font.pixelSize: Theme.fontEmphasis; font.family: Theme.fontMono
+                        color: Theme.text; font.pixelSize: Theme.fontEmphasis; font.family: Theme.fontUi
                         inputMethodHints: Qt.ImhDigitsOnly
                         validator: IntValidator { bottom: 0; top: 9999 }
                         leftPadding: Theme.space6
@@ -425,7 +425,7 @@ C.ScrollView {
                             readonly property var preview: { page.areaVersion; return page.areaPreviewFor(areaRow.modelData.id) }
                             text: preview === null ? "" : (preview.down ? "takes " + preview.takes + ", down" : "takes " + preview.takes + ", " + preview.hpAfter + " left")
                             color: preview !== null && preview.down ? Theme.red : Theme.muted
-                            font.family: Theme.fontMono; font.pixelSize: Theme.fontBody
+                            font.family: Theme.fontUi; font.pixelSize: Theme.fontBody
                         }
                     }
                 }

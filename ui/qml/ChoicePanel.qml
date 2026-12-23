@@ -312,7 +312,7 @@ Item {
                             Label {
                                 objectName: "steps_" + entryRow.modelData.id
                                 text: choiceDialog.stepsOn(entryRow.modelData.id) + " / " + entryRow.modelData.max
-                                color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge
+                                color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge
                                 Layout.preferredWidth: 52; horizontalAlignment: Text.AlignHCenter
                                 Accessible.name: entryRow.modelData.label + ": " + text.replace("/", "of") + " steps"
                             }
@@ -364,7 +364,7 @@ Item {
                     width: 64; height: 36; radius: Theme.radiusLg
                     color: on ? Qt.alpha(Theme.gold, 0.15) : Theme.surface
                     border.color: on ? Theme.gold : Theme.border
-                    Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: parent.modelData.toUpperCase(); color: parent.on ? Theme.gold : Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis }
+                    Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: parent.modelData.toUpperCase(); color: parent.on ? Theme.gold : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis }
                     Tappable { anchors.fill: parent; name: parent.modelData.toUpperCase(); checkable: true; checked: parent.on; onClicked: choiceDialog.toggleAbility(parent.modelData) }
                 }
             }
@@ -375,7 +375,7 @@ Item {
             visible: choiceDialog.choice.mode === "spell" && choiceDialog.spellLists.length > 0
             Layout.fillWidth: true
             spacing: Theme.space3
-            Label { text: "SPELL LIST"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+            Label { text: "Spell list"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
             Chips {
                 Layout.fillWidth: true
                 pills: true
@@ -425,7 +425,7 @@ Item {
         Label {
             visible: choiceDialog.isEquipmentCards && (choiceDialog.choice.group || "").length > 0
             text: (choiceDialog.choice.group || "").toUpperCase()
-            color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1
+            color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
         }
         GridLayout {
             id: equipGrid
@@ -447,7 +447,7 @@ Item {
                     Layout.fillHeight: true
                     Layout.preferredWidth: 1
                     implicitHeight: cardColumn.implicitHeight + 28
-                    radius: Theme.radiusFull
+                    radius: Theme.radiusMd
                     color: on ? Qt.alpha(Theme.gold, 0.15) : Theme.surface
                     border.color: on ? Theme.gold : (cardArea.containsMouse ? Theme.borderStrong : Theme.border)
                     border.width: on ? 2 : 1
@@ -648,7 +648,7 @@ Item {
                     width: 64; height: 32; radius: Theme.radiusLg
                     color: on ? Qt.alpha(Theme.gold, 0.15) : Theme.surface
                     border.color: on ? Theme.gold : Theme.border
-                    Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "+" + choiceDialog.selectedFeat.amount + " " + parent.modelData.toUpperCase(); color: parent.on ? Theme.gold : Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontBody }
+                    Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "+" + choiceDialog.selectedFeat.amount + " " + parent.modelData.toUpperCase(); color: parent.on ? Theme.gold : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                     Tappable { anchors.fill: parent; name: parent.modelData.toUpperCase(); checkable: true; checked: parent.on; onClicked: choiceDialog.featAbility = parent.modelData }
                 }
             }

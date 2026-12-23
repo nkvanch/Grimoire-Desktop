@@ -28,7 +28,7 @@ Flow {
         }
         delegate: Rectangle {
             required property var modelData
-            width: afLabel.implicitWidth + 36; height: 26; radius: Theme.radiusFull
+            width: afLabel.implicitWidth + 36; height: 26; radius: Theme.radiusMd
             color: Qt.rgba(Theme.gold.r, Theme.gold.g, Theme.gold.b, 0.14)
             border.color: Theme.goldDim
             Text { textFormat: Text.PlainText; id: afLabel; x: 12; anchors.verticalCenter: parent.verticalCenter; text: parent.modelData.label; color: Theme.gold; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }

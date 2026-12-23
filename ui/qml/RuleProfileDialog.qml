@@ -185,17 +185,17 @@ C.Popup {
 
                 FieldText { objectName: "ruleProfileName"; label: "Name"; text: ruleProfileDialog.draftName; placeholder: "e.g. Our table's house rules"; onEdited: v => ruleProfileDialog.draftName = v }
 
-                Label { text: "BASED ON"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { text: "Based on"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Chips { Layout.fillWidth: true; options: ruleProfileDialog.rulesetOptions; value: ruleProfileDialog.draftRuleset; onPicked: id => ruleProfileDialog.draftRuleset = id }
 
-                Label { text: "HIT POINTS PER LEVEL"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { text: "Hit points per level"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Chips {
                     Layout.fillWidth: true
                     options: [{ id: "fixed", label: "Fixed" }, { id: "max", label: "Maximum" }, { id: "rolled", label: "Rolled" }]
                     value: ruleProfileDialog.draftHpMode
                     onPicked: id => ruleProfileDialog.draftHpMode = id
                 }
-                Label { text: "ABILITY SCORES ARE MADE BY"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { text: "Ability scores are made by"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Chips {
                     Layout.fillWidth: true
                     objectName: "abilityModeChips"
@@ -210,7 +210,7 @@ C.Popup {
                 FieldText { label: "Max ability score (blank = no cap)"; text: ruleProfileDialog.draftMaxAbilityScore; placeholder: "20"; onEdited: v => ruleProfileDialog.draftMaxAbilityScore = v }
 
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
-                Label { text: "OTHER HOUSE RULES — stored, not yet enforced on desktop"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                Label { text: "OTHER HOUSE RULES — stored, not yet enforced on desktop"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; wrapMode: Text.Wrap; Layout.fillWidth: true }
 
                 Repeater {
                     model: ruleProfileDialog.character ? ruleProfileDialog.character.rules.houseRuleCatalog() : []
@@ -260,7 +260,7 @@ C.Popup {
                     Layout.fillWidth: true
                     spacing: Theme.space2
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
-                    Label { text: "CHANGE HISTORY"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    Label { text: "Change history"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     Repeater {
                         model: ruleProfileDialog.draftHistory.slice(0, 20)
                         delegate: Label {

@@ -31,8 +31,7 @@ int main(int argc, char** argv) {
     app.setOrganizationName("Grimoire");
     // the welcome (D5) is for a first launch: marked as seen, so it does not cover every window; test_welcome_ui.cpp clears it
     QSettings().setValue(QStringLiteral("onboarding/done"), true);
-    for (const char* face : {"IBMPlexMono-Regular", "IBMPlexMono-Medium", "IBMPlexSans-Regular", "IBMPlexSans-Medium", "IBMPlexSans-SemiBold",
-                             "Newsreader-Medium", "Newsreader-SemiBold"})
+    for (const char* face : {"GrimoireText-Regular", "GrimoireText-Medium", "GrimoireText-SemiBold", "GrimoireText-Bold", "GrimoireDisplay-SemiBold"})
         QFontDatabase::addApplicationFont(QStringLiteral(":/qt/qml/Grimoire/fonts/%1.ttf").arg(face));
     QQuickStyle::setStyle("Basic");
     return Catch::Session().run(argc, argv);

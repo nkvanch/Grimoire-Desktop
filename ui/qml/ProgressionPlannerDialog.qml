@@ -85,7 +85,7 @@ C.Popup {
             visible: planner.mode === "mix"
             Layout.fillWidth: true
             spacing: Theme.space3
-            Label { text: "ADD A LEVEL IN"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+            Label { text: "Add a level in"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
             Chips {
                 objectName: "plannerAddStep"
                 Layout.fillWidth: true; pills: true
@@ -126,7 +126,7 @@ C.Popup {
                 height: stepText.implicitHeight + 16
                 radius: Theme.radiusLg
                 color: Theme.surface
-                border.color: Theme.border
+                border.color: Theme.surface
                 ColumnLayout {
                     id: stepText
                     anchors.fill: parent
@@ -155,9 +155,9 @@ C.Popup {
                 visible: modelData.label !== "New features"   // listed per level above
                 Layout.fillWidth: true
                 Label { text: modelData.label; textFormat: Text.PlainText; Layout.fillWidth: true; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge }
-                Text { textFormat: Text.PlainText; text: modelData.before; color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge }
+                Text { textFormat: Text.PlainText; text: modelData.before; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
                 Text { textFormat: Text.PlainText; text: "→"; color: Theme.dim; font.pixelSize: Theme.fontBodyLarge }
-                Text { textFormat: Text.PlainText; text: modelData.after; color: Theme.gold; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.DemiBold }
+                Text { textFormat: Text.PlainText; text: modelData.after; color: Theme.gold; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.DemiBold }
             }
         }
         PushButton { objectName: "plannerClose"; Layout.alignment: Qt.AlignHCenter; text: "Close"; onClicked: planner.close() }

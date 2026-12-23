@@ -31,7 +31,7 @@ ColumnLayout {
             spacing: Theme.space4
             RowLayout {
                 Layout.fillWidth: true
-                Label { text: title; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+                SectionTitle { text: title; Layout.fillWidth: true }
                 PushButton { visible: actionText.length > 0; objectName: actionName; text: actionText; implicitHeight: 26; onClicked: sectionCard.actionClicked() }
             }
         }
@@ -53,7 +53,7 @@ ColumnLayout {
         readonly property string summary: (root.view.speeds || []).map(s => s.type + " " + s.range).join(", ")
         property bool editing: false
         property var draft: []
-        title: "TRAVEL"
+        title: "Travel"
         actionText: editing ? "" : "Edit"
         actionName: "editMovement"
         onActionClicked: { draft = (root.view.manualMovement || []).map(m => ({ type: m.type, range: m.range })); editing = true }
@@ -64,7 +64,7 @@ ColumnLayout {
                 model: root.view.speeds || []
                 delegate: Rectangle {
                     required property var modelData
-                    width: speedText.implicitWidth + 18; height: 28; radius: Theme.radiusFull
+                    width: speedText.implicitWidth + 18; height: 28; radius: Theme.radiusMd
                     color: Theme.surface; border.color: Theme.border
                     Text { id: speedText; objectName: "speedPill"; anchors.centerIn: parent; textFormat: Text.PlainText; text: root.label(parent.modelData.type) + " " + parent.modelData.range + " ft"; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
                 }
@@ -113,7 +113,7 @@ ColumnLayout {
         id: sensesCard
         property bool editing: false
         property var draft: []
-        title: "VISION & SENSES"
+        title: "Vision & senses"
         actionText: editing ? "" : "Edit"
         actionName: "editSenses"
         onActionClicked: { draft = (root.view.manualSenses || []).map(s => ({ type: s.type, range: s.range, note: s.note })); editing = true }
@@ -163,11 +163,11 @@ ColumnLayout {
 
     // ── languages and tools ─────────────────────────────────────────────────────────────────────────────────────────────────
     SectionCard {
-        title: "LANGUAGES"
+        title: "Languages"
         Text { Layout.fillWidth: true; text: (root.view.languages || []).length > 0 ? root.view.languages.join(", ") : "None"; textFormat: Text.PlainText; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap }
     }
     SectionCard {
-        title: "TOOLS"
+        title: "Tools"
         Text { Layout.fillWidth: true; text: (root.view.tools || []).length > 0 ? root.view.tools.join(", ") : "None"; textFormat: Text.PlainText; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap }
     }
 
@@ -175,11 +175,11 @@ ColumnLayout {
     SectionCard {
         id: featuresCard
         readonly property var starred: (root.view.features || []).filter(f => f.starred)
-        title: "FEATURES & ABILITIES"
-        Label { text: "★ STARRED (" + featuresCard.starred.length + ")"; color: Theme.gold; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        title: "Features & abilities"
+        Label { text: "★ Starred (" + featuresCard.starred.length + ")"; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Label { visible: featuresCard.starred.length === 0; text: "No starred features yet: star one below to keep it here."; color: Theme.muted; font.pixelSize: Theme.fontBody }
         Repeater { model: featuresCard.starred; delegate: featureRow }
-        Label { text: "ALL FEATURES (" + (root.view.features || []).length + ")"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.topMargin: Theme.space3 }
+        SectionTitle { text: "All features (" + (root.view.features || []).length + ")"; Layout.topMargin: Theme.space3 }
         Repeater { model: root.view.features || []; delegate: featureRow }
     }
     Component {
@@ -217,7 +217,7 @@ ColumnLayout {
     // ── notes and clues ─────────────────────────────────────────────────────────────────────────────────────────────────────
     SectionCard {
         id: notesCard
-        title: "NOTES & CLUES"
+        title: "Notes & clues"
         readonly property var notes: root.view.notes || ({ scratch: "", objectives: [], npcs: [], clues: [], locations: [] })
         function save(key, list) {
             const n = { scratch: notes.scratch, objectives: notes.objectives, npcs: notes.npcs, clues: notes.clues, locations: notes.locations }

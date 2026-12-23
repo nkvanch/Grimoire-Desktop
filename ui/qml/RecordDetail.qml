@@ -45,7 +45,7 @@ Item {
                         visible: (root.detail.chip || "").length > 0
                         Layout.preferredHeight: 24
                         Layout.preferredWidth: chipText.implicitWidth + 20
-                        radius: Theme.radiusFull
+                        radius: Theme.radiusMd
                         color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.16)
                         border.color: root.accent
                         Text { textFormat: Text.PlainText; id: chipText; anchors.centerIn: parent; text: root.detail.chip || ""; color: root.accent; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
@@ -97,7 +97,7 @@ Item {
                             Layout.preferredWidth: 1
                             Layout.columnSpan: tile.modelData.value.length > 26 ? 3 : (tile.modelData.value.length > 11 ? 2 : 1)
                             Layout.preferredHeight: tileColumn.implicitHeight + 20
-                            radius: Theme.radiusFull
+                            radius: Theme.radiusLg
                             color: Theme.surfaceHigh
                             ColumnLayout {
                                 id: tileColumn
@@ -106,8 +106,8 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.margins: Theme.space6
                                 spacing: Theme.space2
-                                Label { text: tile.modelData.label.toUpperCase(); color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
-                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: tile.modelData.value; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap }
+                                Label { text: tile.modelData.label; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
+                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: tile.modelData.value; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap }
                             }
                         }
                     }
@@ -129,14 +129,14 @@ Item {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             Layout.preferredHeight: 62
-                            radius: Theme.radiusFull
+                            radius: Theme.radiusLg
                             color: Theme.surfaceHigh
                             Column {
                                 anchors.centerIn: parent
                                 spacing: Theme.space1
-                                Label { anchors.horizontalCenter: parent.horizontalCenter; text: score.modelData.label; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
-                                Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: score.modelData.value; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontTitleSmall }
-                                Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: score.modelData.note; color: Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
+                                Label { anchors.horizontalCenter: parent.horizontalCenter; text: score.modelData.label; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
+                                Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: score.modelData.value; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleSmall }
+                                Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: score.modelData.note; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel }
                             }
                         }
                     }
@@ -152,7 +152,7 @@ Item {
                         Layout.leftMargin: Theme.space13
                         Layout.rightMargin: Theme.space13
                         spacing: Theme.space2
-                        Label { visible: block.modelData.heading.length > 0; text: block.modelData.heading.toUpperCase(); color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                        Label { visible: block.modelData.heading.length > 0; text: block.modelData.heading; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                         Label {
                             Layout.fillWidth: true
                             text: block.modelData.text
@@ -174,7 +174,7 @@ Item {
                             visible: modelData.length > 0
                             width: tagText.implicitWidth + 20
                             height: 24
-                            radius: Theme.radiusFull
+                            radius: Theme.radiusMd
                             color: Theme.surfaceHigh
                             border.color: modelData === "Homebrew" ? Theme.goldDim : Theme.border
                             Text { textFormat: Text.PlainText; id: tagText; anchors.centerIn: parent; text: parent.modelData; color: parent.modelData === "Homebrew" ? Theme.gold : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }

@@ -158,9 +158,9 @@ Item {
             spacing: Theme.space5
 
             Label {
-                text: "STEP " + (builder.stepIndex + 1) + " OF " + builder.steps.length
-                color: builder.isChoiceStep ? builder.currentStep.tint : builder.classTint
-                font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.2; font.weight: Font.DemiBold
+                text: "Step " + (builder.stepIndex + 1) + " of " + builder.steps.length
+                color: Theme.muted
+                font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
             }
             Text {
                 textFormat: Text.PlainText

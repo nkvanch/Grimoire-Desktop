@@ -20,7 +20,7 @@ Card {
 
         RowLayout {
             Layout.fillWidth: true
-            Label { text: "SKILLS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+            SectionTitle { text: "Skills"; Layout.fillWidth: true }
             Label { text: "Click to roll, right-click to explain"; color: Theme.dim; font.pixelSize: Theme.fontLabel }
         }
 
@@ -61,17 +61,17 @@ Card {
                         }
                         Label {
                             visible: row.modelData.state !== "straight"
-                            text: row.modelData.state === "advantage" ? "ADV" : "DIS"
+                            text: row.modelData.state === "advantage" ? "Adv" : "Dis"
                             color: row.modelData.state === "advantage" ? Theme.green : Theme.red
-                            font.pixelSize: Theme.fontFine
-                            font.letterSpacing: 1
+                            font.pixelSize: Theme.fontLabel
+                            font.weight: Font.DemiBold
                         }
-                        Label { text: row.modelData.ability; color: Theme.dim; font.pixelSize: Theme.fontFine; font.letterSpacing: 1 }
+                        Label { text: row.modelData.ability; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                         Text {
                             textFormat: Text.PlainText
                             text: row.modelData.bonus
                             color: Theme.text
-                            font.family: Theme.fontMono
+                            font.family: Theme.fontUi
                             font.pixelSize: Theme.fontEmphasis
                             Layout.preferredWidth: 30
                             horizontalAlignment: Text.AlignRight

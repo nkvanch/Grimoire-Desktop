@@ -18,9 +18,9 @@ int main(int argc, char* argv[]) {
     app.setApplicationName("Grimoire");
     app.setOrganizationName("Grimoire");
     // the typefaces that ship with the program; the design falls back to the system ones when a face is missing
-    for (const char* face : {"IBMPlexMono-Regular", "IBMPlexMono-Medium", "IBMPlexSans-Regular", "IBMPlexSans-Medium", "IBMPlexSans-SemiBold",
-                             "Newsreader-Medium", "Newsreader-SemiBold"})
+    for (const char* face : {"GrimoireText-Regular", "GrimoireText-Medium", "GrimoireText-SemiBold", "GrimoireText-Bold", "GrimoireDisplay-SemiBold"})
         QFontDatabase::addApplicationFont(QStringLiteral(":/qt/qml/Grimoire/fonts/%1.ttf").arg(face));
+    app.setFont(QFont(QStringLiteral("Grimoire Text")));   // for a control that names no font of its own
     QQuickStyle::setStyle("Basic");   // the look is ours (Theme.qml); the Basic style gives controls no platform chrome to fight
 
     QCommandLineParser parser;

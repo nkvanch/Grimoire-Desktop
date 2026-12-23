@@ -72,7 +72,7 @@ C.Popup {
                 height: 54
                 radius: Theme.radiusLg
                 color: Theme.surface
-                border.color: Theme.border
+                border.color: Theme.surface
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.space6
@@ -82,7 +82,7 @@ C.Popup {
                         Layout.fillWidth: true
                         spacing: 0
                         Text { textFormat: Text.PlainText; text: "Version " + row.modelData.version; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis }
-                        Text { textFormat: Text.PlainText; text: historyDialog.formatDate(row.modelData.savedAt); color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel }
+                        Text { textFormat: Text.PlainText; text: historyDialog.formatDate(row.modelData.savedAt); color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel }
                     }
                     PushButton { text: "Restore"; implicitHeight: 30; onClicked: historyDialog.restore(row.modelData.version) }
                 }

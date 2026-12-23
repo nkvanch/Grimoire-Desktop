@@ -69,7 +69,7 @@ C.Popup {
     contentItem: ColumnLayout {
         spacing: Theme.space6
         Text { textFormat: Text.PlainText; text: "Level up"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadline; font.weight: Font.DemiBold }
-        Label { text: "HIT POINTS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Hit points"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Flow {
             Layout.fillWidth: true
             spacing: Theme.space3
@@ -90,7 +90,7 @@ C.Popup {
                 }
             }
         }
-        Label { text: "CLASS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Class"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Repeater {
             model: character.progression.levelTargets
             delegate: Rectangle {
@@ -119,7 +119,7 @@ C.Popup {
                 }
             }
         }
-        Label { visible: character.progression.addableClasses.length > 0; text: "OR TAKE A NEW CLASS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { visible: character.progression.addableClasses.length > 0; text: "Or take a new class"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Flow {
             Layout.fillWidth: true
             spacing: Theme.space3
@@ -175,7 +175,7 @@ C.Popup {
                 horizontalAlignment: Text.AlignHCenter
                 color: Theme.text
                 font.pixelSize: Theme.fontTitle
-                font.family: Theme.fontMono
+                font.family: Theme.fontUi
                 validator: IntValidator { bottom: 1; top: 100 }
                 inputMethodHints: Qt.ImhDigitsOnly
                 background: Rectangle { color: Theme.surface; radius: Theme.radiusLg; border.color: rollField.activeFocus ? Theme.gold : Theme.border }

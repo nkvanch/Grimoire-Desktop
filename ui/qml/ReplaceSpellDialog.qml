@@ -67,7 +67,7 @@ C.Popup {
                 height: 40
                 radius: Theme.radiusLg
                 color: Theme.surface
-                border.color: Theme.border
+                border.color: Theme.surface
                 Label { anchors.centerIn: parent; text: choiceRow.modelData.label; color: Theme.text }
                 Tappable { anchors.fill: parent; name: choiceRow.modelData.label; onClicked: replaceDialog.pick(choiceRow.modelData) }
             }
@@ -112,7 +112,7 @@ C.Popup {
                 height: 36
                 radius: Theme.radiusLg
                 color: Theme.surface
-                border.color: Theme.border
+                border.color: Theme.surface
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.space5

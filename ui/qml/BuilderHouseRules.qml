@@ -11,7 +11,7 @@ ColumnLayout {
     spacing: Theme.space4
     RowLayout {
         Layout.fillWidth: true
-        Label { text: "HOUSE RULES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; Layout.fillWidth: true }
+        Label { text: "House rules"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
         PushButton {
             objectName: "createRuleset"
             text: "Create homebrew ruleset"

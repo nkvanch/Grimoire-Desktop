@@ -89,7 +89,7 @@ ColumnLayout {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Theme.space3
-                    Label { text: "IDENTIFIER"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; elide: Text.ElideNone }
+                    Label { text: "Identifier"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; elide: Text.ElideNone }
                     FieldInput {
                         id: idField
                         objectName: "genericId"
@@ -113,7 +113,7 @@ ColumnLayout {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.space4
-                    Label { text: "VIEW"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    Label { text: "View"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     Repeater {
                         model: [{ id: "basic", label: "Basic" }, { id: "advanced", label: "Advanced" }, { id: "expert", label: "Expert" }]
                         delegate: PushButton {
@@ -156,7 +156,7 @@ ColumnLayout {
                 ColumnLayout {
                     width: parent.width
                     spacing: Theme.space4
-                    Label { text: "CHECKS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    Label { text: "Checks"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     Label {
                         visible: editor.form.issues.length === 0
                         objectName: "genericAllClear"

@@ -26,23 +26,25 @@ ColumnLayout {
         Repeater {
             model: character.abilities
             delegate: Card {
+                id: tile
                 required property var modelData
                 Layout.fillWidth: true
-                Layout.preferredHeight: 96
+                Layout.preferredHeight: 100
+                color: whyMod.pressed ? Theme.surfaceHigh : Theme.surface
+                border.color: Theme.surface
                 Column {
                     anchors.centerIn: parent
-                    spacing: Theme.space1
-                    Label { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.abbr; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    Label { anchors.horizontalCenter: parent.horizontalCenter; text: tile.modelData.abbr; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.Bold }
                     Text {
                         textFormat: Text.PlainText
-                        anchors.horizontalCenter: parent.horizontalCenter; text: modelData.mod; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontHeadline
-                        Tappable { anchors.fill: parent; anchors.margins: -Theme.space4; name: "Why " + modelData.abbr + " is " + modelData.mod; onClicked: auditDialog.openFor(modelData.abbr.toLowerCase(), modelData.abbr) }
+                        anchors.horizontalCenter: parent.horizontalCenter; text: tile.modelData.mod; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplayLarge
+                        lineHeight: 0.95
+                        Tappable { id: whyMod; anchors.fill: parent; anchors.margins: -Theme.space4; name: "Why " + tile.modelData.abbr + " is " + tile.modelData.mod; onClicked: auditDialog.openFor(tile.modelData.abbr.toLowerCase(), tile.modelData.abbr) }
                     }
-                    Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: String(modelData.score); color: Theme.dim; font.family: Theme.fontMono; font.pixelSize: Theme.fontBody }
                     Text {
                         textFormat: Text.PlainText
-                        anchors.horizontalCenter: parent.horizontalCenter; text: "save " + modelData.save; color: Theme.muted; font.family: Theme.fontMono; font.pixelSize: Theme.fontLabel
-                        Tappable { anchors.fill: parent; anchors.margins: -Theme.space2; name: "Why the " + modelData.abbr + " save is " + modelData.save; onClicked: auditDialog.openFor("save_" + modelData.abbr.toLowerCase(), modelData.abbr + " save") }
+                        anchors.horizontalCenter: parent.horizontalCenter; text: tile.modelData.score + "  save " + tile.modelData.save; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody
+                        Tappable { anchors.fill: parent; anchors.margins: -Theme.space2; name: "Why the " + tile.modelData.abbr + " save is " + tile.modelData.save; onClicked: auditDialog.openFor("save_" + tile.modelData.abbr.toLowerCase(), tile.modelData.abbr + " save") }
                     }
                 }
             }
@@ -70,14 +72,14 @@ ColumnLayout {
             anchors.top: parent.top
             anchors.margins: Theme.space8
             spacing: Theme.space5
-            Label { text: "WHY IS MY AC " + character.armorClass + "?"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+            SectionTitle { text: "Why is my AC " + character.armorClass + "?" }
             Repeater {
                 model: character.acBreakdown
                 delegate: RowLayout {
                     required property var modelData
                     Layout.fillWidth: true
                     Label { text: modelData.label; color: Theme.muted; Layout.fillWidth: true }
-                    Text { textFormat: Text.PlainText; text: modelData.value; color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis }
+                    Text { textFormat: Text.PlainText; text: modelData.value; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis }
                 }
             }
         }
@@ -97,7 +99,7 @@ ColumnLayout {
             anchors.top: parent.top
             anchors.margins: Theme.space8
             spacing: Theme.space5
-            Label { text: "PASSIVES & SPELLCASTING"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+            SectionTitle { text: "Passives & spellcasting" }
             Repeater {
                 model: [
                     { label: "Passive Perception", stat: "passivePerception", value: character.passives.perception },
@@ -113,7 +115,7 @@ ColumnLayout {
                     Label { text: modelData.label; color: Theme.muted; Layout.fillWidth: true }
                     Text {
                         textFormat: Text.PlainText
-                        text: String(modelData.value); color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontEmphasis
+                        text: String(modelData.value); color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis
                         Tappable { anchors.fill: parent; anchors.margins: -Theme.space3; name: "Why " + modelData.label + " is " + modelData.value; onClicked: auditDialog.openFor(modelData.stat, modelData.label) }
                     }
                 }

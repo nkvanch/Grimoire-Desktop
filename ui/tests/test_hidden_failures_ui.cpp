@@ -50,8 +50,8 @@ TEST_CASE("a homebrew problem is filed under the step its field is on, not a wor
         return label.isEmpty() ? o->property("text").toString() : label;
     };
     CHECK(placeOf("name: required string") == QStringLiteral("Name *"));   // the basics, not the stat block
-    CHECK(placeOf("type: required string") == QStringLiteral("STAT BLOCK"));
-    CHECK(placeOf("stats: required object") == QStringLiteral("STAT BLOCK"));
-    CHECK(placeOf("cr: must be a number, 0 or higher") == QStringLiteral("STAT BLOCK"));
-    CHECK(placeOf("hp.average: must be a positive number") == QStringLiteral("HIT POINTS, ARMOR AND SPEED"));
+    CHECK(placeOf("type: required string") == QStringLiteral("Stat block"));
+    CHECK(placeOf("stats: required object") == QStringLiteral("Stat block"));
+    CHECK(placeOf("cr: must be a number, 0 or higher") == QStringLiteral("Stat block"));
+    CHECK(placeOf("hp.average: must be a positive number") == QStringLiteral("Hit points, armor and speed"));
 }

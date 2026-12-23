@@ -184,7 +184,7 @@ C.Popup {
 
                 Label {
                     visible: customize.effects.length > 0
-                    text: "WHAT IT DOES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1
+                    text: "What it does"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
                 }
                 Repeater {
                     model: customize.effects
@@ -205,7 +205,7 @@ C.Popup {
                             Layout.preferredHeight: 34
                             text: String(effectRow.modelData.value)
                             color: Theme.text
-                            font.family: Theme.fontMono
+                            font.family: Theme.fontUi
                             font.pixelSize: Theme.fontEmphasis
                             horizontalAlignment: Text.AlignRight
                             selectByMouse: true
@@ -223,7 +223,7 @@ C.Popup {
                     color: Theme.dim; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap
                 }
 
-                Label { text: "USES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { text: "Uses"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Label {
                     visible: !customize.usesEditable
                     Layout.fillWidth: true
@@ -241,7 +241,7 @@ C.Popup {
                         Layout.preferredHeight: 34
                         text: customize.usesText
                         color: Theme.text
-                        font.family: Theme.fontMono
+                        font.family: Theme.fontUi
                         font.pixelSize: Theme.fontEmphasis
                         horizontalAlignment: Text.AlignRight
                         selectByMouse: true

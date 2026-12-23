@@ -147,7 +147,7 @@ C.Popup {
                 }
 
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
-                Label { text: "SKILLS TO KEEP"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { text: "Skills to keep"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Label {
                     visible: changeBgDialog.character && changeBgDialog.character.progression.backgroundSkillRetrainChecklist().length === 0
                     text: "Nothing to change."; color: Theme.dim; font.pixelSize: Theme.fontBody

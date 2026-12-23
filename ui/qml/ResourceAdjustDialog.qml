@@ -50,7 +50,7 @@ C.Popup {
             placeholderTextColor: Theme.dim
             color: Theme.text
             font.pixelSize: Theme.fontHeadline
-            font.family: Theme.fontMono
+            font.family: Theme.fontUi
             validator: IntValidator { bottom: 0; top: 9999 }
             inputMethodHints: Qt.ImhDigitsOnly
             background: Rectangle { color: Theme.surface; radius: Theme.radiusXl; border.color: resourceAmountField.activeFocus ? Theme.gold : Theme.border }

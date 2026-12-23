@@ -21,13 +21,13 @@ ColumnLayout {
         visible: page.currentStepItem === basicsAnchor
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { text: "HIT DIE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Hit die"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         options: [{ id: "4", label: "d4" }, { id: "6", label: "d6" }, { id: "8", label: "d8" }, { id: "10", label: "d10" }, { id: "12", label: "d12" }]
         value: String(page.draft.hitDie === undefined ? 8 : page.draft.hitDie)
         onPicked: id => page.setField("hitDie", parseInt(id))
     }
-    Label { text: "HIT POINTS USE THE MODIFIER OF"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Hit points use the modifier of"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips { options: page.abilities; value: page.draft.hpAbility || "con"; onPicked: id => page.setField("hpAbility", id) }
     FieldText { Layout.fillWidth: true; multiline: true; label: "Description"; text: page.draft.description || ""; onEdited: v => page.setField("description", v) }
     RowLayout {
@@ -41,9 +41,9 @@ ColumnLayout {
         visible: page.currentStepItem === classProfs
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: classProfs; text: "SAVING THROWS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: classProfs; text: "Saving throws"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips { multi: true; options: page.abilities; value: page.draft.savingThrows || []; onPicked: id => page.toggleIn("savingThrows", id) }
-    Label { text: "ARMOR AND WEAPONS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Armor and weapons"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips { multi: true; options: [{ id: "light", label: "Light armor" }, { id: "medium", label: "Medium armor" }, { id: "heavy", label: "Heavy armor" }, { id: "shield", label: "Shields" }]
             value: page.draft.armorProfs || []; onPicked: id => page.toggleIn("armorProfs", id) }
     Chips { multi: true; options: [{ id: "simple", label: "Simple weapons" }, { id: "martial", label: "Martial weapons" }]
@@ -53,7 +53,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.space3
         property string newTool: ""
-        Label { text: "TOOL PROFICIENCIES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Tool proficiencies"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Label { text: "Tap to add a common tool, or type your own below."; color: Theme.dim; font.pixelSize: Theme.fontLabel }
         Chips {
             Layout.fillWidth: true; multi: true; pills: true
@@ -99,7 +99,7 @@ ColumnLayout {
         visible: page.currentStepItem === classSecond
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: classSecond; text: "WHEN TAKEN AS A SECOND CLASS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: classSecond; text: "When taken as a second class"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Label {
         Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
         text: "What a character who already has another class gains from this one: the multiclassing rules give a reduced set. Leave it empty to grant nothing."
@@ -114,7 +114,7 @@ ColumnLayout {
         text: (page.draft.multiclassTools || []).join(", ")
         onEdited: v => page.setField("multiclassTools", v.split(",").map(x => x.trim()).filter(x => x.length > 0))
     }
-    Label { text: "ABILITIES NEEDED"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Abilities needed"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Label {
         Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
         text: "A character needs these scores to take this class, and to leave it for another. The book asks for 13 in the class's key ability. Leave it empty to ask for nothing. A table can turn the requirement off, and a player can overrule it."
@@ -150,7 +150,7 @@ ColumnLayout {
         visible: page.currentStepItem === classCasting
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: classCasting; text: "SPELLCASTING"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: classCasting; text: "Spellcasting"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         options: [{ id: "no", label: "Not a spellcaster" }, { id: "yes", label: "Casts spells" }]
         value: page.draft.isCaster ? "yes" : "no"
@@ -160,7 +160,7 @@ ColumnLayout {
         visible: !!page.draft.isCaster
         Layout.fillWidth: true
         spacing: Theme.space4
-        Label { text: "CASTING ABILITY (PICK SEVERAL TO LET THE PLAYER CHOOSE)"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Casting ability (pick several to let the player choose)"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             multi: true; options: page.abilities; value: page.draft.spellAbilities || []
             onPicked: id => {
@@ -170,18 +170,18 @@ ColumnLayout {
                 page.setField("spellAbilities", list)
             }
         }
-        Label { text: "SPELL SLOTS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Spell slots"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             options: [{ id: "full", label: "Full caster" }, { id: "half", label: "Half caster" }, { id: "pact", label: "Pact magic" }]
             value: page.draft.spellStyle || "full"; onPicked: id => page.setField("spellStyle", id)
         }
-        Label { text: "SPELLS ARE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Spells are"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             options: [{ id: "known", label: "Known (fixed list)" }, { id: "spellbook_prepared", label: "Spellbook, prepared daily" }, { id: "full_list_prepared", label: "Prepared from the whole list" }]
             value: page.draft.spellPrepPolicy || "known"; onPicked: id => page.setField("spellPrepPolicy", id)
         }
         FieldText { Layout.preferredWidth: 160; label: "First level with spells"; text: page.draft.spellStartLevel || "1"; onEdited: v => page.setField("spellStartLevel", v) }
-        Label { text: "SPELLS COME FROM"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Spells come from"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Chips {
             readonly property string current: page.draft.spellSource || "own"
             options: [{ id: "own", label: "Its own tagged spells" }, { id: "class", label: "Another class's list" }, { id: "list", label: "A spell list I made" }]
@@ -220,7 +220,7 @@ ColumnLayout {
         visible: page.currentStepItem === classProgression
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: classProgression; text: "ABILITY SCORE IMPROVEMENTS AT LEVELS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: classProgression; text: "Ability score improvements at levels"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         Layout.fillWidth: true
         multi: true
@@ -246,7 +246,7 @@ ColumnLayout {
         visible: page.currentStepItem === classFeatures
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: classFeatures; text: "FEATURES BY LEVEL"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: classFeatures; text: "Features by level"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     LevelFeatures {
         maxLevel: page.maxLevel
         Layout.fillWidth: true
@@ -262,7 +262,7 @@ ColumnLayout {
         visible: page.currentStepItem === classChoices
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: classChoices; text: "CHOICES THE PLAYER MAKES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: classChoices; text: "Choices the player makes"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     ChoiceList {
         maxLevel: page.maxLevel
         Layout.fillWidth: true

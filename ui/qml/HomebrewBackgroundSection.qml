@@ -17,7 +17,7 @@ ColumnLayout {
         visible: page.currentStepItem === bgSkills
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: bgSkills; text: "SKILL PROFICIENCIES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: bgSkills; text: "Skill proficiencies"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         Layout.fillWidth: true
         multi: true
@@ -31,7 +31,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.space3
         property string newTool: ""
-        Label { text: "TOOL PROFICIENCIES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { text: "Tool proficiencies"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Label { text: "Tap to add a common tool, or type your own below."; color: Theme.dim; font.pixelSize: Theme.fontLabel }
         Chips {
             Layout.fillWidth: true; multi: true; pills: true
@@ -78,7 +78,7 @@ ColumnLayout {
         visible: page.currentStepItem === bgFeatures
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: bgFeatures; text: "FEATURES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: bgFeatures; text: "Features"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Repeater {
         model: page.currentField("features") || []
         delegate: ColumnLayout {
@@ -119,7 +119,7 @@ ColumnLayout {
         visible: page.currentStepItem === bgChoices
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: bgChoices; text: "CHOICES THE PLAYER MAKES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: bgChoices; text: "Choices the player makes"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     ChoiceList {
         maxLevel: page.maxLevel
         Layout.fillWidth: true

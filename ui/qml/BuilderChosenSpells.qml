@@ -9,7 +9,7 @@ ColumnLayout {
     property var builder
     visible: builder.currentStep.id === "spells" && builder.character.spells.canCast
     spacing: Theme.space3
-    Label { text: "SPELLS CHOSEN (" + builder.chosenSpells.length + ")"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Spells chosen (" + builder.chosenSpells.length + ")"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Label {
         visible: builder.chosenSpells.length === 0
         text: "None yet: the picks above, or + Add an extra spell, put them here."
@@ -55,7 +55,7 @@ ColumnLayout {
                 objectName: "chosenSpell_" + modelData.id
                 width: chosenText.implicitWidth + 20
                 height: 28
-                radius: Theme.radiusFull
+                radius: Theme.radiusMd
                 color: Theme.surface
                 border.color: Theme.border
                 Text {

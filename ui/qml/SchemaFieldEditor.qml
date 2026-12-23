@@ -78,7 +78,7 @@ ColumnLayout {
         visible: root.present && !root.entry
         Layout.fillWidth: true
         spacing: Theme.space4
-        Label { text: root.heading.toUpperCase(); color: root.problems > 0 ? Theme.red : Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; elide: Text.ElideNone }
+        Label { text: root.heading; color: root.problems > 0 ? Theme.red : Theme.dim; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; elide: Text.ElideNone }
         Label { visible: root.isOptional; text: "optional"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.italic: true }
         Item { Layout.fillWidth: true }
         Label { visible: root.problems > 0 && root.problems !== root.messages.length; text: root.problems + " to fix"; color: Theme.red; font.pixelSize: Theme.fontLabel }
@@ -95,7 +95,7 @@ ColumnLayout {
         visible: !root.present && !root.entry
         Layout.fillWidth: true
         spacing: Theme.space4
-        Label { text: root.heading.toUpperCase(); color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; elide: Text.ElideNone }
+        Label { text: root.heading; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; elide: Text.ElideNone }
         Label { text: root.isOptional ? "not set" : "missing"; color: root.isOptional ? Theme.dim : Theme.red; font.pixelSize: Theme.fontLabel; font.italic: true }
         Item { Layout.fillWidth: true }
         PushButton { objectName: "addField:" + root.path; text: "Add"; implicitHeight: 26; onClicked: root.report(root.form.addAt(root.path)) }
@@ -219,7 +219,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     implicitHeight: entryColumn.implicitHeight + 20
                     radius: Theme.radiusXl
-                    color: Qt.rgba(1, 1, 1, 0.025)
+                    color: Qt.alpha(Theme.text, 0.025)
                     border.color: (root.form.revision, root.form.problemsUnder(entryPath)) > 0 ? Theme.red : Theme.border
                     ColumnLayout {
                         id: entryColumn
@@ -229,7 +229,7 @@ ColumnLayout {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: Theme.space3
-                            Label { text: ((root.cons.entryLabel || "Entry") + " " + (entryBox.index + 1)).toUpperCase(); color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1; elide: Text.ElideNone }
+                            Label { text: ((root.cons.entryLabel || "Entry") + " " + (entryBox.index + 1)); color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; elide: Text.ElideNone }
                             Item { Layout.fillWidth: true }
                             PushButton { objectName: "up:" + entryBox.entryPath; text: "↑"; implicitHeight: 26; implicitWidth: 34; enabled: entryBox.index > 0
                                          onClicked: root.report(root.form.moveAt(root.path, entryBox.index, entryBox.index - 1)) }

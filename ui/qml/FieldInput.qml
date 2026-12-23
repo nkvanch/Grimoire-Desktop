@@ -11,5 +11,5 @@ C.TextField {
     font.pixelSize: Theme.fontEmphasis
     selectByMouse: true
     Accessible.name: placeholderText
-    background: Rectangle { color: Theme.field; radius: Theme.radiusLg; border.color: parent.activeFocus ? Theme.gold : Theme.border }
+    background: Rectangle { color: Theme.field; radius: Theme.radiusLg; border.color: parent.activeFocus ? Theme.gold : Theme.borderStrong }
 }

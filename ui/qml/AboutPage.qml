@@ -9,7 +9,7 @@ Rectangle {
     objectName: "aboutPage"
     color: Theme.bg
 
-    component Heading: Label { color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1.2; Layout.topMargin: Theme.space5 }
+    component Heading: SectionTitle { Layout.topMargin: Theme.space5 }
     component Body: Label {
         Layout.fillWidth: true
         textFormat: Text.PlainText
@@ -58,12 +58,12 @@ Rectangle {
                 Layout.rightMargin: Theme.space12
                 spacing: Theme.space5
 
-                Heading { text: "ABOUT GRIMOIRE" }
+                Heading { text: "About Grimoire" }
                 Body {
                     text: "Grimoire is a table companion app for 5th-edition-compatible tabletop roleplaying games, built for personal use at a physical table. Character sheets, homebrew content and campaigns stay on this computer; live play sends what the table needs only to the devices in the room. Nothing is collected or sent anywhere else."
                 }
 
-                Heading { text: "CONTENT LICENSE" }
+                Heading { text: "Content license" }
                 Body {
                     objectName: "srdAttribution"
                     text: "This work includes material taken from the System Reference Document 5.1 (\"SRD 5.1\") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode."
@@ -90,7 +90,7 @@ Rectangle {
                     text: "Grimoire is not affiliated with, endorsed by, or sponsored by Wizards of the Coast. Dungeons & Dragons and its logo are trademarks of Wizards of the Coast LLC, and their use here is purely descriptive."
                 }
 
-                Heading { text: "YOUR CONTENT" }
+                Heading { text: "Your content" }
                 Body {
                     text: "Some content in Grimoire is original homebrew, not derived from any published rulebook. It's provided as-is for your table and is clearly your own creative work, not official game content."
                 }

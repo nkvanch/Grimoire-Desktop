@@ -17,7 +17,7 @@ ColumnLayout {
         visible: page.currentStepItem === basicsAnchor
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { text: "LEVEL"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Level"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         Layout.fillWidth: true
         options: [{ id: "0", label: "Cantrip" }, { id: "1", label: "1" }, { id: "2", label: "2" }, { id: "3", label: "3" }, { id: "4", label: "4" },
@@ -25,7 +25,7 @@ ColumnLayout {
         value: String(page.draft.level === undefined ? 0 : page.draft.level)
         onPicked: id => page.setField("level", parseInt(id))
     }
-    Label { text: "SCHOOL"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "School"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         Layout.fillWidth: true
         options: ["Abjuration", "Conjuration", "Divination", "Enchantment", "Evocation", "Illusion", "Necromancy", "Transmutation"]
@@ -50,7 +50,7 @@ ColumnLayout {
         FieldText { Layout.fillWidth: true; label: "Range *"; text: page.draft.range || ""; onEdited: v => page.setField("range", v) }
         FieldText { Layout.fillWidth: true; label: "Duration *"; text: page.draft.duration || ""; onEdited: v => page.setField("duration", v) }
     }
-    Label { text: "COMPONENTS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Components"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         multi: true
         options: [{ id: "V", label: "Verbal" }, { id: "S", label: "Somatic" }, { id: "M", label: "Material" }]
@@ -63,7 +63,7 @@ ColumnLayout {
         value: [page.draft.concentration ? "concentration" : "", page.draft.ritual ? "ritual" : ""]
         onPicked: id => page.setField(id, !page.draft[id])
     }
-    Label { text: "KIND"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Kind"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Chips {
         Layout.fillWidth: true
         multi: true
@@ -88,7 +88,7 @@ ColumnLayout {
         visible: page.draft.level === 0
         Layout.fillWidth: true
         spacing: Theme.space4
-        Label { id: spellUpgrades; text: "CANTRIP UPGRADES BY CHARACTER LEVEL"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+        Label { id: spellUpgrades; text: "Cantrip upgrades by character level"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         Repeater {
             model: page.currentField("tiers") || []
             delegate: RowLayout {

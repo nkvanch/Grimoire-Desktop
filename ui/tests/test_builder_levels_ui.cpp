@@ -363,7 +363,7 @@ QObject* openDetail(App& app, const char* kind, const char* id, const char* laye
     QObject* dialog = page->findChild<QObject*>(QStringLiteral("creationDetailDialog"));
     REQUIRE(dialog != nullptr);
     QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, QString::fromLatin1(kind)), Q_ARG(QVariant, QString::fromLatin1(id)),
-                              Q_ARG(QVariant, QColor(QStringLiteral("#6fa8e8"))), Q_ARG(QVariant, false));
+                              Q_ARG(QVariant, QColor(QStringLiteral("#79aeea"))), Q_ARG(QVariant, false));
     dialog->setProperty("layer", QString::fromLatin1(layer));
     pump(300);
     return dialog;
@@ -393,11 +393,11 @@ TEST_CASE("a class reads summary, then progression, then features, with its role
     QMap<QString, QString> pills;
     for (QQuickItem* pill : allNamed(app, QStringLiteral("metaPill")))
         pills.insert(pill->property("pillText").toString(), pill->property("pillColor").toString());
-    CHECK(pills.value("Spellcaster") == "#6fa8e8");
-    CHECK(pills.value("Control") == "#a08cf5");
-    CHECK(pills.value("Intelligence") == "#6fa8e8");
+    CHECK(pills.value("Spellcaster") == "#9dc0e6");
+    CHECK(pills.value("Control") == "#c2b5ef");
+    CHECK(pills.value("Intelligence") == "#9dc0e6");
     CHECK(pills.contains("d6"));
-    CHECK(pills.value("Complex").toLower() == QColor(QStringLiteral("#e46c5f")).name());
+    CHECK(pills.value("Complex").toLower() == app.engine.singletonInstance<QObject*>("Grimoire", "Theme")->property("red").value<QColor>().name());
     // and the proficiencies are there to read without opening anything
     CHECK(dialog->property("profsOpen").toBool());
 

@@ -33,6 +33,8 @@ void installAppContext(QQmlApplicationEngine& engine, const QUrl& startupCharact
     engine.rootContext()->setContextProperty("debugImage", debugEnv("GRIMOIRE_DEBUG_IMAGE"));
     // GRIMOIRE_DEBUG_IMPORT="<pack>" or "<first pack>;<pack>" (the first is imported straight away) opens the import review of the last
     engine.rootContext()->setContextProperty("debugImport", debugEnv("GRIMOIRE_DEBUG_IMPORT"));
+    // GRIMOIRE_DEBUG_THEME="light|dark" draws in that theme, whatever Settings says
+    engine.rootContext()->setContextProperty("debugTheme", debugEnv("GRIMOIRE_DEBUG_THEME"));
     // GRIMOIRE_DEBUG_PAGE=library with GRIMOIRE_DEBUG_LIBRARY="<category>:<search>"
     // GRIMOIRE_DEBUG_PALETTE="<search>" opens the quick search with that typed
     engine.rootContext()->setContextProperty("debugPalette", debugEnv("GRIMOIRE_DEBUG_PALETTE"));

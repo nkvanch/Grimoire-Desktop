@@ -46,7 +46,7 @@ C.Popup {
             PushButton {
                 text: "Delete"
                 background: Rectangle { radius: Theme.radiusLg; color: Theme.red }
-                contentItem: Text { textFormat: Text.PlainText; text: parent.text; color: "white"; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.Medium; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                contentItem: Text { textFormat: Text.PlainText; text: parent.text; color: Theme.redInk; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.Medium; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                 onClicked: { homebrew.remove(page.deleteType, page.deleteId); deletePopup.close() }
             }
         }

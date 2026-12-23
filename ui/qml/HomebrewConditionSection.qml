@@ -16,7 +16,7 @@ ColumnLayout {
         visible: page.currentStepItem === condDescription
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: condDescription; text: "WHAT IT DOES TO THE CREATURE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: condDescription; text: "What it does to the creature"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     FieldText { Layout.fillWidth: true; multiline: true; label: "Description"; text: page.draft.description || ""; onEdited: v => page.setField("description", v) }
     Label {
         visible: !!page.draft.keepOriginalMechanics
@@ -34,7 +34,7 @@ ColumnLayout {
         visible: page.currentStepItem === condEffects
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: condEffects; text: "EFFECTS WHILE IT IS ON"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: condEffects; text: "Effects while it is on"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     LevelFeatures {
         maxLevel: page.maxLevel
         Layout.fillWidth: true

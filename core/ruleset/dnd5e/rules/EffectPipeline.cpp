@@ -44,6 +44,7 @@ struct Fx {
     std::string sourceName;
     std::string sourceId;
     std::string sourceKind;
+    std::optional<double> ownClassLevel;   // what a per-level bonus counts for a class's or subclass's feature; without it the character's level
     int appliedAt = 0;
 
     std::string type() const { return textMember(effect, "type"); }
@@ -313,6 +314,26 @@ bool itemMechanicallyActive(const OrderedJson& instance, const OrderedJson* defi
     return !needsAttunement || truthyMember(instance, "attuned");
 }
 
+// The levels in the class a feature comes from (Draconic Resilience: per Sorcerer level); nothing for any other feature.
+std::optional<double> ownClassLevel(const OrderedJson& entity, const OrderedJson& source) {
+    const std::string kind = textMember(source, "kind");
+    const char* idKey = kind == "class" ? "classId" : kind == "subclass" ? "subclassId" : nullptr;
+    if (!idKey) return std::nullopt;
+    for (const auto& c : arrayOrEmpty(objectOrEmpty(entity, "identity"), "classes"))
+        if (textMember(c, idKey) == textMember(source, "refId")) return numberOf(c, "level");
+    return std::nullopt;
+}
+
+// A character made before 2026-12-23 holds copies of these two traits without their hit point per level: the copy gets it as it is read, and
+// the character's data stays as it was (the phone's collectEffects does the same).
+void addMissingHitPoints(OrderedJson& effects, const std::string& featureId) {
+    if (featureId != "dwarven_toughness" && featureId != "draconic_resilience") return;
+    for (const auto& e : effects)
+        if (textMember(e, "target") == "max_hp") return;
+    effects.push_back(
+        OrderedJson{{"type", "stat_modifier"}, {"target", "max_hp"}, {"operation", "add"}, {"value", 0}, {"addPerLevel", 1}, {"condition", nullptr}});
+}
+
 Effects collectAllEffects(const OrderedJson& entity, std::vector<std::string>& unsupported, const ItemCatalog* catalog) {
     Effects effects;
     const OrderedJson& equippedItems = arrayOrEmpty(objectOrEmpty(entity, "inventory"), "equipped");
@@ -330,7 +351,9 @@ Effects collectAllEffects(const OrderedJson& entity, std::vector<std::string>& u
         const OrderedJson* lvl = anyMember(fi, "level");
         if (textMember(source, "kind") == "race" && lvl && lvl->is_number() && lvl->get<double>() > level) continue;
 
-        for (const auto& effect : effectsInForce(fi, entity, id)) {   // its own, then its active mode's (FeatureModes)
+        OrderedJson inForce = effectsInForce(fi, entity, id);   // its own, then its active mode's (FeatureModes)
+        addMissingHitPoints(inForce, id);
+        for (const auto& effect : inForce) {
             if (truthyMember(effect, "minLevel") && level < numberOf(effect, "minLevel").value_or(0)) continue;
             const OrderedJson* cond = anyMember(effect, "condition");
             if (cond && !cond->is_null()) {
@@ -359,6 +382,7 @@ Effects collectAllEffects(const OrderedJson& entity, std::vector<std::string>& u
                 fx.sourceId = id;
                 fx.appliedAt = (lvl && lvl->is_number()) ? static_cast<int>(lvl->get<double>()) : 0;
                 fx.sourceKind = textMember(source, "kind");
+                fx.ownClassLevel = ownClassLevel(entity, source);
                 effects.push_back(std::move(fx));
             }
         skipEffect:;
@@ -469,7 +493,7 @@ Effects foldKnownBonuses(Effects effects, double level, double pb) {
         const double perLevel = numberOf(ae.effect, "addPerLevel").value_or(0);
         if (!addPb && perLevel == 0) continue;
         const double base = ae.value().value_or(0);
-        ae.setValue(base + (addPb ? pb : 0) + (perLevel != 0 ? perLevel * level : 0));
+        ae.setValue(base + (addPb ? pb : 0) + (perLevel != 0 ? perLevel * ae.ownClassLevel.value_or(level) : 0));
     }
     return effects;
 }

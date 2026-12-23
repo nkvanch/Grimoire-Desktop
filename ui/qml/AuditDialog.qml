@@ -54,7 +54,7 @@ C.Popup {
                     Text {
                         textFormat: Text.PlainText
                         text: (modelData.value >= 0 ? "+" : "") + modelData.value
-                        color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge
+                        color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge
                     }
                 }
             }

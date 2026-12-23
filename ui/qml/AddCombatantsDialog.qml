@@ -46,7 +46,7 @@ C.Popup {
                     height: 48
                     radius: Theme.radiusLg
                     color: Theme.surface
-                    border.color: Theme.border
+                    border.color: Theme.surface
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.space6
@@ -91,13 +91,13 @@ C.Popup {
                     height: 50
                     radius: Theme.radiusLg
                     color: Theme.surface
-                    border.color: Theme.border
+                    border.color: Theme.surface
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.space6
                         anchors.rightMargin: Theme.space4
                         spacing: Theme.space5
-                        Text { textFormat: Text.PlainText; Layout.preferredWidth: 60; text: monsterRow.modelData.cr; color: Theme.gold; font.family: Theme.fontMono; font.pixelSize: Theme.fontBody }
+                        Text { textFormat: Text.PlainText; Layout.preferredWidth: 60; text: monsterRow.modelData.cr; color: Theme.gold; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0

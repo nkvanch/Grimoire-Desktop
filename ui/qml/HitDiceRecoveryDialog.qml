@@ -39,7 +39,7 @@ C.Popup {
                 Label { text: "d" + allocRow.modelData.die + "   " + allocRow.expended + " spent of " + allocRow.modelData.total; Layout.fillWidth: true }
                 PushButton { text: "\u2212"; implicitWidth: 34; enabled: allocRow.value > 0
                     onClicked: { const c = allocDialog.chosen; c[allocRow.modelData.die] = allocRow.value - 1; allocDialog.chosen = Object.assign({}, c) } }
-                Text { textFormat: Text.PlainText; text: String(allocRow.value); color: Theme.text; font.family: Theme.fontMono; font.pixelSize: Theme.fontTitleSmall; Layout.preferredWidth: 24; horizontalAlignment: Text.AlignHCenter }
+                Text { textFormat: Text.PlainText; text: String(allocRow.value); color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleSmall; Layout.preferredWidth: 24; horizontalAlignment: Text.AlignHCenter }
                 PushButton { text: "+"; implicitWidth: 34; enabled: allocRow.value < allocRow.expended && allocDialog.used < character.play.hitDiceBudget
                     onClicked: { const c = allocDialog.chosen; c[allocRow.modelData.die] = allocRow.value + 1; allocDialog.chosen = Object.assign({}, c) } }
             }

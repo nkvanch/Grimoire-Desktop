@@ -1,6 +1,6 @@
 import QtQuick
 
-// A round badge with an initial, in the colour of what it stands for (a class, a campaign); a portrait, when there is one, in a rounded square
+// A seal with an initial, in the colour of what it stands for (a class, a campaign); a portrait, when there is one, in a rounded square
 // instead (Qt Quick has no round clip without a shader effect, and a square picture in a circle would show its corners).
 Rectangle {
     id: root
@@ -12,10 +12,19 @@ Rectangle {
     width: size
     height: size
     readonly property real cornerShare: 0.18   // a picture's corners: this share of its size
+    readonly property real rimShare: 0.09      // how far in a seal's rim stands: this share of its size
     radius: hasImage ? Math.round(size * cornerShare) : Theme.radiusFull
-    color: Qt.rgba(tint.r, tint.g, tint.b, 0.20)
-    border.color: tint
-    border.width: 1.5
+    readonly property color stone: Qt.hsla(tint.hslHue, tint.hslSaturation * 0.7, 0.30, 1)   // dark enough for the white letter on any colour
+    color: stone
+    Rectangle {   // the rim the stamp leaves
+        visible: !root.hasImage
+        anchors.fill: parent
+        anchors.margins: Math.max(Theme.space1, root.size * root.rimShare)
+        radius: Theme.radiusFull
+        color: Qt.darker(root.stone, 1.18)
+        border.color: Qt.lighter(root.stone, 1.45)
+        border.width: Math.max(1, root.size / 40)
+    }
     Image {
         objectName: "avatarPicture"
         anchors.fill: parent
@@ -32,9 +41,8 @@ Rectangle {
         visible: !root.hasImage
         anchors.centerIn: parent
         text: root.label.length > 0 ? root.label.trim().charAt(0).toUpperCase() : "?"
-        color: root.tint
+        color: Theme.dieInk
         font.family: Theme.fontSerif
         font.pixelSize: Math.round(root.size * 0.46)
-        font.weight: Font.DemiBold
     }
 }

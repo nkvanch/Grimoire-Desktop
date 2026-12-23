@@ -158,7 +158,7 @@ ColumnLayout {
                     spacing: Theme.space3
                     readonly property var others: root.pools(card.index)
                     visible: others.length > 0 || (card.modelData.unlockedByChoice || "").length > 0
-                    Label { text: "ASKED"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    Label { text: "Asked"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     Chips {
                         objectName: "chainChoice"
                         Layout.fillWidth: true
@@ -166,7 +166,7 @@ ColumnLayout {
                         value: card.modelData.unlockedByChoice || ""
                         onPicked: id => root.patchAt(card.index, { unlockedByChoice: id, unlockedByOption: "" })
                     }
-                    Label { visible: (card.modelData.unlockedByChoice || "").length > 0; text: "ONLY IF THE PLAYER TOOK"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    Label { visible: (card.modelData.unlockedByChoice || "").length > 0; text: "Only if the player took"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     Chips {
                         objectName: "chainOption"
                         visible: (card.modelData.unlockedByChoice || "").length > 0
@@ -177,7 +177,7 @@ ColumnLayout {
                     }
                 }
                 // ── a spell pick: whose lists, and which levels ──────────────────────────────────────────────────────────────
-                Label { visible: card.isSpell; text: "FROM THE SPELL LISTS OF (NONE: THE CLASS'S OWN)"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { visible: card.isSpell; text: "From the spell lists of (none: the class's own)"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Chips {
                     objectName: "spellLists"
                     visible: card.isSpell
@@ -187,7 +187,7 @@ ColumnLayout {
                     value: card.modelData.spellLists || []
                     onPicked: id => root.toggleIn(card.index, "spellLists", id)
                 }
-                Label { visible: card.isSpell; text: "SPELL LEVELS (NONE: WHAT THE CHARACTER'S SLOTS REACH)"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { visible: card.isSpell; text: "Spell levels (none: what the character's slots reach)"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Chips {
                     objectName: "spellLevels"
                     visible: card.isSpell
@@ -197,7 +197,7 @@ ColumnLayout {
                     value: card.modelData.spellLevels || []
                     onPicked: id => root.toggleIn(card.index, "spellLevels", id)
                 }
-                Label { visible: !card.isPool && !card.isSpell; text: "THE PLAYER PICKS FROM"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                Label { visible: !card.isPool && !card.isSpell; text: "The player picks from"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                 Chips {
                     objectName: "pickFrom"
                     visible: !card.isPool && !card.isSpell
@@ -251,7 +251,7 @@ ColumnLayout {
                     visible: card.isPool
                     Layout.fillWidth: true
                     spacing: Theme.space4
-                    Label { text: card.isBudget ? "THE PLAYER CAN SPEND THE POINTS AGAIN" : "THE PLAYER CAN SWAP A PICK"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    Label { text: card.isBudget ? "The player can spend the points again" : "The player can swap a pick"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     Chips {
                         Layout.fillWidth: true
                         options: root.timings
@@ -263,7 +263,7 @@ ColumnLayout {
                         Layout.fillWidth: true; label: "The rule, in its own words (optional)"; text: card.modelData.replaceRule || ""
                         onEdited: v => root.patchAt(card.index, { replaceRule: v })
                     }
-                    Label { text: "OPTIONS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                    Label { text: "Options"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     Label { visible: card.currentOptions.length === 0; text: "No options yet. Add the first one below."; color: Theme.dim; font.pixelSize: Theme.fontBodyLarge }
                     Repeater {
                         model: card.currentOptions
@@ -356,7 +356,7 @@ ColumnLayout {
                                         visible: !card.isBudget
                                         Layout.fillWidth: true
                                         spacing: Theme.space3
-                                        Label { text: "REQUIRES ANOTHER OPTION (OPTIONAL)"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+                                        Label { text: "Requires another option (optional)"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                                         Chips {
                                             Layout.fillWidth: true
                                             options: [{ id: "", label: "None" }].concat(

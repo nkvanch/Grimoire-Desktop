@@ -31,6 +31,7 @@ Item {
 
     // a narrow window (or a large display scale): the header takes two rows, the list drops its side columns, the record is narrower
     readonly property bool narrow: width < 1180
+    readonly property bool twoRowHeader: width < titleRow.implicitWidth + toolsRow.implicitWidth + 80   // the kinds and the tools do not fit side by side
     property string selectedId: ""
     // the keyboard's way down the list: the row is created if it was off screen, then takes the focus
     property int keyRow: 0   // the list is one tab stop, this row; Down and Up move it
@@ -99,24 +100,25 @@ Item {
         // title, kinds, ruleset, search
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: page.narrow ? 124 : 72
+            Layout.preferredHeight: page.twoRowHeader ? 124 : 72
             color: "transparent"
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
             GridLayout {
                 anchors.fill: parent
                 anchors.leftMargin: Theme.space14
                 anchors.rightMargin: Theme.space14
-                columns: page.narrow ? 1 : 2
+                columns: page.twoRowHeader ? 1 : 2
                 columnSpacing: Theme.space8
                 rowSpacing: Theme.space4
 
               RowLayout {
+                id: titleRow
                 Layout.alignment: Qt.AlignVCenter
                 spacing: Theme.space8
                 Text { textFormat: Text.PlainText; text: "Library"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineLarge; font.weight: Font.DemiBold }
                 Chips {
                     Layout.leftMargin: Theme.space6
-                    pills: true
+                    tabs: true
                     objectName: "libraryCategories"
                     label: "Category"
                     options: page.categories.filter(c => c.id === library.category || library.emptyCategories.indexOf(c.id) < 0)   // a category with nothing for this ruleset is left out
@@ -125,8 +127,9 @@ Item {
                 }
               }
               RowLayout {
+                id: toolsRow
                 Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
-                Layout.fillWidth: page.narrow
+                Layout.fillWidth: page.twoRowHeader
                 spacing: Theme.space8
                 Chips {
                     options: Rulesets.playable().map(r => ({ id: r.id, label: r.label }))
@@ -140,7 +143,7 @@ Item {
                 }
                 FieldInput {
                     id: search
-                    Layout.fillWidth: page.narrow
+                    Layout.fillWidth: page.twoRowHeader
                     Layout.preferredWidth: 300
                     Layout.preferredHeight: 38
                     leftPadding: Theme.space7
@@ -186,7 +189,7 @@ Item {
                     readonly property bool on: modelData.id === page.selectedId
                     width: ListView.view.width
                     height: 46
-                    color: on ? Theme.surfaceHigh : (rowArea.containsMouse ? Qt.rgba(1, 1, 1, 0.025) : "transparent")
+                    color: on ? Theme.surfaceHigh : (rowArea.containsMouse ? Qt.alpha(Theme.text, 0.025) : "transparent")
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
                     // the kind's colour down the left edge: dim at rest, bright on the one picked
                     Rectangle { width: 3; height: parent.height; color: page.accent; opacity: row.on ? 1 : 0.35 }
@@ -195,7 +198,7 @@ Item {
                         anchors.leftMargin: Theme.space14
                         anchors.rightMargin: Theme.space11
                         spacing: Theme.space7
-                        Text { textFormat: Text.PlainText; Layout.preferredWidth: list.width < 620 ? 84 : 128; text: row.modelData.a; color: page.colorA(row.modelData); font.family: Theme.fontMono; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
+                        Text { textFormat: Text.PlainText; Layout.preferredWidth: list.width < 620 ? 84 : 128; text: row.modelData.a; color: page.colorA(row.modelData); font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
                         Image {
                             objectName: "libraryRowPicture"
                             visible: (row.modelData.imageUri || "").length > 0
@@ -228,7 +231,7 @@ Item {
                             visible: list.width >= 440
                             Layout.preferredHeight: 24
                             Layout.preferredWidth: sourceText.implicitWidth + 20
-                            radius: Theme.radiusFull
+                            radius: Theme.radiusMd
                             color: row.modelData.homebrew ? Qt.rgba(Theme.homebrew.r, Theme.homebrew.g, Theme.homebrew.b, 0.14) : Theme.surfaceHigh
                             border.color: row.modelData.homebrew ? Theme.homebrew : Theme.border
                             Text { textFormat: Text.PlainText; id: sourceText; anchors.centerIn: parent; text: row.modelData.source; color: row.modelData.homebrew ? Theme.homebrew : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
@@ -279,7 +282,6 @@ Item {
                     color: Theme.dim; font.pixelSize: Theme.fontBody
                 }
                 Item { Layout.fillWidth: true }
-                Label { text: "Works offline, searches installed content packs"; color: Theme.dim; font.pixelSize: Theme.fontBody }
             }
         }
     }

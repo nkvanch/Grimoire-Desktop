@@ -27,7 +27,7 @@ ColumnLayout {
         FieldText { Layout.preferredWidth: 110; label: "Speed (ft)"; text: page.draft.speed || ""; onEdited: v => page.setField("speed", v) }
         FieldText { Layout.fillWidth: true; label: "Languages"; text: page.draft.languages || ""; onEdited: v => page.setField("languages", v) }
     }
-    Label { text: "SIZE"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Size"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     // was missing Huge/Gargantuan entirely (Phase 0 audit) -- a real homebrew species can be
     // any of the 6 SRD sizes, not just the 4 most player races happen to use. Capitalized to
     // match how every official SRD race's own "size" field is actually cased (the monster
@@ -45,7 +45,7 @@ ColumnLayout {
         visible: page.currentStepItem === raceScores
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: raceScores; text: "ABILITY SCORE BONUSES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: raceScores; text: "Ability score bonuses"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.space4
@@ -60,7 +60,7 @@ ColumnLayout {
             }
         }
     }
-    Label { text: "SENSES (FEET, BLANK FOR NONE)"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Senses (feet, blank for none)"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.space4
@@ -85,7 +85,7 @@ ColumnLayout {
             }
         }
     }
-    Label { text: "OTHER MOVEMENT (FEET, BLANK FOR NONE)"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { text: "Other movement (feet, blank for none)"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.space4
@@ -111,7 +111,7 @@ ColumnLayout {
         visible: page.currentStepItem === raceTraits
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: raceTraits; text: "TRAITS"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: raceTraits; text: "Traits"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     LevelFeatures {
         maxLevel: page.maxLevel
         Layout.fillWidth: true
@@ -126,7 +126,7 @@ ColumnLayout {
         visible: page.currentStepItem === raceSubraces
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: raceSubraces; text: "SUBRACES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: raceSubraces; text: "Subraces"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Repeater {
         model: page.currentField("subraces") || []
         delegate: Rectangle {
@@ -205,7 +205,7 @@ ColumnLayout {
         visible: page.currentStepItem === raceChoices
         Layout.fillWidth: true
         spacing: Theme.space6
-    Label { id: raceChoices; text: "CHOICES THE PLAYER MAKES"; color: Theme.dim; font.pixelSize: Theme.fontLabel; font.letterSpacing: 1 }
+    Label { id: raceChoices; text: "Choices the player makes"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     ChoiceList {
         maxLevel: page.maxLevel
         Layout.fillWidth: true

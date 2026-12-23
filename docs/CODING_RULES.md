@@ -14,6 +14,7 @@ Known places where today's code still breaks a rule are in [`backlog/`](../backl
 Where the layers and folders are concerned, [architecture/ARCHITECTURE_RULES.md](architecture/ARCHITECTURE_RULES.md) decides.
 What the program must do for a person is decided by [GRIMOIRE_CONTRACT.md](GRIMOIRE_CONTRACT.md) and the decisions in
 [compliance/DECISIONS.md](compliance/DECISIONS.md); these rules are about how the code that does it is written.
+How it looks is decided by [redesign/DESIGN.md](redesign/DESIGN.md).
 
 ## F. Files
 
