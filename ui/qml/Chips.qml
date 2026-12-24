@@ -151,8 +151,10 @@ Flow {
             // an option may name its own colour (a kind of content): a dot always, the whole chip when it is the one picked
             readonly property bool tinted: typeof modelData === "object" && modelData.color !== undefined
             readonly property color accent: tinted ? modelData.color : Theme.gold
-            width: chipText.implicitWidth + (root.tabs ? 8 : 24 + (tinted ? 14 : 0))
-            height: root.tabs ? 32 : 28
+            readonly property real around: root.tabs ? 8 : 24 + (tinted ? 14 : 0)
+            // a name longer than the whole row wraps inside its pill. Only where the row is given its width: elsewhere the pills are what sets it
+            width: Math.min(Math.ceil(chipText.implicitWidth) + around, root.Layout.fillWidth && root.width > 0 ? root.width : Infinity)
+            height: Math.max(root.tabs ? 32 : 28, chipText.implicitHeight + Theme.space4)
             radius: root.tabs ? Theme.radiusSm : Theme.radiusMd
             color: root.tabs ? "transparent" : on ? Theme.picked : Theme.surfaceHigh
             border.color: Theme.gold
@@ -169,6 +171,8 @@ Flow {
                 id: chipText
                 anchors.centerIn: parent
                 anchors.horizontalCenterOffset: chip.tinted && !root.tabs ? 7 : 0
+                width: chip.width - chip.around
+                wrapMode: Text.Wrap
                 text: root.labelOf(chip.modelData)
                 color: chip.on ? (root.tabs ? Theme.text : Theme.pickedInk) : (chipArea.containsMouse ? Theme.text : Theme.muted)
                 font.family: Theme.fontUi
