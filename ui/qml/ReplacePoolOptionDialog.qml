@@ -13,7 +13,7 @@ C.Popup {
     focus: true
     anchors.centerIn: C.Overlay.overlay
     width: 440
-    height: 480
+    height: Math.min(480, (C.Overlay.overlay ? C.Overlay.overlay.height : 480) - 40)
     padding: Theme.space11
     closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutside
     property var picking: null   // {choiceId, optionId, label, rule} once a row is chosen to replace

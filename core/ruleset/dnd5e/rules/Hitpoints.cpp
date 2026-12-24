@@ -1,5 +1,6 @@
 #include "core/ruleset/dnd5e/rules/Hitpoints.h"
 #include "core/io/JsonMembers.h"
+#include "core/ruleset/dnd5e/Dnd5eFacts.h"
 #include "core/ruleset/dnd5e/rules/Transformation.h"
 
 #include "core/ruleset/dnd5e/rules/EffectPipeline.h"
@@ -119,6 +120,11 @@ HpChange applyDamage(CharacterDocument& character, int amount, const std::string
     if (resolved != amount) result.note += " (from " + std::to_string(amount) + ")";
     if (newCurrent == 0 && !wasAtZero) result.note += ". Down: roll death saves";
     return result;
+}
+
+int concentrationSaveDc(int damageTaken, const std::string& rulesetId) {
+    const int dc = std::max(10, damageTaken / 2);
+    return dnd5e::editionRule(rulesetId, "concentrationDcStopsAt30") ? std::min(30, dc) : dc;
 }
 
 HpChange applyWildShapeDamage(CharacterDocument& character, int amount, const std::string& damageType, bool nonmagicalAttack, const ItemCatalog* items,

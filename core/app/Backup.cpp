@@ -119,6 +119,7 @@ BackupContents readBackupChecked(const std::string& text) {
             for (const auto& r : desktop["ruleProfiles"])
                 if (r.is_object()) out.ruleProfiles.push_back(r);
         }
+        for (const auto& f : arrayOrEmpty(desktop, "looseFights")) out.looseFights.push_back(textMember(f, "name", "a fight with no name"));
     }
     out.homebrewPackText = package.dump();
     return out;

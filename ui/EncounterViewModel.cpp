@@ -2,6 +2,7 @@
 #include "core/io/JsonMembers.h"
 
 #include "ui/ContentService.h"
+#include "ui/KeptFile.h"
 #include "ui/LiveSession.h"
 #include "ui/PreparedPicture.h"
 #include "ui/SessionService.h"
@@ -17,7 +18,6 @@
 
 #include <QDir>
 #include <QFile>
-#include <QSaveFile>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -107,18 +107,14 @@ void EncounterViewModel::load() {
         // unreadable: start empty, but put the file aside first, since the next save would otherwise write over the only copy there is
         impl_->encounter = Encounter();
         in.close();
-        QFile::remove(storePath() + QStringLiteral(".damaged"));
-        QFile::rename(storePath(), storePath() + QStringLiteral(".damaged"));
-        message_ = QStringLiteral("The saved fight could not be read, so it was put aside as %1.").arg(storePath() + QStringLiteral(".damaged"));
+        message_ = QStringLiteral("The saved fight could not be read, so it was put aside as %1.").arg(keptfile::putAside(storePath()));
     }
 }
 
 void EncounterViewModel::save() {
     if (!impl_->persistent) return;
-    QSaveFile out(storePath());   // put in place only when whole: a crash or a full disk in the middle leaves the file that was there
-    if (!out.open(QIODevice::WriteOnly)) return;
-    out.write(QByteArray::fromStdString(impl_->encounter.toJson().dump(2)));
-    if (!out.commit()) message_ = QStringLiteral("Could not save the fight: %1").arg(out.errorString());
+    if (const QString why = keptfile::write(storePath(), impl_->encounter.toJson().dump(2)); !why.isEmpty())
+        message_ = QStringLiteral("Could not save the fight: %1").arg(why);
 }
 
 QString EncounterViewModel::name() const { return qs(impl_->encounter.name); }

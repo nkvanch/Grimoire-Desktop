@@ -5,6 +5,7 @@
 #include "ui/CampaignViewModel.h"
 #include "ui/CharacterViewModel.h"
 #include "ui/ContentService.h"
+#include "ui/EncounterViewModel.h"
 #include "ui/tests/EnvFor.h"
 #include "ui/RulesetService.h"
 #include "ui/HomebrewViewModel.h"
@@ -24,6 +25,8 @@
 #include <QTemporaryDir>
 #include <QUrl>
 #include <QVariantMap>
+
+#include <sqlite3.h>
 
 #include <functional>
 #include <string>
@@ -5341,4 +5344,116 @@ TEST_CASE("the pages are given a ruleset's abilities, standard array and highest
     CHECK(rulesets.abilities(QString()) == rulesets.abilities(rulesets.defaultId()));
     CHECK(rulesets.maxLevel(QStringLiteral("no-such-ruleset")) == rulesets.maxLevel(rulesets.defaultId()));
     CHECK_FALSE(rulesets.abilities(QString()).isEmpty());
+}
+
+// ── what cannot be kept is said (audit of 2026-12-24, 4, 8 and 10) ────────────────────────────────────────────────────────────────────
+
+namespace {
+
+// makes the database refuse one kind of write from now on, as a full disk does: at once, and with an error
+void refuse(const QString& database, const char* write) {
+    sqlite3* db = nullptr;
+    REQUIRE(sqlite3_open(database.toUtf8().constData(), &db) == SQLITE_OK);
+    const std::string sql = std::string("CREATE TRIGGER refused BEFORE ") + write + " BEGIN SELECT RAISE(ABORT, 'disk full'); END";
+    CHECK(sqlite3_exec(db, sql.c_str(), nullptr, nullptr, nullptr) == SQLITE_OK);
+    sqlite3_close(db);
+}
+
+}   // namespace
+
+TEST_CASE("a character that the database will not delete stays, and the person is told why", "[ui][characters][failures]") {
+    QTemporaryDir dir;
+    const QString database = dir.filePath(QStringLiteral("characters.db"));
+    const EnvFor env("GRIMOIRE_CHARACTER_DB", database.toUtf8());
+    CharacterViewModel vm;
+    const QString id = makeCharacter(vm, "Safe Wren");
+    refuse(database, "DELETE ON characters");
+    const QString why = vm.kept()->deleteStored(id);
+    CHECK(why.contains(QStringLiteral("disk full")));
+    CHECK(vm.kept()->storedCharacters().size() == 1);
+    CHECK(vm.loaded());
+    CHECK(vm.kept()->lastDeleted().isEmpty());
+}
+
+TEST_CASE("a rule profile that the database will not delete stays, and the person is told why", "[ui][ruleprofiles][failures]") {
+    QTemporaryDir dir;
+    const QString database = dir.filePath(QStringLiteral("characters.db"));
+    const EnvFor env("GRIMOIRE_CHARACTER_DB", database.toUtf8());
+    CharacterViewModel vm;
+    makeCharacter(vm, "Safe Wren");
+    saveProfile(vm, "Our table", {});
+    REQUIRE(profileNames(vm).contains(QStringLiteral("Our table")));
+    refuse(database, "DELETE ON rule_profiles");
+    QString id;
+    for (const auto& p : vm.rules()->ruleProfiles())
+        if (p.toMap().value("name").toString() == QStringLiteral("Our table")) id = p.toMap().value("id").toString();
+    vm.rules()->deleteRuleProfile(id);
+    CHECK(vm.message().contains(QStringLiteral("disk full")));
+    CHECK(profileNames(vm).contains(QStringLiteral("Our table")));
+}
+
+TEST_CASE("a restore counts what was kept, and names what was not", "[ui][backup][failures]") {
+    QTemporaryDir dir;
+    const QUrl file = QUrl::fromLocalFile(dir.filePath(QStringLiteral("all.grimoire-pack")));
+    {
+        BackupSide here;
+        makeCharacter(here.characters, "Aldric Vale");
+        makeCharacter(here.characters, "Brin Ash");
+        saveProfile(here.characters, "Our table", {});
+        REQUIRE(here.backup.exportTo(file).isEmpty());
+    }
+    const QString database = dir.filePath(QStringLiteral("characters.db"));
+    const EnvFor env("GRIMOIRE_CHARACTER_DB", database.toUtf8());
+    BackupSide fresh;
+    refuse(database, "INSERT ON characters WHEN NEW.name = 'Brin Ash'");
+    REQUIRE(fresh.backup.review(file).value("ok").toBool());
+    CHECK(fresh.backup.restore(true).isEmpty());
+    CHECK(fresh.characters.kept()->storedCharacters().size() == 1);
+    CHECK(fresh.backup.message().contains(QStringLiteral("Restored 1 character ")));
+    CHECK(fresh.backup.message().contains(QStringLiteral("Not restored: Brin Ash")));
+    CHECK(profileNames(fresh.characters).contains(QStringLiteral("Our table")));
+}
+
+TEST_CASE("a phone backup's fight of no campaign, which has no place here, is named", "[ui][backup][failures]") {
+    BackupSide fresh;
+    const QUrl file = QUrl::fromLocalFile(QStringLiteral(GRIMOIRE_FIXTURES_DIR "/synthetic/phone-backup-with-campaign.json"));
+    REQUIRE(fresh.backup.review(file).value("ok").toBool());
+    CHECK(fresh.backup.restore(true).isEmpty());
+    CHECK(fresh.backup.message().contains(QStringLiteral("1 campaign")));
+    CHECK(fresh.backup.message().contains(QStringLiteral("Left in the backup: Road toll.")));
+}
+
+TEST_CASE("a restored rule profile the database refuses is named, and the program goes on", "[ui][backup][failures]") {
+    QTemporaryDir dir;
+    const QUrl file = QUrl::fromLocalFile(dir.filePath(QStringLiteral("all.grimoire-pack")));
+    {
+        BackupSide here;
+        makeCharacter(here.characters, "Aldric Vale");
+        saveProfile(here.characters, "Our table", {});
+        REQUIRE(here.backup.exportTo(file).isEmpty());
+    }
+    const QString database = dir.filePath(QStringLiteral("characters.db"));
+    const EnvFor env("GRIMOIRE_CHARACTER_DB", database.toUtf8());
+    BackupSide fresh;
+    refuse(database, "INSERT ON rule_profiles");
+    REQUIRE(fresh.backup.review(file).value("ok").toBool());
+    CHECK(fresh.backup.restore(true).isEmpty());
+    CHECK(fresh.backup.message().contains(QStringLiteral("Not restored: Our table")));
+}
+
+TEST_CASE("campaigns and the fight say so when their file cannot be written", "[ui][campaigns][failures]") {
+    QTemporaryDir dir;
+    const QString nowhere = dir.filePath(QStringLiteral("no-such-folder/file.json"));
+    {
+        const EnvFor env("GRIMOIRE_CAMPAIGNS_FILE", nowhere.toUtf8());
+        CampaignViewModel vm;
+        vm.createCampaign(QStringLiteral("The Ash Road"));
+        CHECK(vm.message().contains(QStringLiteral("Could not save the campaigns")));
+    }
+    {
+        const EnvFor env("GRIMOIRE_ENCOUNTER_FILE", nowhere.toUtf8());
+        EncounterViewModel vm;
+        vm.setName(QStringLiteral("Ambush"));
+        CHECK(vm.message().contains(QStringLiteral("Could not save the fight")));
+    }
 }

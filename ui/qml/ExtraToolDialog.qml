@@ -17,7 +17,7 @@ C.Popup {
     padding: Theme.space11
     background: Rectangle { color: Theme.surfaceHigh; radius: Theme.radius3xl; border.color: Theme.borderStrong; border.width: 1 }
     C.Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
-    contentItem: ColumnLayout {
+    contentItem: DialogBody {
         spacing: Theme.space6
         Text { textFormat: Text.PlainText; text: "Add another tool"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
         FieldInput {

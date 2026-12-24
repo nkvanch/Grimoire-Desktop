@@ -229,7 +229,8 @@
    "applyDamage": "L3",
    "applyWildShapeDamage": "L3",
    "applyHealing": "L3",
-   "applyTempHp": "L3"
+   "applyTempHp": "L3",
+   "concentrationSaveDc": "L3"
   },
   "core/ruleset/dnd5e/rules/Leveling.h": {
    "itemInstanceId": "L1",

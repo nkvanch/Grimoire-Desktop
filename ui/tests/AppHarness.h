@@ -124,9 +124,8 @@ struct App {
             const double y = item->mapToItem(content, QPointF(0, 0)).y();
             const double top = p->property("contentY").toDouble(), viewport = p->height();
             if (y < top + 20 || y + item->height() > top + viewport - 20) {
-                // a ScrollView leaves its Flickable's contentHeight unset: the content's own extent stands in
-                const double extent = std::max(p->property("contentHeight").toDouble(), content->childrenRect().height());
-                const double max = std::max(0.0, extent - viewport);
+                // no further than a person can: two pages that could not scroll at all passed every test while this used the content's own extent
+                const double max = std::max(0.0, p->property("contentHeight").toDouble() - viewport);
                 p->setProperty("contentY", std::clamp(y - 80, 0.0, max));
                 pump(80);
             }
@@ -197,4 +196,4 @@ inline QByteArray readAll(const QString& path) {
     return f.readAll();
 }
 
-} // namespace apptest
+}   // namespace apptest

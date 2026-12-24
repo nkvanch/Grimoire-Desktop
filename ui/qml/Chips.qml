@@ -48,6 +48,8 @@ Flow {
     // in a layout this may be narrower than its options would like: the segments then shorten their labels. It never makes the layout around it wider (a switch of
     // two segments held every line of a narrow panel at its own width, and the panel's text ran off the window)
     Layout.minimumWidth: 0
+    // under one another, pills wrap at the column's edge instead of holding the column at the width of the whole row
+    Layout.fillWidth: !segmented && parent instanceof ColumnLayout
 
     function idOf(option) { return typeof option === "string" ? option : option.id }
     function labelOf(option) { return typeof option === "string" ? option : option.label }
@@ -56,13 +58,16 @@ Flow {
         return multi ? (value && value.indexOf(id) >= 0) : value === id
     }
 
-    FontMetrics { id: metrics; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
-    readonly property real segmentWidth: {
+    FontMetrics { id: metrics; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.DemiBold }   // as the picked one is drawn
+    readonly property real widestLabel: {
         let widest = 0
-        for (const o of options) widest = Math.max(widest, metrics.advanceWidth(labelOf(o)))
-        return widest + 32
+        for (const o of options) widest = Math.max(widest, Math.ceil(metrics.advanceWidth(labelOf(o))))
+        return widest
     }
-    readonly property bool segmented: !pills && !tabs && !multi && options.length >= 2 && options.length <= 5 && segmentWidth <= 190
+    readonly property real segmentWidth: widestLabel + 32
+    // given less room than the labels need, the row is pills, which wrap: a label is never shortened
+    readonly property bool squeezed: width > 0 && width < (widestLabel + 8) * options.length
+    readonly property bool segmented: !pills && !tabs && !multi && options.length >= 2 && options.length <= 5 && segmentWidth <= 190 && !squeezed
 
     // one control: a tray, and a tinted piece that slides to what is picked
     Rectangle {
@@ -109,7 +114,7 @@ Flow {
                     Text {
                         textFormat: Text.PlainText
                         anchors.centerIn: parent
-                        width: Math.min(implicitWidth, parent.width - 8)
+                        width: Math.min(Math.ceil(implicitWidth), parent.width - 8)
                         elide: Text.ElideRight
                         horizontalAlignment: Text.AlignHCenter
                         text: root.labelOf(segment.modelData)

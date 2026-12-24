@@ -53,6 +53,8 @@ HomebrewRecord rowToRecord(sqlite3_stmt* stmt) {
     return r;
 }
 
+constexpr int kLockWaitMs = 5000;   // as CharacterStore: another program may hold the file for a moment
+
 } // namespace
 
 HomebrewStore::HomebrewStore(const std::string& path) : impl_(std::make_unique<Impl>()) {
@@ -61,6 +63,7 @@ HomebrewStore::HomebrewStore(const std::string& path) : impl_(std::make_unique<I
         sqlite3_close(impl_->db);
         throw std::runtime_error("Could not open the homebrew library: " + message);
     }
+    sqlite3_busy_timeout(impl_->db, kLockWaitMs);
     char* error = nullptr;
     const char* schema = "PRAGMA journal_mode=WAL;"
                          "CREATE TABLE IF NOT EXISTS homebrew ("

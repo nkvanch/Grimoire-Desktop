@@ -7,7 +7,9 @@
 
 #include <sqlite3.h>
 
+#include <chrono>
 #include <filesystem>
+#include <thread>
 
 using namespace grimoire;
 
@@ -270,4 +272,25 @@ TEST_CASE("the history of characters that are gone is removed, and that of chara
     CHECK(store.timelineFor("ghost-2").empty());
     CHECK(store.timelineFor("char-a").size() == 1);
     CHECK(store.removeOrphanedHistory() == 0);                      // nothing more to remove
+}
+
+// Audit of 2026-12-24, 4: a virus scanner or a second copy of the program holding the database for a moment made every write fail at once.
+TEST_CASE("a write waits for another program that holds the database for a moment", "[storage]") {
+    const auto path = std::filesystem::temp_directory_path() / "grimoire-store-lock-test.db";
+    for (const char* end : {"", "-wal", "-shm"}) std::filesystem::remove(path.string() + end);
+    {
+        CharacterStore store(path.string());
+        sqlite3* other = nullptr;
+        REQUIRE(sqlite3_open(path.string().c_str(), &other) == SQLITE_OK);
+        REQUIRE(sqlite3_exec(other, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) == SQLITE_OK);
+        std::thread letsGo([other] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            sqlite3_exec(other, "COMMIT", nullptr, nullptr, nullptr);
+        });
+        CHECK_NOTHROW(store.save("a", "Aria", 1, "{}"));
+        letsGo.join();
+        sqlite3_close(other);
+        CHECK(store.load("a").has_value());
+    }
+    for (const char* end : {"", "-wal", "-shm"}) std::filesystem::remove(path.string() + end);
 }

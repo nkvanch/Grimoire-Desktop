@@ -182,7 +182,7 @@ Rectangle {
                 objectName: "settingsData"
                 Layout.fillWidth: true
                 spacing: Theme.space4
-                Note { text: "One file with every kept character, your homebrew, campaigns and house rules. The phone app restores its characters and homebrew too." }
+                Note { text: "One file with every kept character, your homebrew, campaigns and house rules. The phone app can restore it too, and this app a phone's." }
                 RowLayout {
                     spacing: Theme.space4
                     PushButton {

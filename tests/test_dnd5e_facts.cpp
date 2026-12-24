@@ -8,6 +8,7 @@
 #include "core/ruleset/dnd5e/rules/Choices.h"
 #include "core/ruleset/dnd5e/rules/EffectPipeline.h"
 #include "core/ruleset/dnd5e/rules/HeroicInspiration.h"
+#include "core/ruleset/dnd5e/rules/Hitpoints.h"
 #include "core/ruleset/dnd5e/rules/Sheet.h"
 #include "tests/TestSupport.h"
 
@@ -407,4 +408,15 @@ TEST_CASE("a condition's disadvantage on ability checks reaches every skill row"
             CHECK(d.skillChecks[skill]["state"] == "disadvantage");
         }
     }
+}
+
+// SRD 5.1 and 5.2.1, Concentration: half the damage taken, at least 10; the 2024 rules stop it at 30 (audit of 2026-12-24, 14).
+TEST_CASE("a concentration check is against half the damage, at least 10, and at most 30 in the 2024 rules", "[facts][hitpoints]") {
+    for (const char* ruleset : {"dnd5e-2014", "dnd5e-2024"}) {
+        CHECK(concentrationSaveDc(5, ruleset) == 10);
+        CHECK(concentrationSaveDc(41, ruleset) == 20);
+        CHECK(concentrationSaveDc(60, ruleset) == 30);
+    }
+    CHECK(concentrationSaveDc(80, "dnd5e-2014") == 40);
+    CHECK(concentrationSaveDc(80, "dnd5e-2024") == 30);
 }

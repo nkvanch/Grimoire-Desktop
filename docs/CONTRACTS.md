@@ -13,6 +13,7 @@ compatibility fixture, in the TypeScript project and here.
 | Canonical JSON | sorted keys (UTF-16 order), JavaScript string and number text | n/a | `canonicalJson` in `contentPackManifest.ts` | `core/io/CanonicalJson` |
 | Parity fixtures | `fixtureVersion` | `1` | `src/engine/__tests__/parityExport.test.ts` | `tests/test_parity.cpp` |
 | Homebrew package | `packType: "content-pack"`, `formatVersion: 1` | `schemaVersion: 1` | `src/engine/backup.ts` (`createPackageContentPack`) | `core/storage/HomebrewLibrary` |
+| Backup | `packType: "backup"`, `formatVersion: 1`; campaigns, prepared fights and house rules in a top-level `desktop` member (`formatVersion: 1`) that both apps write. A phone adds `phoneCampaign` (in a campaign) and `phoneEncounter` (in a fight), kept here and written back, and `looseFights` (fights of no campaign), named after a restore and left in the file | n/a | `src/engine/backup.ts`, `src/engine/desktopBackup.ts` | `core/app/Backup` |
 | Homebrew drafts | `DraftTrait`, Feat/Spell/Item drafts | n/a | `src/content/traitCompiler.ts`, `src/content/homebrewCompile.ts` | `core/ruleset/dnd5e/homebrew/Homebrew` |
 | Homebrew Test | a compiled record applied to `makeEmptyEntity` at level 1 (`homebrew-test` fixtures) | n/a | `app/homebrew/*-builder.tsx` (`runTest`), `testAfterEntity` in the parity scenarios | `core/ruleset/dnd5e/homebrew/Preview` |
 | Sheet changes (equip, attune, bag, coin, conditions, death saves) | a prepared character plus one sheet handler, then the recompute (`sheet-operation` fixtures, whole entity compared) | n/a | `src/engine/inventory.ts`, `conditions.ts`, `combat.ts` `recordDeathSave`, handlers in `app/sheet/[id].tsx` | `core/ruleset/dnd5e/rules/Sheet`, `ui/CharacterViewModel`, `qml/SheetBag`, `qml/SheetStatus` |
@@ -224,9 +225,9 @@ desktop builds them, the phone builds the same bytes. Code: `core/schema/DmSide`
 - When the host seats a DM in a room linked to a campaign it holds, that participant's `deviceId` becomes the campaign's `dmDeviceId`, and
   its `devicePublicKey` (when its hello gave one) the campaign's **`dmDeviceKey`**, replacing any earlier one (a device set up again has a
   new key: it fails the proof once, the host allows it, and the proof works again). A campaign made on a device starts with that device's
-  own key. `dmDeviceKey` is optional, base64 of 32 bytes, kept through a round trip by the desktop. The phone neither reads nor keeps it:
-  its campaigns do not travel back to the desktop (its backups carry none), and a desktop backup restored on a phone makes the phone the
-  campaign's DM device.
+  own key. `dmDeviceKey` is optional, base64 of 32 bytes, kept through a round trip by the desktop. The phone neither reads nor keeps it.
+  A desktop backup restored on a phone makes the phone the campaign's DM device; a campaign in a phone's backup names its DM device only in
+  `phoneCampaign` (below), which the desktop keeps and does not read, so it claims nothing here.
 - The `deviceId` itself is never shown to other participants (it is not in `participants`, a peek or an event).
 - **Seated on proof of its key** (decision of 2026-11-29, desktop and phone). Two packets, format 1 each: `dm_challenge`, which a joining
   device reads (both apps), and `dm_answer`, which a room reads; a room lists `dm_answer` only when it sends challenges. Today only the

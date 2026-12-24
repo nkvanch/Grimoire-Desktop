@@ -23,7 +23,7 @@ C.Popup {
     focus: true
     anchors.centerIn: C.Overlay.overlay
     width: 440
-    height: 700
+    height: Math.min(700, (C.Overlay.overlay ? C.Overlay.overlay.height : 700) - 40)
     padding: Theme.space11
     closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutside
 

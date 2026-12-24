@@ -1,4 +1,5 @@
 #include "ui/BackupViewModel.h"
+#include "core/io/JsonMembers.h"
 
 #include "ui/CampaignViewModel.h"
 #include "ui/CharacterViewModel.h"
@@ -131,32 +132,43 @@ QString BackupViewModel::restore(bool replaceHomebrew, const QVariantMap& charac
         service.reloadHomebrew();
         service.announce();
     }
-    int copies = 0;
+    int characters = 0, copies = 0;
+    QStringList notRestored;
     if (character_) {
         for (const auto& c : contents_->characters) {
             const QString id = QString::fromStdString(c.id());
             const bool here = character_->kept()->keptUpdatedAt(c.id()) != 0;
-            if (here && characterChoices.value(id).toString() == QLatin1String("copy")) {
-                if (const QString copy = character_->kept()->keepRestoredCopy(c); !copy.isEmpty()) {
-                    added_ << copy;
-                    ++copies;
-                }
+            const bool asCopy = here && characterChoices.value(id).toString() == QLatin1String("copy");
+            const QString copy = asCopy ? character_->kept()->keepRestoredCopy(c) : QString();
+            if (asCopy ? copy.isEmpty() : !character_->kept()->keepRestored(c)) {
+                notRestored << QString::fromStdString(c.name());
                 continue;
             }
-            character_->kept()->keepRestored(c);
-            if (!here && character_->kept()->keptUpdatedAt(c.id()) != 0) added_ << id;
+            ++characters;
+            if (asCopy) ++copies;
+            if (asCopy || !here) added_ << (asCopy ? copy : id);
         }
-        for (const auto& r : contents_->ruleProfiles) character_->kept()->keepRestoredRuleProfile(r);
+        for (const auto& r : contents_->ruleProfiles)
+            if (!character_->kept()->keepRestoredRuleProfile(r))
+                notRestored << QString::fromStdString(grimoire::textMember(r, "name", grimoire::textMember(r, "id")));
     }
     int campaigns = 0;
     if (campaigns_ && contents_->campaigns.is_object()) campaigns = campaigns_->mergeBook(contents_->campaigns);
     message_ = QStringLiteral("Restored %1 and %2.")
-                   .arg(plural(static_cast<int>(contents_->characters.size()), "character", "characters") +
+                   .arg(plural(characters, "character", "characters") +
                             (copies > 0 ? QStringLiteral(" (%1 as %2)")
                                               .arg(plural(copies, "copy", "copies"),
                                                    copies == 1 ? QStringLiteral("a second character") : QStringLiteral("second characters"))
                                         : QString()),
                         plural(campaigns, "campaign", "campaigns"));
+    if (!notRestored.isEmpty())
+        message_ += QStringLiteral(" Not restored: %1. They could not be saved on this computer, so keep the backup and try again.")
+                        .arg(notRestored.join(QStringLiteral(", ")));
+    QStringList loose;
+    for (const auto& name : contents_->looseFights) loose << QString::fromStdString(name);
+    if (!loose.isEmpty())
+        message_ += QStringLiteral(" Left in the backup: %1. A fight here belongs to a campaign, and the phone had these in none.")
+                        .arg(loose.join(QStringLiteral(", ")));
     cancel();
     emit changed();
     return {};

@@ -99,98 +99,109 @@ C.Popup {
         objectName: "prepareFightDialog"
         spacing: Theme.space5
         Text { textFormat: Text.PlainText; text: dialog.encounterId.length > 0 ? "Edit the fight" : "Prepare a fight"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
-        Field { id: nameField; objectName: "fightName"; Layout.fillWidth: true; placeholderText: "Name, e.g. Ambush at the bridge" }
-        Field { id: notesField; objectName: "fightNotes"; Layout.fillWidth: true; placeholderText: "Notes for the DM (optional)" }
-
-        SectionTitle { text: "Monsters in the fight" }
-        Label { visible: dialog.chosen.length === 0; text: "None yet: add some from the library below."; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge }
-        Repeater {
-            model: dialog.chosen
-            delegate: RowLayout {
-                required property var modelData
-                required property int index
-                Layout.fillWidth: true
-                spacing: Theme.space4
-                Text { Layout.fillWidth: true; text: modelData.name; textFormat: Text.PlainText; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; elide: Text.ElideRight }
-                Rectangle {
-                    visible: !modelData.installed
-                    width: missingText.implicitWidth + 14; height: 22; radius: Theme.radiusMd; color: "transparent"; border.color: Theme.red
-                    Text { textFormat: Text.PlainText; id: missingText; anchors.centerIn: parent; text: "Not installed"; color: Theme.red; font.pixelSize: Theme.fontLabel }
-                }
-                Chips {
-                    objectName: "fightWave"
-                    visible: dialog.waves.length > 0
-                    label: "Comes in with"
-                    options: [{ id: "", label: "The start" }].concat(dialog.waves.map(w => ({ id: w.id, label: w.name })))
-                    value: modelData.wave || ""
-                    onPicked: id => dialog.setWave(index, id)
-                }
-                PushButton { objectName: "fightCountMinus"; text: "−"; implicitHeight: 28; implicitWidth: 32; onClicked: dialog.setCount(index, modelData.count - 1) }
-                Text { textFormat: Text.PlainText; objectName: "fightCount"; text: String(modelData.count); color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; Layout.preferredWidth: 24; horizontalAlignment: Text.AlignHCenter }
-                PushButton { objectName: "fightCountPlus"; text: "+"; implicitHeight: 28; implicitWidth: 32; onClicked: dialog.setCount(index, modelData.count + 1) }
-                PushButton { text: "Remove"; implicitHeight: 28; onClicked: { const n = dialog.chosen.slice(); n.splice(index, 1); dialog.chosen = n } }
-            }
-        }
-
-        SectionTitle { text: "Reinforcement waves"; Layout.topMargin: Theme.space3 }
-        Label { visible: dialog.waves.length === 0; text: "None: everyone is in the fight from the start. A wave waits until you deploy it."; color: Theme.muted; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; Layout.fillWidth: true }
-        Repeater {
-            model: dialog.waves.length   // a count, so typing in a wave's name does not rebuild its row
-            delegate: RowLayout {
-                id: waveEdit
-                required property int index
-                readonly property var wave: dialog.waves[index] || ({ id: "", name: "", trigger: "manual", round: 0, note: "" })
-                Layout.fillWidth: true
-                spacing: Theme.space4
-                Field { objectName: "waveName"; Layout.preferredWidth: 170; text: waveEdit.wave.name; placeholderText: "Name"; onTextEdited: dialog.setWaveField(waveEdit.index, "name", text) }
-                Chips {
-                    objectName: "waveTrigger"
-                    label: "When"
-                    options: [{ id: "manual", label: "When I say" }, { id: "round", label: "At a round" }, { id: "descriptive", label: "Described" }]
-                    value: waveEdit.wave.trigger
-                    onPicked: id => dialog.setWaveField(waveEdit.index, "trigger", id)
-                }
-                Field {
-                    objectName: "waveRound"
-                    visible: waveEdit.wave.trigger === "round"
-                    Layout.preferredWidth: 60
-                    text: waveEdit.wave.round > 0 ? String(waveEdit.wave.round) : ""
-                    placeholderText: "Round"
-                    validator: IntValidator { bottom: 1; top: 99 }
-                    onTextEdited: dialog.setWaveField(waveEdit.index, "round", parseInt(text) || 0)
-                }
-                Field { objectName: "waveNote"; Layout.fillWidth: true; visible: waveEdit.wave.trigger === "descriptive"; text: waveEdit.wave.note; placeholderText: "e.g. when the alarm bell rings"; onTextEdited: dialog.setWaveField(waveEdit.index, "note", text) }
-                Item { Layout.fillWidth: waveEdit.wave.trigger !== "descriptive" }
-                PushButton { text: "Remove"; implicitHeight: 28; onClicked: dialog.removeWave(waveEdit.index) }
-            }
-        }
-        PushButton { objectName: "fightAddWave"; text: "Add a reinforcement wave"; implicitHeight: 28; onClicked: dialog.addWave() }
-
-        SectionTitle { text: "The library"; Layout.topMargin: Theme.space3 }
-        Field { id: searchField; objectName: "fightSearch"; Layout.fillWidth: true; placeholderText: "Search monsters by name"; onTextChanged: dialog.results = dialog.campaigns.findMonsters(text) }
-        ListView {
+        C.ScrollView {
+            id: form
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.minimumHeight: 120
+            contentWidth: availableWidth
             clip: true
-            spacing: Theme.space2
-            model: dialog.results
-            delegate: Rectangle {
-                id: hit
-                required property var modelData
-                width: ListView.view.width
-                height: 40
-                radius: Theme.radiusLg
-                color: Theme.surface
-                border.color: Theme.border
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.space6
-                    anchors.rightMargin: Theme.space4
-                    spacing: Theme.space5
-                    Text { Layout.fillWidth: true; text: hit.modelData.name; textFormat: Text.PlainText; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
-                    Text { textFormat: Text.PlainText; text: hit.modelData.cr + "  ·  " + hit.modelData.stats; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
-                    PushButton { objectName: "fightAddMonster"; text: "Add"; implicitHeight: 28; onClicked: dialog.add(hit.modelData) }
+            C.ScrollBar.horizontal.policy: C.ScrollBar.AlwaysOff
+            ColumnLayout {
+                width: form.availableWidth
+                spacing: Theme.space5
+                Field { id: nameField; objectName: "fightName"; Layout.fillWidth: true; placeholderText: "Name, e.g. Ambush at the bridge" }
+                Field { id: notesField; objectName: "fightNotes"; Layout.fillWidth: true; placeholderText: "Notes for the DM (optional)" }
+
+                SectionTitle { text: "Monsters in the fight" }
+                Label { visible: dialog.chosen.length === 0; text: "None yet: add some from the library below."; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge }
+                Repeater {
+                    model: dialog.chosen
+                    delegate: RowLayout {
+                        required property var modelData
+                        required property int index
+                        Layout.fillWidth: true
+                        spacing: Theme.space4
+                        Text { Layout.fillWidth: true; text: modelData.name; textFormat: Text.PlainText; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; elide: Text.ElideRight }
+                        Rectangle {
+                            visible: !modelData.installed
+                            width: missingText.implicitWidth + 14; height: 22; radius: Theme.radiusMd; color: "transparent"; border.color: Theme.red
+                            Text { textFormat: Text.PlainText; id: missingText; anchors.centerIn: parent; text: "Not installed"; color: Theme.red; font.pixelSize: Theme.fontLabel }
+                        }
+                        Chips {
+                            objectName: "fightWave"
+                            visible: dialog.waves.length > 0
+                            label: "Comes in with"
+                            options: [{ id: "", label: "The start" }].concat(dialog.waves.map(w => ({ id: w.id, label: w.name })))
+                            value: modelData.wave || ""
+                            onPicked: id => dialog.setWave(index, id)
+                        }
+                        PushButton { objectName: "fightCountMinus"; text: "−"; implicitHeight: 28; implicitWidth: 32; onClicked: dialog.setCount(index, modelData.count - 1) }
+                        Text { textFormat: Text.PlainText; objectName: "fightCount"; text: String(modelData.count); color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; Layout.preferredWidth: 24; horizontalAlignment: Text.AlignHCenter }
+                        PushButton { objectName: "fightCountPlus"; text: "+"; implicitHeight: 28; implicitWidth: 32; onClicked: dialog.setCount(index, modelData.count + 1) }
+                        PushButton { text: "Remove"; implicitHeight: 28; onClicked: { const n = dialog.chosen.slice(); n.splice(index, 1); dialog.chosen = n } }
+                    }
+                }
+
+                SectionTitle { text: "Reinforcement waves"; Layout.topMargin: Theme.space3 }
+                Label { visible: dialog.waves.length === 0; text: "None: everyone is in the fight from the start. A wave waits until you deploy it."; color: Theme.muted; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                Repeater {
+                    model: dialog.waves.length   // a count, so typing in a wave's name does not rebuild its row
+                    delegate: RowLayout {
+                        id: waveEdit
+                        required property int index
+                        readonly property var wave: dialog.waves[index] || ({ id: "", name: "", trigger: "manual", round: 0, note: "" })
+                        Layout.fillWidth: true
+                        spacing: Theme.space4
+                        Field { objectName: "waveName"; Layout.preferredWidth: 170; text: waveEdit.wave.name; placeholderText: "Name"; onTextEdited: dialog.setWaveField(waveEdit.index, "name", text) }
+                        Chips {
+                            objectName: "waveTrigger"
+                            label: "When"
+                            options: [{ id: "manual", label: "When I say" }, { id: "round", label: "At a round" }, { id: "descriptive", label: "Described" }]
+                            value: waveEdit.wave.trigger
+                            onPicked: id => dialog.setWaveField(waveEdit.index, "trigger", id)
+                        }
+                        Field {
+                            objectName: "waveRound"
+                            visible: waveEdit.wave.trigger === "round"
+                            Layout.preferredWidth: 60
+                            text: waveEdit.wave.round > 0 ? String(waveEdit.wave.round) : ""
+                            placeholderText: "Round"
+                            validator: IntValidator { bottom: 1; top: 99 }
+                            onTextEdited: dialog.setWaveField(waveEdit.index, "round", parseInt(text) || 0)
+                        }
+                        Field { objectName: "waveNote"; Layout.fillWidth: true; visible: waveEdit.wave.trigger === "descriptive"; text: waveEdit.wave.note; placeholderText: "e.g. when the alarm bell rings"; onTextEdited: dialog.setWaveField(waveEdit.index, "note", text) }
+                        Item { Layout.fillWidth: waveEdit.wave.trigger !== "descriptive" }
+                        PushButton { text: "Remove"; implicitHeight: 28; onClicked: dialog.removeWave(waveEdit.index) }
+                    }
+                }
+                PushButton { objectName: "fightAddWave"; text: "Add a reinforcement wave"; implicitHeight: 28; onClicked: dialog.addWave() }
+
+                SectionTitle { text: "The library"; Layout.topMargin: Theme.space3 }
+                Field { id: searchField; objectName: "fightSearch"; Layout.fillWidth: true; placeholderText: "Search monsters by name"; onTextChanged: dialog.results = dialog.campaigns.findMonsters(text) }
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.max(170, form.availableHeight - y)   // the rest of the dialog; the form scrolls once that is too little
+                    clip: true
+                    spacing: Theme.space2
+                    model: dialog.results
+                    delegate: Rectangle {
+                        id: hit
+                        required property var modelData
+                        width: ListView.view.width
+                        height: 40
+                        radius: Theme.radiusLg
+                        color: Theme.surface
+                        border.color: Theme.border
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.space6
+                            anchors.rightMargin: Theme.space4
+                            spacing: Theme.space5
+                            Text { Layout.fillWidth: true; text: hit.modelData.name; textFormat: Text.PlainText; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
+                            Text { textFormat: Text.PlainText; text: hit.modelData.cr + "  ·  " + hit.modelData.stats; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
+                            PushButton { objectName: "fightAddMonster"; text: "Add"; implicitHeight: 28; onClicked: dialog.add(hit.modelData) }
+                        }
+                    }
                 }
             }
         }

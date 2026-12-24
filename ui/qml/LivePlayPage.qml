@@ -20,7 +20,7 @@ Item {
         id: openPrepDialog
         title: "Open a session prep"
         nameFilters: ["Session prep (*.grimoire-prep)", "All files (*)"]
-        onAccepted: { const why = RoomClientService.openPrepFile(selectedFile); page.prepNote = why.length > 0 ? why : "Kept." }
+        onAccepted: { const why = RoomClientService.openPrepFile(selectedFile); page.prepNote = why.length > 0 ? why : RoomClientService.prepProblem.length > 0 ? "" : "Kept." }
     }
     property string prepNote: ""
     C.Menu {
@@ -51,6 +51,7 @@ Item {
     property string reportedPolicy: ""   // the room's campaign rules the last report was made against
     // a narrow window (or a large display scale): slimmer side panes and shorter button labels
     readonly property bool narrow: width < 1180
+    readonly property bool tight: width < 960      // at the smallest window the fighter in the middle needs what the side panes can spare
 
     property string selectedId: ""
     property string rechargeNote: ""   // what the last "Roll d6" said
@@ -163,7 +164,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 120
                     Layout.maximumWidth: 420
-                    Label { text: "The fight and the room (click the name to change it)"; color: Theme.muted; font.pixelSize: Theme.fontBody }
+                    Label { text: page.tight ? "The fight and the room" : "The fight and the room (click the name to change it)"; color: Theme.muted; font.pixelSize: Theme.fontBody }
                     FieldInput {
                         id: titleField
                         Layout.fillWidth: true
@@ -179,6 +180,7 @@ Item {
                         onEditingFinished: enc.name = text
                     }
                     Label {
+                        Layout.fillWidth: true
                         text: enc.combatants.length === 0 ? "No one in the fight yet"
                               : (page.started ? "Round " + enc.round + " · " + enc.activeName + "'s turn · " : "Not started · ") + enc.combatants.length + " combatants"
                         color: Theme.muted; font.pixelSize: Theme.fontBodyLarge
@@ -263,7 +265,7 @@ Item {
 
             // the order
             Rectangle {
-                Layout.preferredWidth: page.narrow ? 270 : 340
+                Layout.preferredWidth: page.tight ? 220 : page.narrow ? 270 : 340
                 Layout.fillHeight: true
                 color: "transparent"
                 Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.border }
@@ -290,6 +292,7 @@ Item {
                             readonly property bool picked: modelData.id === page.selectedId
                             width: ListView.view.width
                             height: 58
+                            readonly property bool stacked: width < 300   // the numbers under the name, or no room is left for the name
                             color: modelData.now ? Theme.goldWash : (picked ? Theme.surfaceHigh : (area.containsMouse ? Qt.alpha(Theme.text, 0.025) : "transparent"))
                             opacity: modelData.down && modelData.kind === "monster" ? 0.55 : 1
                             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
@@ -317,14 +320,20 @@ Item {
                                 }
                                 ColumnLayout {
                                     Layout.fillWidth: true
-                                    spacing: Theme.space3
+                                    spacing: row.stacked ? Theme.hairline : Theme.space3
                                     Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: row.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
-                                    Rectangle {
-                                        Layout.fillWidth: true; Layout.maximumWidth: 130; Layout.preferredHeight: 6; radius: Theme.radiusMd; color: Theme.surfaceHigh
-                                        Rectangle { width: parent.width * row.modelData.hpPct / 100; height: parent.height; radius: Theme.radiusSm; color: Theme.onPage(row.modelData.barColor) }
+                                    RowLayout {
+                                        spacing: Theme.space4
+                                        Rectangle {
+                                            Layout.fillWidth: true; Layout.maximumWidth: 130; Layout.preferredHeight: 6; radius: Theme.radiusMd; color: Theme.surfaceHigh
+                                            Rectangle { width: parent.width * row.modelData.hpPct / 100; height: parent.height; radius: Theme.radiusSm; color: Theme.onPage(row.modelData.barColor) }
+                                        }
+                                        Text { visible: row.stacked; textFormat: Text.PlainText; text: row.modelData.hpText; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                                     }
+                                    Label { visible: row.stacked && text.length > 0; Layout.fillWidth: true; text: row.modelData.flag; color: row.modelData.down ? Theme.red : Theme.dim; font.pixelSize: Theme.fontLabel }
                                 }
                                 ColumnLayout {
+                                    visible: !row.stacked
                                     spacing: Theme.space1
                                     Text { textFormat: Text.PlainText; Layout.alignment: Qt.AlignRight; text: row.modelData.hpText; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
                                     Text { textFormat: Text.PlainText; Layout.alignment: Qt.AlignRight; text: row.modelData.flag; color: row.modelData.down ? Theme.red : Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel
@@ -357,87 +366,98 @@ Item {
 
             // what has happened
             Rectangle {
-                Layout.preferredWidth: page.narrow ? 270 : 320
+                Layout.preferredWidth: page.tight ? 230 : page.narrow ? 270 : 320
                 Layout.fillHeight: true
                 color: Theme.rail
                 Rectangle { anchors.left: parent.left; width: 1; height: parent.height; color: Theme.border }
                 ColumnLayout {
+                    id: roomPane
                     anchors.fill: parent
                     anchors.leftMargin: Theme.hairline
                     spacing: 0
-                    // the room: players join this fight from the phone app with a code
-                    Rectangle {
+                    // the room: players join this fight from the phone app with a code. It scrolls when it is taller than the pane, and leaves the log some room
+                    C.ScrollView {
+                        id: roomScroll
+                        objectName: "roomScroll"
                         Layout.fillWidth: true
-                        Layout.margins: Theme.space6
-                        Layout.preferredHeight: roomColumn.implicitHeight + 24
-                        radius: Theme.radiusXl
-                        color: Theme.surface
-                        border.color: RoomService.running ? Theme.goldDim : Theme.surface
-                        ColumnLayout {
-                            id: roomColumn
-                            anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                            anchors.margins: Theme.space6
-                            spacing: Theme.space4
-                            RowLayout {
-                                Layout.fillWidth: true
-                                SectionTitle { text: "Room"; Layout.fillWidth: true }
-                                Rectangle {
-                                    // a join that stops says why in a whole sentence, which is written in full further down: here it is cut short, or this
-                                    // small mark would push the whole panel out of the window
-                                    Layout.preferredHeight: 22; Layout.preferredWidth: Math.min(roomState.implicitWidth + 18, roomColumn.width * 0.6); radius: Theme.radiusMd
-                                    color: Theme.surfaceHigh; border.color: Theme.border
-                                    Text {
-                                        textFormat: Text.PlainText
-                                        id: roomState; anchors.centerIn: parent; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel
-                                        width: Math.min(implicitWidth, parent.width - 18); elide: Text.ElideRight
-                                        color: page.roomMode === "join" ? (RoomClientService.connected ? Theme.green : Theme.dim)
-                                                                         : (RoomService.running ? Theme.green : Theme.dim)
-                                        text: page.roomMode === "join" ? RoomClientService.status
-                                                                        : (RoomService.running ? RoomService.connected + " connected" : "Closed")
+                        Layout.preferredHeight: Math.min(contentHeight, roomPane.height - 160)
+                        contentWidth: availableWidth
+                        contentHeight: roomColumn.implicitHeight + 24 + Theme.space6 * 2
+                        clip: true
+                        C.ScrollBar.horizontal.policy: C.ScrollBar.AlwaysOff
+                        Rectangle {
+                            x: Theme.space6; y: Theme.space6
+                            width: roomScroll.availableWidth - Theme.space6 * 2
+                            height: roomColumn.implicitHeight + 24
+                            radius: Theme.radiusXl
+                            color: Theme.surface
+                            border.color: RoomService.running ? Theme.goldDim : Theme.surface
+                            ColumnLayout {
+                                id: roomColumn
+                                anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                                anchors.margins: Theme.space6
+                                spacing: Theme.space4
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    SectionTitle { text: "Room"; Layout.fillWidth: true }
+                                    Rectangle {
+                                        // a join that stops says why in a whole sentence, which is written in full further down: here it is cut short, or this
+                                        // small mark would push the whole panel out of the window
+                                        Layout.preferredHeight: 22; Layout.preferredWidth: Math.min(roomState.implicitWidth + 18, roomColumn.width * 0.6); radius: Theme.radiusMd
+                                        color: Theme.surfaceHigh; border.color: Theme.border
+                                        Text {
+                                            textFormat: Text.PlainText
+                                            id: roomState; anchors.centerIn: parent; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel
+                                            width: Math.min(implicitWidth, parent.width - 18); elide: Text.ElideRight
+                                            color: page.roomMode === "join" ? (RoomClientService.connected ? Theme.green : Theme.dim)
+                                                                             : (RoomService.running ? Theme.green : Theme.dim)
+                                            text: page.roomMode === "join" ? RoomClientService.status
+                                                                            : (RoomService.running ? RoomService.connected + " connected" : "Closed")
+                                        }
                                     }
                                 }
-                            }
-                            // LIVE-TRUST-001: said where a room is opened or joined, and kept until the live protocol authenticates participants and protects what it sends
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: trustNotice.implicitHeight + 16
-                                radius: Theme.radiusLg
-                                color: Theme.surfaceHigh
-                                Label {
-                                    id: trustNotice
-                                    objectName: "trustNotice"
-                                    anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                    anchors.margins: Theme.space5
-                                    text: "Live play is for networks you trust, such as your own table's Wi-Fi or a phone's hotspot. A room's code is the host's address: anyone on the same network can find the room, see who is in it and join as a player. Connections between this app and the phone app are protected; an older copy of the app that cannot protect its connection is not, and what it sends is not encrypted."
-                                    color: Theme.text; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
+                                // LIVE-TRUST-001: said where a room is opened or joined, and kept until the live protocol authenticates participants and protects what it sends
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: trustNotice.implicitHeight + 16
+                                    radius: Theme.radiusLg
+                                    color: Theme.surfaceHigh
+                                    Label {
+                                        id: trustNotice
+                                        objectName: "trustNotice"
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                        anchors.margins: Theme.space5
+                                        text: "Live play is for networks you trust, such as your own table's Wi-Fi or a phone's hotspot. A room's code is the host's address: anyone on the same network can find the room, see who is in it and join as a player. Connections between this app and the phone app are protected; an older copy of the app that cannot protect its connection is not, and what it sends is not encrypted."
+                                        color: Theme.text; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
+                                    }
                                 }
-                            }
-                            // run a fight here, or watch someone else's (G21 part 1: read-only -- no acting yet)
-                            Chips {
-                                Layout.fillWidth: true
-                                options: [{ id: "host", label: "Run a fight here" }, { id: "join", label: "Join a room" }]
-                                value: page.roomMode
-                                onPicked: id => page.roomMode = id
-                            }
+                                // run a fight here, or watch someone else's (G21 part 1: read-only -- no acting yet)
+                                Chips {
+                                    Layout.fillWidth: true
+                                    options: [{ id: "host", label: "Run a fight here" }, { id: "join", label: "Join a room" }]
+                                    value: page.roomMode
+                                    onPicked: id => page.roomMode = id
+                                }
 
-                            // ── hosting ──
-                            LivePlayRoomHosting {
-                                Layout.fillWidth: true
-                                enc: enc
-                                endDialog: endDialog
-                                page: page
-                                roomTools: roomTools
-                                sendPrepMenu: sendPrepMenu
-                            }
+                                // ── hosting ──
+                                LivePlayRoomHosting {
+                                    Layout.fillWidth: true
+                                    enc: enc
+                                    endDialog: endDialog
+                                    page: page
+                                    roomTools: roomTools
+                                    sendPrepMenu: sendPrepMenu
+                                }
 
-                            // ── joining (G21): part 1 is read-only; part 2a attaches a character and answers DM requests;
-                            // part 2b adds Modify, a Public Persona, rewards and rule suggestions ──
-                            LivePlayRoomJoining {
-                                id: roomJoining
-                                Layout.fillWidth: true
-                                joinCharacter: joinCharacter
-                                openPrepDialog: openPrepDialog
-                                page: page
+                                // ── joining (G21): part 1 is read-only; part 2a attaches a character and answers DM requests;
+                                // part 2b adds Modify, a Public Persona, rewards and rule suggestions ──
+                                LivePlayRoomJoining {
+                                    id: roomJoining
+                                    Layout.fillWidth: true
+                                    joinCharacter: joinCharacter
+                                    openPrepDialog: openPrepDialog
+                                    page: page
+                                }
                             }
                         }
                     }

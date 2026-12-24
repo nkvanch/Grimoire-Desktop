@@ -16,7 +16,7 @@ C.Popup {
     parent: C.Overlay.overlay
     anchors.centerIn: parent
     width: 460
-    height: 520
+    height: Math.min(520, (C.Overlay.overlay ? C.Overlay.overlay.height : 520) - 40)
     padding: Theme.space10
     closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutside
     background: Rectangle { color: Theme.surfaceHigh; radius: Theme.radius3xl; border.color: Theme.borderStrong; border.width: 1 }

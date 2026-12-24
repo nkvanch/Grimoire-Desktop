@@ -14,6 +14,7 @@ ColumnLayout {
 
     Label {
         visible: root.label.length > 0
+        Layout.fillWidth: true
         text: root.label
         color: Theme.muted
         font.pixelSize: Theme.fontBody

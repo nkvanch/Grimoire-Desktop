@@ -56,10 +56,12 @@ ColumnLayout {
         onPicked: id => page.hostRole = id
     }
     // before it is open: a name and a limit, then a new room or the one left
-    RowLayout {
+    GridLayout {
         visible: !RoomService.running
         Layout.fillWidth: true
-        spacing: Theme.space4
+        columns: page.tight ? 1 : 2
+        columnSpacing: Theme.space4
+        rowSpacing: Theme.space4
         FieldInput {
             id: roomName
             Layout.fillWidth: true; Layout.preferredHeight: 34
@@ -122,36 +124,52 @@ ColumnLayout {
             required property var modelData
             Layout.fillWidth: true
             spacing: Theme.space1
-            RowLayout {
+            // the buttons beside the name when both fit, else under it: a name is not shortened to make room for them
+            GridLayout {
+                id: guestLine
                 Layout.fillWidth: true
-                spacing: Theme.space4
-                Rectangle { Layout.preferredWidth: 8; Layout.preferredHeight: 8; radius: Theme.radiusFull; color: guest.modelData.connected ? Theme.green : Theme.dim }
-                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: guest.modelData.nickname + (guest.modelData.dm ? "  (DM)" : "") + (guest.modelData.cohost ? "  (co-host)" : ""); color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
-                // the co-host takes the room over if this computer goes (decision 2); the host may choose another who is ready
-                PushButton {
-                    objectName: "makeCohost_" + guest.modelData.id
-                    visible: guest.modelData.canCohost && !guest.modelData.cohost
-                    text: "Make co-host"
-                    implicitHeight: 24
-                    onClicked: RoomService.setCohost(guest.modelData.id)
+                columnSpacing: Theme.space4
+                rowSpacing: Theme.space2
+                readonly property real buttonsWidth: { let w = 0; for (const b of guestButtons.children) if (b.visible) w += b.implicitWidth + Theme.space4; return w }
+                readonly property bool stacked: 8 + Theme.space4 + guestName.implicitWidth + buttonsWidth > width
+                columns: stacked ? 1 : 2
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.space4
+                    Rectangle { Layout.preferredWidth: 8; Layout.preferredHeight: 8; radius: Theme.radiusFull; color: guest.modelData.connected ? Theme.green : Theme.dim }
+                    Text { id: guestName; textFormat: Text.PlainText; Layout.fillWidth: true; text: guest.modelData.nickname + (guest.modelData.dm ? "  (DM)" : "") + (guest.modelData.cohost ? "  (co-host)" : ""); color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
                 }
-                PushButton {
-                    visible: guest.modelData.requestedDm; text: "Allow DM"; implicitHeight: 24
-                    onClicked: {
-                        RoomService.setDm(guest.modelData.id, true)
-                        // the linked campaign remembers this DM's device, seated at once next time (decision 2)
-                        const linked = RoomService.campaign.campaignId || ""
-                        if (linked.length > 0 && page.campaigns) page.campaigns.setDmDevice(linked, RoomService.deviceIdOf(guest.modelData.id), RoomService.deviceKeyOf(guest.modelData.id))
+                Flow {
+                    id: guestButtons
+                    Layout.fillWidth: guestLine.stacked
+                    Layout.leftMargin: guestLine.stacked ? Theme.space8 : 0
+                    spacing: Theme.space4
+                    // the co-host takes the room over if this computer goes (decision 2); the host may choose another who is ready
+                    PushButton {
+                        objectName: "makeCohost_" + guest.modelData.id
+                        visible: guest.modelData.canCohost && !guest.modelData.cohost
+                        text: "Make co-host"
+                        implicitHeight: 24
+                        onClicked: RoomService.setCohost(guest.modelData.id)
                     }
-                }
-                PushButton { visible: guest.modelData.dm; text: "Remove DM"; implicitHeight: 24; onClicked: RoomService.setDm(guest.modelData.id, false) }
-                // the linked campaign's session prep, sealed to this device (decision 3): full or blocked
-                PushButton {
-                    objectName: "sendPrep_" + guest.modelData.id
-                    visible: RoomService.localIsDm && guest.modelData.connected
-                    text: "Send prep"
-                    implicitHeight: 24
-                    onClicked: sendPrepMenu.openFor(guest.modelData.id, guest.modelData.nickname)
+                    PushButton {
+                        visible: guest.modelData.requestedDm; text: "Allow DM"; implicitHeight: 24
+                        onClicked: {
+                            RoomService.setDm(guest.modelData.id, true)
+                            // the linked campaign remembers this DM's device, seated at once next time (decision 2)
+                            const linked = RoomService.campaign.campaignId || ""
+                            if (linked.length > 0 && page.campaigns) page.campaigns.setDmDevice(linked, RoomService.deviceIdOf(guest.modelData.id), RoomService.deviceKeyOf(guest.modelData.id))
+                        }
+                    }
+                    PushButton { visible: guest.modelData.dm; text: "Remove DM"; implicitHeight: 24; onClicked: RoomService.setDm(guest.modelData.id, false) }
+                    // the linked campaign's session prep, sealed to this device (decision 3): full or blocked
+                    PushButton {
+                        objectName: "sendPrep_" + guest.modelData.id
+                        visible: RoomService.localIsDm && guest.modelData.connected
+                        text: "Send prep"
+                        implicitHeight: 24
+                        onClicked: sendPrepMenu.openFor(guest.modelData.id, guest.modelData.nickname)
+                    }
                 }
             }
             Text {

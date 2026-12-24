@@ -79,10 +79,12 @@ ColumnLayout {
         value: page.selectedJoinCharacterId
         onPicked: id => page.selectedJoinCharacterId = id
     }
-    RowLayout {
+    GridLayout {
         visible: !RoomClientService.connected
         Layout.fillWidth: true
-        spacing: Theme.space4
+        columns: page.tight ? 1 : 2
+        columnSpacing: Theme.space4
+        rowSpacing: Theme.space4
         FieldInput {
             id: joinHost
             Layout.fillWidth: true; Layout.preferredHeight: 34
@@ -144,6 +146,14 @@ ColumnLayout {
             }
         }
         PushButton { objectName: "openPrepFile"; text: "Open a session prep file…"; onClicked: openPrepDialog.open() }
+        Label {
+            objectName: "prepProblem"
+            visible: RoomClientService.prepProblem.length > 0
+            Layout.fillWidth: true
+            text: RoomClientService.prepProblem
+            textFormat: Text.PlainText
+            color: Theme.red; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
+        }
         Label {
             objectName: "joinPrepNote"
             visible: !RoomService.running && page.prepNote.length > 0

@@ -32,7 +32,7 @@ Rectangle {
                         readonly property bool on: builder.stepId === modelData.id
                         readonly property bool complete: builder.completeOf(modelData.id)
                         Layout.fillWidth: true
-                        implicitHeight: 52
+                        implicitHeight: Math.max(52, stepText.implicitHeight + 10)
                         radius: Theme.radiusXl
                         color: on ? Theme.surfaceHigh : (rowArea.containsMouse ? Theme.surface : "transparent")
                         RowLayout {
@@ -52,9 +52,10 @@ Rectangle {
                                 }
                             }
                             ColumnLayout {
+                                id: stepText
                                 Layout.fillWidth: true
                                 spacing: 0
-                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: stepRow.modelData.label; color: stepRow.on ? Theme.text : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.Medium; elide: Text.ElideRight }
+                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 2; text: stepRow.modelData.label; color: stepRow.on ? Theme.text : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.Medium; elide: Text.ElideRight }
                                 Label { Layout.fillWidth: true; text: builder.summaryOf(stepRow.modelData.id); color: Theme.dim; font.pixelSize: Theme.fontLabel; elide: Text.ElideRight }
                             }
                         }

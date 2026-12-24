@@ -100,10 +100,11 @@ Item {
         // title, kinds, ruleset, search
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: page.twoRowHeader ? 124 : 72
+            Layout.preferredHeight: page.twoRowHeader ? Math.max(124, headerGrid.implicitHeight + 28) : 72
             color: "transparent"
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
             GridLayout {
+                id: headerGrid
                 anchors.fill: parent
                 anchors.leftMargin: Theme.space14
                 anchors.rightMargin: Theme.space14
@@ -114,10 +115,12 @@ Item {
               RowLayout {
                 id: titleRow
                 Layout.alignment: Qt.AlignVCenter
+                Layout.fillWidth: page.twoRowHeader
                 spacing: Theme.space8
                 Text { textFormat: Text.PlainText; text: "Library"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineLarge; font.weight: Font.DemiBold }
                 Chips {
                     Layout.leftMargin: Theme.space6
+                    Layout.fillWidth: page.twoRowHeader
                     tabs: true
                     objectName: "libraryCategories"
                     label: "Category"

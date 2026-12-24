@@ -220,7 +220,7 @@ Card {
                                                           : root.character.bag.equip(row.modelData.itemId, row.modelData.instanceId)
                         }
                         PushButton {
-                            width: 28
+                            width: 34
                             text: "✕"; implicitHeight: 26
                             onClicked: root.character.bag.removeItem(row.modelData.itemId, row.modelData.instanceId)
                         }

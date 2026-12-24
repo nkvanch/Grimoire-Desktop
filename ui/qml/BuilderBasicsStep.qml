@@ -32,7 +32,7 @@ ColumnLayout {
         PushButton { objectName: "basicsLevelMinus"; text: "−"; implicitWidth: 32; implicitHeight: 28; onClicked: builder.level = Math.max(1, builder.level - 1) }
         Text { textFormat: Text.PlainText; objectName: "basicsLevel"; text: builder.level; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleSmall; Layout.preferredWidth: 26; horizontalAlignment: Text.AlignHCenter }
         PushButton { objectName: "basicsLevelPlus"; text: "+"; implicitWidth: 32; implicitHeight: 28; onClicked: builder.level = Math.min(20 - builder.extraLevels, builder.level + 1) }
-        Label { text: builder.level > 1 ? "A character who starts above the first level takes every level now." : "A new character starts at the first level."; color: Theme.dim; font.pixelSize: Theme.fontBody }
+        Label { text: builder.level > 1 ? "A character who starts above the first level takes every level now." : "A new character starts at the first level."; color: Theme.dim; font.pixelSize: Theme.fontBody; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
     }
     // the campaign this character is for, if it is for one: it joins that party when it is made
     ColumnLayout {
@@ -69,7 +69,7 @@ ColumnLayout {
         Label { text: "Rules"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
         GridLayout {
             Layout.fillWidth: true
-            columns: 2
+            columns: width > 440 ? 2 : 1
             columnSpacing: Theme.space6
             rowSpacing: Theme.space6
             Repeater {

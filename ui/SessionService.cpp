@@ -1,4 +1,5 @@
 #include "ui/SessionService.h"
+#include "ui/KeptFile.h"
 #include "core/ruleset/dnd5e/live/ProtocolWords.h"
 #include "core/io/JsonMembers.h"
 #include "ui/SessionClientService.h"
@@ -20,7 +21,6 @@
 #include <QJSEngine>
 #include <QNetworkInterface>
 #include <QRandomGenerator>
-#include <QSaveFile>
 #include <QSettings>
 #include <QTimer>
 #include <QTcpServer>
@@ -136,11 +136,9 @@ bool SessionService::ended() const { return host_ && host_->state()["ended"].get
 void SessionService::keepRoom() {
     const QString path = roomFile();
     if (!host_ || path.isEmpty()) return;
-    // written to a file of its own and put in place whole: a crash in the middle leaves the room as it was, not an empty or half-written file
-    QSaveFile out(path);
-    if (!out.open(QIODevice::WriteOnly)) return;
-    out.write(QByteArray::fromStdString(host_->toPersisted().dump()));
-    out.commit();
+    static const QString kNotKept = QStringLiteral("The room could not be saved, so if this program closes the players lose their places: ");
+    if (const QString why = keptfile::write(path, host_->toPersisted().dump()); !why.isEmpty()) error_ = kNotKept + why;
+    else if (error_.startsWith(kNotKept)) error_.clear();   // it is kept again
 }
 
 QString SessionService::endSession() { return dmOp(QString::fromLatin1(protocol::op::kHostEndSession), QVariantMap()); }
@@ -203,6 +201,8 @@ void SessionService::start(const QString& roomName, int maxParticipants, bool fr
                 options.restoreFrom = grimoire::parseJson(in.readAll().toStdString());
             } catch (const std::exception&) {
                 options.restoreFrom.reset();
+                in.close();
+                error_ = QStringLiteral("The saved room could not be read, so it was put aside as %1 and this is a new room.").arg(keptfile::putAside(saved));
             }
         }
     }

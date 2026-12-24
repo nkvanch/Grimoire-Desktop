@@ -415,7 +415,8 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
+    Flow {
+        Layout.fillWidth: true
         spacing: Theme.space4
         Repeater {
             model: root.addKinds

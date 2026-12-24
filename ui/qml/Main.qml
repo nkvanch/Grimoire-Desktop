@@ -139,15 +139,17 @@ Window {
     function showSheet() { viewingSheet = true; rail.current = characters }
     function showList() { viewingSheet = false; rail.current = characters }
     function openCharacter(id) { sheet.viewModel.openStored(id); showSheet() }
+    // from the file dialog, or from a second start of the program with a character file (OneCopy)
+    function openCharacterFile(url) {
+        sheet.viewModel.openFile(url)
+        if (sheet.viewModel.loaded) showSheet()
+    }
     // a character file, from Home or from the list
     FileDialog {
         id: openFileDialog
         title: "Open a Grimoire character"
         nameFilters: ["Grimoire character (*.json)", "All files (*)"]
-        onAccepted: {
-            sheet.viewModel.openFile(selectedFile)
-            if (sheet.viewModel.loaded) window.showSheet()
-        }
+        onAccepted: window.openCharacterFile(selectedFile)
     }
     readonly property bool maximized: visibility === Window.Maximized
     function toggleMaximized() { window.visibility = maximized ? Window.Windowed : Window.Maximized }

@@ -24,7 +24,7 @@ ColumnLayout {
         objectName: "ruleProfileChips"
         visible: builder.customProfiles.length > 0
         Layout.fillWidth: true
-        columns: 2
+        columns: width > 440 ? 2 : 1
         columnSpacing: Theme.space6
         rowSpacing: Theme.space6
         Repeater {

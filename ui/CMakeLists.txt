@@ -58,6 +58,10 @@ set(GRIMOIRE_UI_SOURCES
     CampaignViewModel.h
     LiveSession.cpp
     LiveSession.h
+    KeptFile.cpp
+    KeptFile.h
+    OneCopy.cpp
+    OneCopy.h
     SessionClientService.cpp
     DeviceIdentity.cpp
     SessionClientService.h
@@ -208,6 +212,7 @@ set(GRIMOIRE_UI_QML
     qml/SectionTitle.qml
     qml/ChoiceList.qml
     qml/Chips.qml
+    qml/DialogBody.qml
     qml/FieldText.qml
     qml/FieldInput.qml
     qml/FieldArea.qml
@@ -299,7 +304,7 @@ qt_add_executable(grimoire_ui_tests
     tests/test_generic_app_vm.cpp
     tests/test_pictures_vm.cpp
 )
-target_link_libraries(grimoire_ui_tests PRIVATE grimoire_ui_lib Catch2::Catch2)
+target_link_libraries(grimoire_ui_tests PRIVATE grimoire_ui_lib Catch2::Catch2 sqlite3)   # to make a database refuse a write
 target_compile_definitions(grimoire_ui_tests PRIVATE GRIMOIRE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures")
 add_dependencies(grimoire_ui_tests grimoire_ui_packs)
 
@@ -356,7 +361,9 @@ qt_add_executable(grimoire_ui_app_tests
     tests/test_modes_ui.cpp
     tests/test_trait_editor_speed_ui.cpp
     tests/test_hidden_failures_ui.cpp
+    tests/test_one_copy_ui.cpp
     tests/test_about_text_ui.cpp
+    tests/test_whole_controls_ui.cpp
 )
 # its own folder: the application's folder holds a deployed copy of Qt with only the Windows platform plugin, and these tests need the offscreen one
 set_target_properties(grimoire_ui_app_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/app_tests)

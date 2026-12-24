@@ -12,7 +12,7 @@ C.Popup {
     focus: true
     anchors.centerIn: C.Overlay.overlay
     width: 760
-    height: 560
+    height: Math.min(560, (C.Overlay.overlay ? C.Overlay.overlay.height : 560) - 40)
     padding: Theme.space11
     closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutside
     property var kept: []
@@ -28,6 +28,7 @@ C.Popup {
     contentItem: RowLayout {
         spacing: Theme.space10
         ColumnLayout {
+            Layout.fillWidth: false   // a layout fills by itself, and an empty list of characters then pushed the monsters off the dialog
             Layout.preferredWidth: 340
             Layout.fillHeight: true
             spacing: Theme.space5
@@ -101,8 +102,8 @@ C.Popup {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
-                            Text { textFormat: Text.PlainText; text: monsterRow.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium }
-                            Text { textFormat: Text.PlainText; text: monsterRow.modelData.stats; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel }
+                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: monsterRow.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
+                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: monsterRow.modelData.stats; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel; elide: Text.ElideRight }
                         }
                         PushButton { text: "Add"; implicitHeight: 30; onClicked: enc.addMonster(monsterRow.modelData.id, 1) }
                         PushButton { text: "×4"; implicitHeight: 30; onClicked: enc.addMonster(monsterRow.modelData.id, 4) }

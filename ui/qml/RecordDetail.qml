@@ -29,32 +29,43 @@ Item {
 
                 Item { Layout.preferredHeight: 8 }
 
-                RowLayout {
+                GridLayout {
+                    id: titleLine
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.space13
                     Layout.rightMargin: Theme.space13
-                    spacing: Theme.space5
+                    columnSpacing: Theme.space5
+                    rowSpacing: Theme.space4
+                    // the chip and the copy button beside the title, or under it when a word of the title would be broken
+                    readonly property real longestWord: Math.max(...(root.detail.title || "").split(" ").map(w => titleMetrics.advanceWidth(w)))
+                    columns: longestWord <= width - titleActions.implicitWidth - columnSpacing ? 2 : 1
+                    FontMetrics { id: titleMetrics; font: titleText.font }
                     Text {
+                        id: titleText
                         textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: root.detail.title || ""
                         color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineLarge; font.weight: Font.DemiBold
                         wrapMode: Text.Wrap
                     }
-                    Rectangle {
-                        visible: (root.detail.chip || "").length > 0
-                        Layout.preferredHeight: 24
-                        Layout.preferredWidth: chipText.implicitWidth + 20
-                        radius: Theme.radiusMd
-                        color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.16)
-                        border.color: root.accent
-                        Text { textFormat: Text.PlainText; id: chipText; anchors.centerIn: parent; text: root.detail.chip || ""; color: root.accent; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
-                    }
-                    PushButton {
-                        visible: !root.detail.homebrew
-                        text: "Start a homebrew copy"
-                        implicitHeight: 28
-                        onClicked: root.copyRequested()
+                    RowLayout {
+                        id: titleActions
+                        spacing: Theme.space5
+                        Rectangle {
+                            visible: (root.detail.chip || "").length > 0
+                            Layout.preferredHeight: 24
+                            Layout.preferredWidth: chipText.implicitWidth + 20
+                            radius: Theme.radiusMd
+                            color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.16)
+                            border.color: root.accent
+                            Text { textFormat: Text.PlainText; id: chipText; anchors.centerIn: parent; text: root.detail.chip || ""; color: root.accent; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
+                        }
+                        PushButton {
+                            visible: !root.detail.homebrew
+                            text: "Start a homebrew copy"
+                            implicitHeight: 28
+                            onClicked: root.copyRequested()
+                        }
                     }
                 }
                 // the record's large picture, when it has one (photos plan)

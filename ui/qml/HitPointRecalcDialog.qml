@@ -24,7 +24,7 @@ C.Popup {
     background: Rectangle { color: Theme.surfaceHigh; radius: Theme.radius3xl; border.color: Theme.borderStrong; border.width: 1 }
     C.Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
 
-    contentItem: ColumnLayout {
+    contentItem: DialogBody {
         objectName: "hitPointRecalcBody"
         spacing: Theme.space6
         Text { textFormat: Text.PlainText; text: "Hit points from the levels"; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold }

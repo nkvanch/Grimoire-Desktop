@@ -2,6 +2,7 @@
 #include "core/ruleset/dnd5e/live/ProtocolWords.h"
 #include "core/io/JsonMembers.h"
 #include "ui/SessionClientService.h"
+#include "ui/KeptFile.h"
 #include "ui/SessionService.h"
 #include "ui/DeviceIdentity.h"
 #include "core/ruleset/dnd5e/live/DmChallenge.h"
@@ -11,7 +12,6 @@
 #include <QFile>
 #include <QDir>
 #include <QStandardPaths>
-#include <QSaveFile>
 
 #include "core/ruleset/dnd5e/live/SessionHost.h"
 #include "core/io/JsonParse.h"
@@ -177,20 +177,28 @@ void SessionClientService::readKept() {
     keptRead_ = true;
     keptPath_ = path;
     kept_.clear();
+    prepProblem_.clear();
     if (path.isEmpty()) return;
     QFile in(path);
     if (!in.open(QIODevice::ReadOnly)) return;
     try {
         kept_ = keptPrepsFromJson(grimoire::parseJson(in.readAll().toStdString()));
-    } catch (const std::exception&) {}
+    } catch (const std::exception&) {
+        in.close();
+        prepProblem_ = QStringLiteral("The session preps kept here could not be read, so their file was put aside as %1.").arg(keptfile::putAside(path));
+    }
 }
 
 void SessionClientService::writeKept() {
     if (keptPath_.isEmpty()) return;
-    QSaveFile out(keptPath_);
-    if (!out.open(QIODevice::WriteOnly)) return;
-    out.write(QByteArray::fromStdString(keptPrepsToJson(kept_).dump()));
-    out.commit();
+    static const QString kNotKept = QStringLiteral("The session prep could not be kept, so it is gone when this program closes: ");
+    if (const QString why = keptfile::write(keptPath_, keptPrepsToJson(kept_).dump()); !why.isEmpty()) prepProblem_ = kNotKept + why;
+    else if (prepProblem_.startsWith(kNotKept)) prepProblem_.clear();   // it is kept now
+}
+
+QString SessionClientService::prepProblem() const {
+    const_cast<SessionClientService*>(this)->readKept();
+    return prepProblem_;
 }
 
 void SessionClientService::openReceivedPreps() {

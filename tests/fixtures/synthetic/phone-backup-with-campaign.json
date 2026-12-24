@@ -1,0 +1,287 @@
+{
+ "formatVersion": 1,
+ "packType": "backup",
+ "createdAt": 1700000200000,
+ "appVersion": "0.2.15",
+ "deviceId": "old-phone",
+ "characters": [],
+ "homebrew": {},
+ "desktop": {
+  "formatVersion": 1,
+  "campaigns": {
+   "next": 1,
+   "campaigns": [
+    {
+     "id": "camp-phone",
+     "name": "The Ash Road",
+     "description": "A salt town",
+     "notes": "The ferryman lies.",
+     "party": [
+      "char-a"
+     ],
+     "rules": {
+      "bannedPackIds": [
+       "pack-x"
+      ],
+      "bannedSubclassIds": [],
+      "requiredPacks": [
+       {
+        "id": "srd",
+        "minVersion": "1.0.0"
+       }
+      ],
+      "maxLevel": 5,
+      "monsterHpDisplay": "bloodied",
+      "freeEditAllowed": false
+     },
+     "rulesetLock": {
+      "id": "dnd5e-2014",
+      "revision": "1"
+     },
+     "updatedAt": 1699999999,
+     "encounters": [
+      {
+       "id": "f1",
+       "name": "Marsh ambush",
+       "combatants": 3,
+       "round": 1,
+       "savedAt": 1700000000,
+       "prepared": true,
+       "data": {
+        "name": "Marsh ambush",
+        "round": 1,
+        "activeId": "",
+        "nextNumber": 4,
+        "combatants": [
+         {
+          "id": "c1-1",
+          "name": "Goblin 1",
+          "kind": "monster",
+          "refId": "goblin",
+          "info": "",
+          "initiative": 0,
+          "initBonus": 2,
+          "hp": 7,
+          "maxHp": 7,
+          "tempHp": 0,
+          "ac": 15,
+          "hideHp": false,
+          "conditions": [],
+          "passives": {},
+          "note": ""
+         },
+         {
+          "id": "c1-2",
+          "name": "Goblin 2",
+          "kind": "monster",
+          "refId": "goblin",
+          "info": "",
+          "initiative": 0,
+          "initBonus": 2,
+          "hp": 7,
+          "maxHp": 7,
+          "tempHp": 0,
+          "ac": 15,
+          "hideHp": false,
+          "conditions": [],
+          "passives": {},
+          "note": ""
+         },
+         {
+          "id": "c1-3",
+          "name": "Goblin 3",
+          "kind": "monster",
+          "refId": "goblin",
+          "info": "",
+          "initiative": 0,
+          "initBonus": 2,
+          "hp": 7,
+          "maxHp": 7,
+          "tempHp": 0,
+          "ac": 15,
+          "hideHp": false,
+          "conditions": [],
+          "passives": {},
+          "note": ""
+         }
+        ],
+        "log": []
+       },
+       "phoneEncounter": {
+        "id": "f1",
+        "name": "Marsh ambush",
+        "tags": [
+         "marsh"
+        ],
+        "status": "ready",
+        "groups": [],
+        "environment": [],
+        "rewards": [],
+        "createdAt": 1,
+        "updatedAt": 1700000000000,
+        "campaignId": "camp-phone",
+        "combatants": [
+         {
+          "id": "c1",
+          "monsterId": "goblin",
+          "quantity": 3,
+          "hpMode": "average"
+         }
+        ]
+       }
+      }
+     ],
+     "quests": [
+      {
+       "id": "q1",
+       "status": "active",
+       "title": "Find the bell",
+       "notes": "In the marsh",
+       "updatedAt": 0
+      }
+     ],
+     "sessionLog": [
+      {
+       "id": "l1",
+       "kind": "note",
+       "text": "First",
+       "at": 1700000000
+      },
+      {
+       "id": "l2",
+       "kind": "note",
+       "text": "Second",
+       "at": 1700000100
+      }
+     ],
+     "phoneCampaign": {
+      "dmDeviceId": "old-phone",
+      "joinCode": "",
+      "rules": {
+       "maxAbilityScore": 20,
+       "maxLevel": 5,
+       "useXP": false,
+       "hpMode": "max",
+       "allowMulticlass": false,
+       "customRules": {
+        "monsterHpDisplay": "bloodied",
+        "lockPlayerFreeEdit": true,
+        "featsEnabled": false
+       },
+       "abilityGenerationMode": "standard"
+      },
+      "playerIds": [],
+      "createdAt": 1699999999999
+     }
+    }
+   ]
+  },
+  "ruleProfiles": [
+   {
+    "id": "custom-rules-7",
+    "name": "Gritty",
+    "gameId": "dnd",
+    "baseRulesetId": "dnd5e-2014",
+    "rules": {
+     "maxLevel": 10
+    },
+    "source": {
+     "kind": "local"
+    },
+    "createdAt": 3,
+    "updatedAt": 4
+   }
+  ],
+  "looseFights": [
+   {
+    "id": "f2",
+    "name": "Road toll",
+    "combatants": 3,
+    "round": 1,
+    "savedAt": 1700000000,
+    "prepared": true,
+    "data": {
+     "name": "Road toll",
+     "round": 1,
+     "activeId": "",
+     "nextNumber": 4,
+     "combatants": [
+      {
+       "id": "c1-1",
+       "name": "Goblin 1",
+       "kind": "monster",
+       "refId": "goblin",
+       "info": "",
+       "initiative": 0,
+       "initBonus": 2,
+       "hp": 7,
+       "maxHp": 7,
+       "tempHp": 0,
+       "ac": 15,
+       "hideHp": false,
+       "conditions": [],
+       "passives": {},
+       "note": ""
+      },
+      {
+       "id": "c1-2",
+       "name": "Goblin 2",
+       "kind": "monster",
+       "refId": "goblin",
+       "info": "",
+       "initiative": 0,
+       "initBonus": 2,
+       "hp": 7,
+       "maxHp": 7,
+       "tempHp": 0,
+       "ac": 15,
+       "hideHp": false,
+       "conditions": [],
+       "passives": {},
+       "note": ""
+      },
+      {
+       "id": "c1-3",
+       "name": "Goblin 3",
+       "kind": "monster",
+       "refId": "goblin",
+       "info": "",
+       "initiative": 0,
+       "initBonus": 2,
+       "hp": 7,
+       "maxHp": 7,
+       "tempHp": 0,
+       "ac": 15,
+       "hideHp": false,
+       "conditions": [],
+       "passives": {},
+       "note": ""
+      }
+     ],
+     "log": []
+    },
+    "phoneEncounter": {
+     "id": "f2",
+     "name": "Road toll",
+     "tags": [
+      "marsh"
+     ],
+     "status": "ready",
+     "groups": [],
+     "environment": [],
+     "rewards": [],
+     "createdAt": 1,
+     "updatedAt": 1700000000000,
+     "combatants": [
+      {
+       "id": "c1",
+       "monsterId": "goblin",
+       "quantity": 3,
+       "hpMode": "average"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

@@ -97,12 +97,11 @@ QString KeptCharacters::keepRestoredCopy(const CharacterDocument& restored) {
     const std::string mark = " (copy)";
     const bool marked = name.size() >= mark.size() && name.compare(name.size() - mark.size(), mark.size(), mark) == 0;
     grimoire::renameCharacter(copy, marked ? name : name + mark, &vm_.content());
-    keepRestored(copy);
-    return keptUpdatedAt(id) != 0 ? QString::fromStdString(id) : QString();
+    return keepRestored(copy) ? QString::fromStdString(id) : QString();
 }
 
-void KeptCharacters::keepRestored(const CharacterDocument& restored) {
-    if (!vm_.store_) return;
+bool KeptCharacters::keepRestored(const CharacterDocument& restored) {
+    if (!vm_.store_) return false;
     CharacterDocument character = restored;
     moveToCurrentOperations(character.entity(), vm_.operationRegistry());   // a restored character plays by the corrected rules too (decision 1)
     try {
@@ -110,7 +109,7 @@ void KeptCharacters::keepRestored(const CharacterDocument& restored) {
     } catch (const std::exception& e) {
         vm_.message_ = QStringLiteral("%1 could not be saved: %2").arg(QString::fromStdString(character.name()), QString::fromUtf8(e.what()));
         emit vm_.changed();
-        return;
+        return false;
     }
     // the copy in memory is the restored one too, or the next save would put the old one back over it (and its history is the old one's)
     if (vm_.drafting_ && vm_.savedDocument_ && vm_.savedDocument_->id() == character.id()) {
@@ -120,17 +119,25 @@ void KeptCharacters::keepRestored(const CharacterDocument& restored) {
         vm_.clearHistory();
     }
     vm_.refresh();
+    return true;
 }
 
-void KeptCharacters::keepRestoredRuleProfile(const OrderedJson& record) {
-    if (!vm_.store_) return;
+bool KeptCharacters::keepRestoredRuleProfile(const OrderedJson& record) {
+    if (!vm_.store_) return false;
     auto text = [&](const char* key, const std::string& fallback) {
         return record.contains(key) && record[key].is_string() && !record[key].get<std::string>().empty() ? record[key].get<std::string>() : fallback;
     };
     const std::string id = text("id", std::string());
-    if (id.empty()) return;
-    vm_.store_->saveRuleProfile(id, text("name", id), text("baseRulesetId", "dnd5e-2014"), record.dump());
+    if (id.empty()) return false;
+    try {
+        vm_.store_->saveRuleProfile(id, text("name", id), text("baseRulesetId", "dnd5e-2014"), record.dump());
+    } catch (const std::exception& e) {
+        vm_.message_ = QStringLiteral("%1 could not be saved: %2").arg(QString::fromStdString(text("name", id)), QString::fromUtf8(e.what()));
+        emit vm_.changed();
+        return false;
+    }
     vm_.refresh();
+    return true;
 }
 
 QVariantList KeptCharacters::storedCharacters() const {
@@ -225,7 +232,11 @@ QString KeptCharacters::deleteStored(const QString& id) {
         }
     }
 
-    if (!vm_.store_->remove(key)) return QStringLiteral("The character could not be deleted.");
+    try {
+        if (!vm_.store_->remove(key)) return QStringLiteral("The character could not be deleted.");
+    } catch (const std::exception& e) {
+        return QStringLiteral("The character could not be deleted: %1").arg(QString::fromUtf8(e.what()));
+    }
     lastDeletedId_ = key;
     lastDeletedText_ = *text;
     lastDeletedName_ = QString::fromStdString(name);

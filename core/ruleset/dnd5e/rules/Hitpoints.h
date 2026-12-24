@@ -27,6 +27,9 @@ struct HpChange {
 HpChange applyDamage(CharacterDocument& character, int amount, const std::string& damageType = {}, const ItemCatalog* items = nullptr,
                      bool deathSavesPersist = false, bool reductionFirst = true);
 
+// What the Constitution save to keep concentrating is against: half the damage taken, at least 10, and at most 30 where the edition says so.
+int concentrationSaveDc(int damageTaken, const std::string& rulesetId);
+
 // Damage to a character in a Wild Shape form (combat.ts applyWildShapeDamage): defenses once, temporary hit points, then the form's own
 // pool; what is left over reverts the form and lands on the character as ordinary damage. `nonmagicalAttack` is the table's answer for
 // a form that resists nonmagical weapon damage. Does nothing when the character is not transformed.

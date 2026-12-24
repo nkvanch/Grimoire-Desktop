@@ -22,7 +22,7 @@ ColumnLayout {
                 Text { textFormat: Text.PlainText; text: "d" + modelData; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
             }
         }
-        Label { text: "the bigger the die, the more hit points"; color: Theme.dim; font.pixelSize: Theme.fontBody }
+        Label { text: "the bigger the die, the more hit points"; color: Theme.dim; font.pixelSize: Theme.fontBody; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
     }
     ListBar { builder: classStep.builder; what: "classes"; sorts: [{ id: "name", label: "A\u2013Z" }, { id: "die", label: "Hit die" }, { id: "caster", label: "Caster type" }, { id: "source", label: "Source" }] }
     FilterPanel {
@@ -100,7 +100,7 @@ ColumnLayout {
         PushButton { objectName: "classLevelMinus"; text: "−"; implicitWidth: 32; implicitHeight: 28; onClicked: builder.level = Math.max(1, builder.level - 1) }
         Text { textFormat: Text.PlainText; objectName: "classLevel"; text: builder.level; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleSmall; Layout.preferredWidth: 26; horizontalAlignment: Text.AlignHCenter }
         PushButton { objectName: "classLevelPlus"; text: "+"; implicitWidth: 32; implicitHeight: 28; onClicked: builder.level = Math.min(20 - builder.extraLevels, builder.level + 1) }
-        Label { text: builder.level > 1 ? (builder.rollsHitPoints ? "Hit points are rolled: roll them in the Levels step." : "Hit points use the average of the die.") : "Level 1: the whole hit die."; color: Theme.dim; font.pixelSize: Theme.fontBody }
+        Label { text: builder.level > 1 ? (builder.rollsHitPoints ? "Hit points are rolled: roll them in the Levels step." : "Hit points use the average of the die.") : "Level 1: the whole hit die."; color: Theme.dim; font.pixelSize: Theme.fontBody; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
     }
     // a second class, taken now with its levels (CRE-01): the character's levels are the first class's and these, twenty at most
     ColumnLayout {

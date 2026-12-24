@@ -96,7 +96,7 @@ Item {
 
             // the campaigns
             Rectangle {
-                Layout.preferredWidth: 300
+                Layout.preferredWidth: page.width < 960 ? 220 : 300
                 Layout.fillHeight: true
                 color: "transparent"
                 Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.border }
@@ -144,10 +144,12 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 contentWidth: availableWidth
+                contentHeight: page.has ? campaignColumn.implicitHeight : availableHeight   // said here: Qt works it out for one item only, and there are two
                 clip: true
                 C.ScrollBar.horizontal.policy: C.ScrollBar.AlwaysOff
 
                 ColumnLayout {
+                    id: campaignColumn
                     width: detailScroll.availableWidth
                     spacing: Theme.space9
                     visible: page.has
@@ -326,6 +328,7 @@ Item {
                                 FieldText { id: rMaxLevel; Layout.preferredWidth: 160; label: "Highest level (blank: none)"; onEdited: v => text = v }
                                 Label { text: "How much of a monster the table sees, by default"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                                 Chips { id: rVisibility; value: "standard"
+                                        Layout.fillWidth: true; Layout.maximumWidth: segmentWidth * options.length
                                         options: [{ id: "hidden", label: "Nothing" }, { id: "minimal", label: "Its name" }, { id: "standard", label: "Name, how hurt, AC" }, { id: "full", label: "Everything" }]
                                         onPicked: id => value = id }
                                 Label { text: "Most of a monster's hit points the players may see"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
@@ -429,15 +432,22 @@ Item {
                             id: fightsColumn
                             anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                             spacing: 0
-                            RowLayout {
+                            GridLayout {
                                 Layout.fillWidth: true
                                 Layout.margins: Theme.space7
-                                spacing: Theme.space4
+                                columnSpacing: Theme.space4
+                                rowSpacing: Theme.space4
+                                columns: fightsColumn.width < 680 ? 2 : 3   // the buttons under the heading
                                 Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 16; radius: Theme.radiusMd; color: Theme.monsters }
                                 Label { text: "Prepared fights"; color: Theme.monsters; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
-                                PushButton { objectName: "prepareFight"; text: "Prepare a fight…"; implicitHeight: 28; onClicked: prepareFightDialog.openNew(page.current.id) }
-                                PushButton { text: "Save the current fight here"; implicitHeight: 28; onClicked: campaigns.saveCurrentEncounter(page.current.id, "") }
-                                PushButton { text: "Start a fight with this party"; implicitHeight: 28; primary: true; onClicked: page.runAsking("", "a new fight with this party") }
+                                Flow {
+                                    Layout.columnSpan: fightsColumn.width < 680 ? 2 : 1
+                                    Layout.fillWidth: fightsColumn.width < 680
+                                    spacing: Theme.space4
+                                    PushButton { objectName: "prepareFight"; text: "Prepare a fight…"; implicitHeight: 28; onClicked: prepareFightDialog.openNew(page.current.id) }
+                                    PushButton { text: "Save the current fight here"; implicitHeight: 28; onClicked: campaigns.saveCurrentEncounter(page.current.id, "") }
+                                    PushButton { text: "Start a fight with this party"; implicitHeight: 28; primary: true; onClicked: page.runAsking("", "a new fight with this party") }
+                                }
                             }
                             Label {
                                 visible: campaigns.message.length > 0
@@ -467,18 +477,22 @@ Item {
                                     id: fight
                                     required property var modelData
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 58
+                                    readonly property bool stacked: width < 560   // the buttons under the name
+                                    Layout.preferredHeight: stacked ? 94 : 58
                                     Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: Theme.border }
-                                    RowLayout {
+                                    GridLayout {
                                         anchors.fill: parent
                                         anchors.leftMargin: Theme.space7
                                         anchors.rightMargin: Theme.space7
-                                        spacing: Theme.space5
+                                        columns: fight.stacked ? 1 : 2
+                                        columnSpacing: Theme.space5
+                                        rowSpacing: 0
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: Theme.space1
                                             Text {
                                                 objectName: "fightRowName"
+                                                Layout.fillWidth: true; elide: Text.ElideRight
                                                 readonly property string fightName: fight.modelData.name   // for tests
                                                 text: "⚔  " + fight.modelData.name; textFormat: Text.PlainText; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium
                                             }
@@ -566,16 +580,19 @@ Item {
                                     id: quest
                                     required property var modelData
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 84
+                                    Layout.preferredHeight: Math.max(84, questColumn.implicitHeight + 2 * Theme.space4)
                                     Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: Theme.border }
                                     ColumnLayout {
+                                        id: questColumn
                                         anchors.fill: parent
                                         anchors.leftMargin: Theme.space7; anchors.rightMargin: Theme.space7; anchors.topMargin: Theme.space4; anchors.bottomMargin: Theme.space4
                                         spacing: Theme.space3
-                                        RowLayout {
+                                        GridLayout {
                                             Layout.fillWidth: true
-                                            spacing: Theme.space4
-                                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: quest.modelData.title; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
+                                            columns: quest.width < 560 ? 2 : 3
+                                            columnSpacing: Theme.space4
+                                            rowSpacing: Theme.space3
+                                            Text { Layout.columnSpan: quest.width < 560 ? 2 : 1; textFormat: Text.PlainText; Layout.fillWidth: true; text: quest.modelData.title; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; wrapMode: Text.Wrap }
                                             Chips {
                                                 value: quest.modelData.status
                                                 options: [{ id: "active", label: "Active" }, { id: "completed", label: "Completed" }, { id: "abandoned", label: "Abandoned" }]

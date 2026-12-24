@@ -61,6 +61,7 @@ class SessionClientService : public QObject {
     Q_PROPERTY(QVariantList resolvedRewards READ resolvedRewards NOTIFY changed)   // targeting me, status != PENDING
     Q_PROPERTY(QVariantList mySuggestions READ mySuggestions NOTIFY changed)   // my own rule suggestions, any status
     Q_PROPERTY(QString error READ error NOTIFY changed)
+    Q_PROPERTY(QString prepProblem READ prepProblem NOTIFY changed)   // why the received session preps are not all here, or not kept
     // decision 2, the takeover: the nickname of the device the room moved to when the host went, once this app followed it; empty otherwise
     Q_PROPERTY(QString nowHosting READ nowHosting NOTIFY changed)
     // the DM's hidden state held back because the room is now hosted by a device that is not a DM's: whose it is; empty when nothing is held
@@ -104,6 +105,7 @@ public:
     QVariantList resolvedRewards() const;
     QVariantList mySuggestions() const;
     QString error() const { return error_; }
+    QString prepProblem() const;
 
     // characterId: "" for a read-only seat, same as part 1's behaviour unchanged
     Q_INVOKABLE void connectToRoom(const QString& host, int port, const QString& nickname, const QString& characterId = QString());
@@ -213,4 +215,5 @@ private:
     QString nickname_;
     QString characterId_;
     QString error_;
+    QString prepProblem_;
 };

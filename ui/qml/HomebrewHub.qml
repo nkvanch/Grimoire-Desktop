@@ -30,7 +30,7 @@ ColumnLayout {
             anchors.fill: parent
             anchors.leftMargin: Theme.space14
             anchors.rightMargin: Theme.space14
-            spacing: Theme.space4
+            spacing: page.tight ? Theme.space2 : Theme.space4
             ColumnLayout {
                 spacing: Theme.space2
                 Text { textFormat: Text.PlainText; text: "Homebrew"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplaySmall; font.weight: Font.DemiBold }
@@ -271,7 +271,7 @@ ColumnLayout {
                             border.color: row.accent
                             Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: (page.typeIcons[row.modelData.type] || "") + "  " + row.modelData.typeLabel; color: row.accent; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                         }
-                        Label { text: row.modelData.name; font.weight: Font.Medium; Layout.preferredWidth: 260 }
+                        Label { text: row.modelData.name; font.weight: Font.Medium; Layout.fillWidth: true; Layout.preferredWidth: 260; Layout.minimumWidth: page.tight ? 80 : 260; Layout.maximumWidth: 260 }
                         Label { text: row.modelData.summary; color: Theme.dim; font.pixelSize: Theme.fontBodyLarge; Layout.fillWidth: true }
                         Rectangle {
                             Layout.preferredHeight: 24

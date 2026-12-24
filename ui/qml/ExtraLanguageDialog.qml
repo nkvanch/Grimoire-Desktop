@@ -23,7 +23,7 @@ C.Popup {
     }
     background: Rectangle { color: Theme.surfaceHigh; radius: Theme.radius3xl; border.color: Theme.borderStrong; border.width: 1 }
     C.Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
-    contentItem: ColumnLayout {
+    contentItem: DialogBody {
         spacing: Theme.space6
         Text { textFormat: Text.PlainText; text: "Add another language"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
         Label { visible: extraLanguageDialog.choices.length === 0; text: "The character speaks every language there is to pick."; color: Theme.dim; font.pixelSize: Theme.fontBodyLarge }

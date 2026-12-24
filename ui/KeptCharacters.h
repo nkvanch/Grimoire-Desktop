@@ -49,11 +49,11 @@ public:
     std::vector<std::string> keptDocuments() const;
     std::vector<std::string> ruleProfileTexts() const;
     int64_t keptUpdatedAt(const std::string& id) const;
-    void keepRestored(const grimoire::CharacterDocument& character);
+    [[nodiscard]] bool keepRestored(const grimoire::CharacterDocument& character);   // false: not saved, and the message says why
     // keeps a restored character as a second copy beside the one already here (decision 7): its own id, "(copy)" after its name; the new id,
     // or empty when it could not be kept
     QString keepRestoredCopy(const grimoire::CharacterDocument& character);
-    void keepRestoredRuleProfile(const grimoire::OrderedJson& record);
+    [[nodiscard]] bool keepRestoredRuleProfile(const grimoire::OrderedJson& record);
 
 signals:
     void storedChanged();   // a character was made, opened, deleted or put back: the list of kept characters is different

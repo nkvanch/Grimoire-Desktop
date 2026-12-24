@@ -211,7 +211,8 @@ ColumnLayout {
             }
         }
         Label { visible: builder.extraError.length > 0; Layout.fillWidth: true; text: builder.extraError; textFormat: Text.PlainText; color: Theme.red; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap }
-        RowLayout {
+        Flow {
+            Layout.fillWidth: true
             spacing: Theme.space4
             PushButton { objectName: "addExtraSkill"; text: "+ Add another skill"; onClicked: { extraSkillDialog.skill = ""; builder.extraError = ""; extraSkillDialog.open() } }
             PushButton { objectName: "addExtraTool"; text: "+ Add another tool"; onClicked: { extraToolField.text = ""; builder.extraError = ""; extraToolDialog.open() } }

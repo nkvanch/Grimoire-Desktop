@@ -39,12 +39,12 @@ ColumnLayout {
                         textFormat: Text.PlainText
                         anchors.horizontalCenter: parent.horizontalCenter; text: tile.modelData.mod; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplayLarge
                         lineHeight: 0.95
-                        Tappable { id: whyMod; anchors.fill: parent; anchors.margins: -Theme.space4; name: "Why " + tile.modelData.abbr + " is " + tile.modelData.mod; onClicked: auditDialog.openFor(tile.modelData.abbr.toLowerCase(), tile.modelData.abbr) }
+                        Tappable { id: whyMod; anchors.fill: parent; anchors.margins: -Theme.space4; anchors.bottomMargin: 0; name: "Why " + tile.modelData.abbr + " is " + tile.modelData.mod; onClicked: auditDialog.openFor(tile.modelData.abbr.toLowerCase(), tile.modelData.abbr) }
                     }
                     Text {
                         textFormat: Text.PlainText
                         anchors.horizontalCenter: parent.horizontalCenter; text: tile.modelData.score + "  save " + tile.modelData.save; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody
-                        Tappable { anchors.fill: parent; anchors.margins: -Theme.space2; name: "Why the " + tile.modelData.abbr + " save is " + tile.modelData.save; onClicked: auditDialog.openFor("save_" + tile.modelData.abbr.toLowerCase(), tile.modelData.abbr + " save") }
+                        Tappable { anchors.fill: parent; anchors.margins: -Theme.space2; anchors.topMargin: 0; name: "Why the " + tile.modelData.abbr + " save is " + tile.modelData.save; onClicked: auditDialog.openFor("save_" + tile.modelData.abbr.toLowerCase(), tile.modelData.abbr + " save") }
                     }
                 }
             }

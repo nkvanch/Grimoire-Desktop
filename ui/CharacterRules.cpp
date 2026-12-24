@@ -207,7 +207,11 @@ void CharacterRules::deleteRuleProfile(const QString& id) {
         vm_.refresh();
         return;
     }
-    if (vm_.store_ && vm_.store_->deleteRuleProfile(targetId)) vm_.message_ = QStringLiteral("Rule profile deleted.");
+    try {
+        if (vm_.store_ && vm_.store_->deleteRuleProfile(targetId)) vm_.message_ = QStringLiteral("Rule profile deleted.");
+    } catch (const std::exception& e) {
+        vm_.message_ = QStringLiteral("The rule profile could not be deleted: %1").arg(QString::fromUtf8(e.what()));
+    }
     vm_.refresh();
 }
 

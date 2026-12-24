@@ -141,3 +141,29 @@ TEST_CASE("a prep file is opened and kept, and a full one can be read", "[ui][pr
     broken.close();
     CHECK(client.openPrepFile(QUrl::fromLocalFile(broken.fileName())) == QStringLiteral("This is not a session prep this app can read."));
 }
+
+// Audit of 2026-12-24, 8 and 9: a file that could not be written or read was passed over in silence, and the next save wrote over it.
+TEST_CASE("received preps that cannot be kept are said, and a file that cannot be read is put aside", "[ui][prep][failures]") {
+    QTemporaryDir dir;
+    const QString exported = dir.filePath(QStringLiteral("prep.json"));
+    CampaignViewModel campaigns;
+    const QString id = campaigns.createCampaign(QStringLiteral("The Ash Road"));
+    REQUIRE(campaigns.exportPrep(id, QStringLiteral("full"), QUrl::fromLocalFile(exported)).isEmpty());
+    auto& client = SessionClientService::instance();
+    {
+        const EnvFor env("GRIMOIRE_RECEIVED_PREPS_FILE", dir.filePath(QStringLiteral("no-such-folder/preps.json")).toUtf8());
+        CHECK(client.openPrepFile(QUrl::fromLocalFile(exported)).isEmpty());   // read well: it is the keeping that failed
+        CHECK(client.prepProblem().contains(QStringLiteral("could not be kept")));
+    }
+    const QString kept = dir.filePath(QStringLiteral("preps.json"));
+    {
+        QFile out(kept);
+        REQUIRE(out.open(QIODevice::WriteOnly));
+        out.write("[{\"campaignId\": \"The only co");
+    }
+    const EnvFor env("GRIMOIRE_RECEIVED_PREPS_FILE", kept.toUtf8());
+    CHECK(client.prepProblem().contains(QStringLiteral("put aside")));
+    QFile aside(kept + QStringLiteral(".damaged"));
+    REQUIRE(aside.open(QIODevice::ReadOnly));
+    CHECK(aside.readAll().contains("The only co"));
+}

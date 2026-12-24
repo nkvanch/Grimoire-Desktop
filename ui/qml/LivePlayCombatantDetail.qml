@@ -14,10 +14,12 @@ C.ScrollView {
     property alias areaHalf: areaHalf
     property alias areaRows: areaRows
     contentWidth: availableWidth
+    contentHeight: page.selected !== null ? pickedColumn.implicitHeight : availableHeight   // said here: Qt works it out for one item only, and there are two
     clip: true
     C.ScrollBar.horizontal.policy: C.ScrollBar.AlwaysOff
 
     ColumnLayout {
+        id: pickedColumn
         width: centerScroll.availableWidth
         spacing: Theme.space8
         visible: page.selected !== null
@@ -76,12 +78,12 @@ C.ScrollView {
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                 anchors.margins: Theme.space7
                 spacing: Theme.space6
-                RowLayout {
+                Flow {
                     Layout.fillWidth: true
                     spacing: Theme.space5
                     FieldInput {
                         id: amountField
-                        Layout.preferredWidth: 90; Layout.preferredHeight: 38
+                        width: 90; height: 38
                         placeholderText: "Amount"; placeholderTextColor: Theme.dim
                         color: Theme.text; font.pixelSize: Theme.fontEmphasis; font.family: Theme.fontUi
                         inputMethodHints: Qt.ImhDigitsOnly
@@ -91,22 +93,24 @@ C.ScrollView {
                     }
                     FieldInput {
                         id: typeField
-                        Layout.preferredWidth: 120; Layout.preferredHeight: 38
+                        width: 120; height: 38
                         placeholderText: "Damage type"; placeholderTextColor: Theme.dim
                         color: Theme.text; font.pixelSize: Theme.fontEmphasis; font.family: Theme.fontUi
                         leftPadding: Theme.space6
                         background: Rectangle { color: Theme.field; radius: Theme.radiusLg; border.color: typeField.activeFocus ? Theme.gold : Theme.border }
                     }
-                    PushButton { text: "Damage"; enabled: page.selected !== null && page.amountOf(amountField) > 0
+                    PushButton { height: 38; text: "Damage"; enabled: page.selected !== null && page.amountOf(amountField) > 0
                                  onClicked: { enc.damage(page.selectedId, page.amountOf(amountField), typeField.text.trim()); amountField.text = "" } }
-                    PushButton { text: "Heal"; enabled: page.selected !== null && page.amountOf(amountField) > 0
+                    PushButton { height: 38; text: "Heal"; enabled: page.selected !== null && page.amountOf(amountField) > 0
                                  onClicked: { enc.heal(page.selectedId, page.amountOf(amountField)); amountField.text = "" } }
-                    PushButton { text: "Set HP"; enabled: page.selected !== null && amountField.text.length > 0
+                    PushButton { height: 38; text: "Set HP"; enabled: page.selected !== null && amountField.text.length > 0
                                  onClicked: { enc.setHp(page.selectedId, page.amountOf(amountField)); amountField.text = "" } }
                 }
-                RowLayout {
+                GridLayout {
                     Layout.fillWidth: true
-                    spacing: Theme.space5
+                    columns: page.tight ? 2 : 3
+                    columnSpacing: Theme.space5
+                    rowSpacing: Theme.space5
                     SectionTitle { text: "Initiative" }
                     FieldInput {
                         id: initField
@@ -119,15 +123,21 @@ C.ScrollView {
                         background: Rectangle { color: Theme.field; radius: Theme.radiusLg; border.color: initField.activeFocus ? Theme.gold : Theme.border }
                         onEditingFinished: if (page.selected) enc.setInitiative(page.selectedId, parseInt(text) || 0)
                     }
-                    Item { Layout.fillWidth: true }
-                    PushButton { visible: page.selected !== null && page.selected.kind === "monster"
-                                 text: page.selected && page.selected.hideHp ? "Show HP to players" : "Hide HP from players"
-                                 onClicked: enc.setHideHp(page.selectedId, !page.selected.hideHp) }
-                    PushButton { objectName: "toggleAcReveal"
-                                 visible: page.selected !== null && page.selected.kind === "monster"
-                                 text: page.selected && page.selected.acRevealed ? "Hide AC from players" : "Show AC to players"
-                                 onClicked: enc.setAcRevealed(page.selectedId, !page.selected.acRevealed) }
-                    PushButton { text: "Remove"; onClicked: enc.removeCombatant(page.selectedId) }
+                    // from the right, and onto the next line where the panel is narrow
+                    Flow {
+                        Layout.fillWidth: true
+                        Layout.columnSpan: page.tight ? 2 : 1
+                        layoutDirection: Qt.RightToLeft
+                        spacing: Theme.space5
+                        PushButton { text: "Remove"; onClicked: enc.removeCombatant(page.selectedId) }
+                        PushButton { objectName: "toggleAcReveal"
+                                     visible: page.selected !== null && page.selected.kind === "monster"
+                                     text: page.selected && page.selected.acRevealed ? "Hide AC from players" : "Show AC to players"
+                                     onClicked: enc.setAcRevealed(page.selectedId, !page.selected.acRevealed) }
+                        PushButton { visible: page.selected !== null && page.selected.kind === "monster"
+                                     text: page.selected && page.selected.hideHp ? "Show HP to players" : "Hide HP from players"
+                                     onClicked: enc.setHideHp(page.selectedId, !page.selected.hideHp) }
+                    }
                 }
                 SectionTitle { text: "Conditions" }
                 Chips {
@@ -248,7 +258,7 @@ C.ScrollView {
                         required property var modelData
                         required property int index
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 54
+                        Layout.preferredHeight: Math.max(54, attackText.implicitHeight + 18)
                         Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: Theme.border }
                         RowLayout {
                             anchors.fill: parent
@@ -256,10 +266,11 @@ C.ScrollView {
                             anchors.rightMargin: Theme.space7
                             spacing: Theme.space6
                             ColumnLayout {
+                                id: attackText
                                 Layout.fillWidth: true
                                 spacing: Theme.space1
-                                Text { textFormat: Text.PlainText; text: attackRow.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium }
-                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: attackRow.modelData.note; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody; elide: Text.ElideRight }
+                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; text: attackRow.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium }
+                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: attackRow.modelData.note; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap }
                             }
                             Text { textFormat: Text.PlainText; text: attackRow.modelData.hit + (attackRow.modelData.damage.length > 0 ? "  " + attackRow.modelData.damage : ""); color: Theme.gold; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge }
                             PushButton { text: "Roll"; implicitHeight: 30; onClicked: enc.rollAttack(page.selectedId, attackRow.index) }
@@ -330,7 +341,7 @@ C.ScrollView {
                 SectionTitle { text: "Passive scores of the party" }
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: 4
+                    columns: width > 480 ? 4 : 2
                     columnSpacing: Theme.space5
                     rowSpacing: Theme.space5
                     Repeater {
@@ -369,7 +380,7 @@ C.ScrollView {
                 spacing: Theme.space6
                 RowLayout {
                     Layout.fillWidth: true
-                    Label { text: "Preview before you apply"; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                    Label { text: "Preview before you apply"; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
                     Rectangle {
                         Layout.preferredHeight: 24; Layout.preferredWidth: areaChipText.implicitWidth + 20; radius: Theme.radiusMd; color: Theme.surfaceHigh; border.color: Theme.border
                         Text { textFormat: Text.PlainText; id: areaChipText; anchors.centerIn: parent; text: "Nothing changed yet"; color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
@@ -380,12 +391,12 @@ C.ScrollView {
                     text: "Damage to several at once, with a save that can halve it. Mark each one as failing or saving, look at the result, then apply."
                     color: Theme.muted; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap; elide: Text.ElideNone
                 }
-                RowLayout {
+                Flow {
                     Layout.fillWidth: true
                     spacing: Theme.space5
                     FieldInput {
                         id: areaAmount
-                        Layout.preferredWidth: 90; Layout.preferredHeight: 38
+                        width: 90; height: 38
                         placeholderText: "Damage"; placeholderTextColor: Theme.dim
                         color: Theme.text; font.pixelSize: Theme.fontEmphasis; font.family: Theme.fontUi
                         inputMethodHints: Qt.ImhDigitsOnly
@@ -395,33 +406,39 @@ C.ScrollView {
                     }
                     FieldInput {
                         id: areaWhat
-                        Layout.preferredWidth: 220; Layout.preferredHeight: 38
+                        width: 220; height: 38
                         placeholderText: "What it is (Fireball, DC 15)"; placeholderTextColor: Theme.dim
                         color: Theme.text; font.pixelSize: Theme.fontEmphasis; font.family: Theme.fontUi
                         leftPadding: Theme.space6
                         background: Rectangle { color: Theme.field; radius: Theme.radiusLg; border.color: areaWhat.activeFocus ? Theme.gold : Theme.border }
                     }
-                    Toggle { id: areaHalf; text: "A save halves it"; checked: true; onToggled: checked = !checked }
+                    Toggle { id: areaHalf; height: 38; text: "A save halves it"; checked: true; onToggled: checked = !checked }
                 }
                 // who it reaches: nothing, fails, saves
                 Repeater {
                     id: areaRows
                     model: enc.combatants
-                    delegate: RowLayout {
+                    delegate: GridLayout {
                         id: areaRow
                         required property var modelData
+                        readonly property bool narrow: width < 480   // then what it takes goes under the name and the chips
                         Layout.fillWidth: true
-                        spacing: Theme.space6
+                        columnSpacing: Theme.space6
+                        rowSpacing: Theme.space2
+                        columns: narrow ? 2 : 4
                         property string mode: "none"   // none | fail | save
-                        Text { textFormat: Text.PlainText; Layout.preferredWidth: 150; text: areaRow.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
+                        Text { textFormat: Text.PlainText; Layout.preferredWidth: areaRow.narrow ? 90 : 150; text: areaRow.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; elide: Text.ElideRight }
                         Chips {
+                            Layout.fillWidth: areaRow.narrow
                             options: [{ id: "none", label: "Not hit" }, { id: "fail", label: "Fails" }, { id: "save", label: "Saves" }]
                             value: areaRow.mode
                             onPicked: id => { areaRow.mode = id; page.areaVersion++ }
                         }
-                        Item { Layout.fillWidth: true }
+                        Item { visible: !areaRow.narrow; Layout.fillWidth: true }
                         Text {
                             textFormat: Text.PlainText
+                            visible: !areaRow.narrow || preview !== null
+                            Layout.columnSpan: areaRow.narrow ? 2 : 1
                             readonly property var preview: { page.areaVersion; return page.areaPreviewFor(areaRow.modelData.id) }
                             text: preview === null ? "" : (preview.down ? "takes " + preview.takes + ", down" : "takes " + preview.takes + ", " + preview.hpAfter + " left")
                             color: preview !== null && preview.down ? Theme.red : Theme.muted

@@ -62,7 +62,7 @@ C.Popup {
     background: Rectangle { color: Theme.surfaceHigh; radius: Theme.radius3xl; border.color: Theme.borderStrong; border.width: 1 }
     C.Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
 
-    contentItem: ColumnLayout {
+    contentItem: DialogBody {
         spacing: Theme.space6
         Text { textFormat: Text.PlainText; text: "Free Edit"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
         Label { text: "A manual correction, tracked and cancelable — not a raw edit."; color: Theme.dim; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; Layout.fillWidth: true }

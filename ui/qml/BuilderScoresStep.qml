@@ -12,6 +12,8 @@ ColumnLayout {
         Layout.fillWidth: true
         Chips {
             objectName: "scoreMethodChips"
+            Layout.fillWidth: true
+            Layout.maximumWidth: segmentWidth * options.length
             options: [{ id: "standard", label: "Standard array" }, { id: "pointbuy", label: "Point buy" }, { id: "manual", label: "Manual" }, { id: "roll", label: "Roll (4d6)" }]
             value: builder.method
             onPicked: (id) => { builder.setMethod(id) }

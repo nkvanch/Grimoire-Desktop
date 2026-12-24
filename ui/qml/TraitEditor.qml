@@ -768,6 +768,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.space4
         Chips {
+            Layout.fillWidth: true; Layout.maximumWidth: segmentWidth * options.length
             options: root.allowOwnPool || !!root.trait.limitedUse
                 ? [{ id: "always", label: "Always on" }, { id: "limited", label: "Limited uses" }, { id: "atwill", label: "A card, no limit" }]
                 : [{ id: "always", label: "Always on" }, { id: "atwill", label: "A card, no limit" }]

@@ -379,7 +379,7 @@ void CharacterPlay::damageForm(int amount, const QString& damageType, bool nonma
     const OrderedJson& entity = vm_.document_->entity();
     if (change.changed && change.applied > 0 && entity.contains("spellcasting") && entity["spellcasting"].is_object() &&
         entity["spellcasting"].contains("concentrating") && !entity["spellcasting"]["concentrating"].is_null()) {
-        vm_.message_ += QStringLiteral(". Concentration: Constitution save, DC %1").arg(std::max(10, change.applied / 2));
+        vm_.message_ += QStringLiteral(". Concentration: Constitution save, DC %1").arg(concentrationSaveDc(change.applied, textMember(entity, "rulesetId")));
     }
     vm_.refresh();
 }

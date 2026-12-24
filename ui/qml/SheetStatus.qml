@@ -624,7 +624,7 @@ Card {
                 Label { text: "Lasts (rounds)"; color: Theme.muted }
                 FieldInput {
                     id: roundsField
-                    Layout.preferredWidth: 90
+                    Layout.preferredWidth: 104
                     Layout.preferredHeight: 34
                     placeholderText: "until removed"
                     placeholderTextColor: Theme.dim

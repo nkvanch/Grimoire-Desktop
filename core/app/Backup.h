@@ -28,8 +28,9 @@ struct BackupContents {
     std::vector<CharacterDocument> characters;
     std::vector<std::string> characterProblems;    // "<name or id>: <why>" for a character that cannot be read
     std::string homebrewPackText;                  // the file as a package for the import review: the desktop's own records back at the top level
-    OrderedJson campaigns = nullptr;               // desktop.campaigns, or null (a phone backup)
+    OrderedJson campaigns = nullptr;               // desktop.campaigns, or null (a phone backup from before 2026-12-24)
     std::vector<OrderedJson> ruleProfiles;         // desktop.ruleProfiles
+    std::vector<std::string> looseFights;          // names of a phone's prepared fights of no campaign (desktop.looseFights): no place for them here
     int64_t createdAtMs = 0;
 };
 BackupContents readBackup(const std::string& text);

@@ -23,7 +23,7 @@ C.Popup {
     }
     background: Rectangle { color: Theme.surfaceHigh; radius: Theme.radius3xl; border.color: Theme.borderStrong; border.width: 1 }
     C.Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
-    contentItem: ColumnLayout {
+    contentItem: DialogBody {
         spacing: Theme.space6
         Text { textFormat: Text.PlainText; text: "Secret roll"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineSmall; font.weight: Font.DemiBold }
         Label { Layout.fillWidth: true; text: "A d20 roll the players are not shown. It goes in the log as a line only you see."; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap; elide: Text.ElideNone }

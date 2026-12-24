@@ -78,6 +78,7 @@ Rectangle {
                 textFormat: Text.PlainText
                 id: nameText
                 objectName: "sheetName"
+                Layout.fillWidth: true; Layout.maximumWidth: implicitWidth; elide: Text.ElideRight   // no wider than the name, so only the name is clicked
                 text: character.loaded ? character.name : "Grimoire"
                 color: nameArea.containsMouse ? Theme.gold : Theme.text
                 font.family: Theme.fontSerif
@@ -87,6 +88,7 @@ Rectangle {
             }
             Label {
                 objectName: "sheetSubtitle"
+                Layout.fillWidth: true; Layout.maximumWidth: implicitWidth
                 text: character.loaded ? character.subtitle : ""
                 color: subtitleArea.containsMouse ? Theme.gold : Theme.muted
                 font.pixelSize: Theme.fontBodyLarge

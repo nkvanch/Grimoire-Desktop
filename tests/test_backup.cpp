@@ -110,6 +110,33 @@ TEST_CASE("a phone backup restores its characters", "[backup]") {
     CHECK(back.createdAtMs == 5);
 }
 
+// The file is one the phone app wrote (its createBackupPack and desktopPartsOut, 2026-12-24); the names are invented.
+TEST_CASE("a phone backup's campaigns, prepared fights and house rules are read, and what only the phone keeps is written back", "[backup]") {
+    const BackupContents back = readBackup(fixtureDocument("synthetic/phone-backup-with-campaign.json"));
+    REQUIRE(back.error.empty());
+    REQUIRE(back.ruleProfiles.size() == 1);
+    CHECK(back.ruleProfiles[0]["name"] == "Gritty");
+    const CampaignBook book = CampaignBook::fromJson(back.campaigns);
+    REQUIRE(book.campaigns.size() == 1);
+    const Campaign& c = book.campaigns[0];
+    CHECK(c.name == "The Ash Road");
+    CHECK(c.notes == "The ferryman lies.");
+    CHECK(c.party == std::vector<std::string>{"char-a"});
+    CHECK(c.rules["maxLevel"] == 5);
+    CHECK(c.rules["freeEditAllowed"] == false);
+    REQUIRE(c.quests.size() == 1);
+    CHECK(c.quests[0].title == "Find the bell");
+    REQUIRE(c.sessionLog.size() == 2);
+    CHECK(c.sessionLog[0].text == "First");   // this app keeps the log oldest first
+    REQUIRE(c.encounters.size() == 1);
+    CHECK(c.encounters[0].prepared);
+    CHECK(c.encounters[0].data["combatants"].size() == 3);
+
+    const OrderedJson written = book.toJson()["campaigns"][0];
+    CHECK(written["phoneCampaign"]["rules"]["hpMode"] == "max");
+    CHECK(written["encounters"][0]["phoneEncounter"]["tags"][0] == "marsh");
+}
+
 TEST_CASE("a backup's character that lacks members gets them, as an opened file does", "[backup][robustness]") {
     OrderedJson phone = {{"formatVersion", 1},
                          {"packType", "backup"},

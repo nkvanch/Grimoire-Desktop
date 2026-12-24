@@ -309,6 +309,33 @@ TEST_CASE("the room is kept in a file that holds the room whole, and a room star
     CHECK(back);
 }
 
+// Audit of 2026-12-24, 8 and 9: a room file that could not be read was written over at once, and one that could not be written was passed over.
+TEST_CASE("a saved room that cannot be read is put aside and said, and so is a room that cannot be kept", "[app][session][failures]") {
+    QTemporaryDir dir;
+    const QString file = dir.path() + QStringLiteral("/room.json");
+    OpenRoom room("1000", file.toUtf8().constData());
+    REQUIRE(room.service.running());
+    CHECK(room.service.error().isEmpty());
+    room.service.stop();
+    {
+        QFile out(file);
+        REQUIRE(out.open(QIODevice::WriteOnly));
+        out.write("{\"the only copy");
+    }
+    room.service.start(QStringLiteral("Test room"), 0, false, QStringLiteral("host+dm"));
+    REQUIRE(room.service.running());
+    CHECK(room.service.error().contains(QStringLiteral("put aside")));
+    QFile aside(file + QStringLiteral(".damaged"));
+    REQUIRE(aside.open(QIODevice::ReadOnly));
+    CHECK(aside.readAll().contains("the only copy"));
+    room.service.stop();
+
+    const EnvFor nowhere("GRIMOIRE_ROOM_FILE", (dir.path() + QStringLiteral("/no-such-folder/room.json")).toUtf8());
+    room.service.start(QStringLiteral("Test room"), 0, true, QStringLiteral("host+dm"));
+    REQUIRE(room.service.running());
+    CHECK(room.service.error().contains(QStringLiteral("could not be saved")));
+}
+
 TEST_CASE("live play says it is for networks you trust, before a room is opened, when joining, and while one is open",
           "[app][session][live-trust][req-LIVE-TRUST-001]") {
     App app(QUrl(), QStringLiteral("live"));

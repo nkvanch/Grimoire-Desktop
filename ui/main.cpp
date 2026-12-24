@@ -1,8 +1,11 @@
 #include "ui/AppContext.h"
 #include "ui/CharacterViewModel.h"
+#include "ui/LiveSession.h"
+#include "ui/OneCopy.h"
 #include "ui/WheelScroll.h"
 
 #include <QCommandLineParser>
+#include <QFileInfo>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -30,9 +33,22 @@ int main(int argc, char* argv[]) {
     parser.addOption(screenshot);
     parser.process(app);
 
-    QQmlApplicationEngine engine;
     const QStringList positional = parser.positionalArguments();
-    installAppContext(engine, positional.isEmpty() ? QUrl() : QUrl::fromLocalFile(positional.first()));
+    const QString characterFile = positional.isEmpty() ? QString() : QFileInfo(positional.first()).absoluteFilePath();
+    const QString campaigns = LiveSession::campaignsPath();
+    OneCopy copy(campaigns.isEmpty() ? QString() : campaigns + QStringLiteral(".lock"));
+    if (!copy.isFirst()) return copy.askFirst(characterFile) ? 0 : 1;
+
+    QQmlApplicationEngine engine;
+    installAppContext(engine, characterFile.isEmpty() ? QUrl() : QUrl::fromLocalFile(characterFile));
+    QObject::connect(&copy, &OneCopy::asked, &engine, [&engine](const QString& file) {
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        if (!window) return;
+        if (window->visibility() == QWindow::Minimized) window->showNormal();
+        window->raise();
+        window->requestActivate();
+        if (!file.isEmpty()) QMetaObject::invokeMethod(window, "openCharacterFile", Q_ARG(QVariant, QUrl::fromLocalFile(file)));
+    });
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("Grimoire", "Main");
 

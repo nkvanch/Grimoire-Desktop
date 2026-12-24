@@ -65,6 +65,7 @@ ColumnLayout {
             anchors.rightMargin: Theme.space14
             spacing: Theme.space6
             Rectangle {
+                visible: !page.tight   // the line under the name says what kind it is
                 Layout.preferredWidth: kindBadge.implicitWidth + 22
                 Layout.preferredHeight: 26
                 radius: Theme.radiusMd
@@ -73,15 +74,16 @@ ColumnLayout {
                 Text { textFormat: Text.PlainText; id: kindBadge; anchors.centerIn: parent; text: (page.typeIcons[page.editType] || "") + "  " + page.kindLabel; color: Theme.typeColor(page.editType); font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
             }
             ColumnLayout {
+                Layout.fillWidth: true
                 spacing: Theme.space2
                 Text {
                     textFormat: Text.PlainText
+                    Layout.fillWidth: true; elide: Text.ElideRight
                     text: (page.draft.name || "").trim().length > 0 ? page.draft.name.trim() : "New " + page.kindLabel
                     color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineLarge; font.weight: Font.DemiBold
                 }
-                Label { text: page.describeKind(page.editType); color: Theme.muted; font.pixelSize: Theme.fontBodyLarge }
+                Label { Layout.fillWidth: true; text: page.describeKind(page.editType); color: Theme.muted; font.pixelSize: Theme.fontBodyLarge }
             }
-            Item { Layout.fillWidth: true }
             Rectangle {
                 id: statusChip
                 readonly property int problems: page.preview.errors.length
@@ -97,7 +99,8 @@ ColumnLayout {
                     Rectangle { Layout.preferredWidth: 8; Layout.preferredHeight: 8; radius: Theme.radiusFull; color: statusChip.problems === 0 ? Theme.green : Theme.red }
                     Text {
                         textFormat: Text.PlainText
-                        text: statusChip.problems === 0 ? "No problems found" : statusChip.problems + (statusChip.problems === 1 ? " problem to fix" : " problems to fix")
+                        text: statusChip.problems === 0 ? (page.tight ? "No problems" : "No problems found")
+                              : statusChip.problems + (statusChip.problems === 1 ? " problem" : " problems") + (page.tight ? "" : " to fix")
                         color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody
                     }
                 }
@@ -170,7 +173,7 @@ ColumnLayout {
                         readonly property bool on: index === page.activeStep
                         readonly property string state: page.stepState(index)
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 34
+                        Layout.preferredHeight: Math.max(34, stepName.implicitHeight + 12)
                         radius: Theme.radiusLg
                         color: on ? Theme.surfaceHigh : (stepArea.containsMouse ? Qt.alpha(Theme.text, 0.03) : "transparent")
                         RowLayout {
@@ -190,7 +193,7 @@ ColumnLayout {
                                     font.family: Theme.fontUi; font.weight: Font.Bold; font.pixelSize: Theme.fontLabel
                                 }
                             }
-                            Text { textFormat: Text.PlainText; text: stepRow.modelData.label; color: stepRow.on ? Theme.text : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; Layout.fillWidth: true; elide: Text.ElideRight }
+                            Text { id: stepName; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 2; text: stepRow.modelData.label; color: stepRow.on ? Theme.text : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; Layout.fillWidth: true; elide: Text.ElideRight }
                         }
                         Tappable { id: stepArea; anchors.fill: parent; hoverEnabled: true; name: stepRow.modelData.label; checkable: true; checked: stepRow.on; onClicked: page.goStep(stepRow.index) }
                     }
@@ -385,12 +388,12 @@ ColumnLayout {
                 anchors.rightMargin: Theme.space14
                 spacing: Theme.space6
                 PushButton { text: "Back"; enabled: page.activeStep > 0; onClicked: page.goStep(page.activeStep - 1) }
-                Item { Layout.fillWidth: true }
                 Label {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
                     text: "Step " + (page.activeStep + 1) + " of " + page.steps.length + (page.currentStepLabel.length > 0 ? " \u00b7 " + page.currentStepLabel : "")
                     color: Theme.muted; font.pixelSize: Theme.fontBodyLarge
                 }
-                Item { Layout.fillWidth: true }
                 PushButton {
                     visible: !page.lastStep
                     text: "Next: " + (page.activeStep + 1 < page.steps.length ? page.steps[page.activeStep + 1].label : "")

@@ -23,7 +23,7 @@ C.Popup {
     function openDialog() { chosen = ({}); open() }
     background: Rectangle { color: Theme.surfaceHigh; radius: Theme.radius3xl; border.color: Theme.borderStrong; border.width: 1 }
     C.Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
-    contentItem: ColumnLayout {
+    contentItem: DialogBody {
         spacing: Theme.space6
         Text { textFormat: Text.PlainText; text: "Choose the hit dice to recover"; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold }
         Label { text: "You can recover " + character.play.hitDiceBudget + " hit dice. Chosen: " + allocDialog.used; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge }

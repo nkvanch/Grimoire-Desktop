@@ -304,7 +304,8 @@ std::vector<OrderedJson> dnd5eRulesetDocuments() {
         OrderedJson{{"default", true}, {"idSuffix", ""}, {"rules", OrderedJson{{"greatWeaponFighting", "reroll_1_2"}, {"fightMonstersRuleset", "dnd5e-2014"}}}};
     classic["facts"].update(bookClassFacts());
     revised["facts"] = OrderedJson{{"idSuffix", "_2024"},
-                                   {"rules", OrderedJson{{"exhaustionCostsSpeed", true},   // 5 ft of speed per level of exhaustion
+                                   {"rules", OrderedJson{{"concentrationDcStopsAt30", true},
+                                                         {"exhaustionCostsSpeed", true},   // 5 ft of speed per level of exhaustion
                                                          {"halfCastersRoundUp", true},   // when the table's rule for it is on
                                                          {"heroicInspirationForAll", true},
                                                          {"longRestRestoresAllHitDice", true},   // SRD 5.2.1; SRD 5.1 gives back half the level

@@ -36,6 +36,8 @@ std::string columnText(sqlite3_stmt* stmt, int column) {
     return text ? std::string(text, static_cast<size_t>(bytes)) : std::string();
 }
 
+constexpr int kLockWaitMs = 5000;   // a virus scanner or a backup program holds the file for a moment; without a wait every write in it fails at once
+
 } // namespace
 
 CharacterStore::CharacterStore(const std::string& path) : impl_(std::make_unique<Impl>()) {
@@ -44,6 +46,7 @@ CharacterStore::CharacterStore(const std::string& path) : impl_(std::make_unique
         sqlite3_close(impl_->db);
         throw std::runtime_error("Could not open the character database: " + message);
     }
+    sqlite3_busy_timeout(impl_->db, kLockWaitMs);
     char* error = nullptr;
     const char* schema = "PRAGMA journal_mode=WAL;"
                          "CREATE TABLE IF NOT EXISTS characters ("

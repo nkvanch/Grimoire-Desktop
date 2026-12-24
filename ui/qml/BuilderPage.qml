@@ -12,6 +12,7 @@ Item {
     id: page
     property var character                  // CharacterViewModel that makes and opens the new character
     property var campaigns                  // CampaignViewModel the new character can join a party of
+    readonly property bool narrow: width < 1180   // the steps and the summary give the step in the middle some of their room
     signal created()
     // "create and return" (C05/C06/C07/C08/C09): asks HomebrewPage to author a brand-new record of this type,
     // prefilled (e.g. a subrace's parent species already chosen); Main.qml wires this through to HomebrewPage and
@@ -145,7 +146,7 @@ Item {
 
         // ── the steps ────────────────────────────────────────────────────────────────────────────────────────────────────
         BuilderStepRail {
-            Layout.preferredWidth: 224
+            Layout.preferredWidth: page.narrow ? 190 : 224
             Layout.fillHeight: true
             builder: builder
         }
@@ -172,6 +173,7 @@ Item {
                       : builder.stepId === "background" ? "Choose a background"
                       : builder.stepId === "scores" ? "Set the ability scores"
                       : builder.currentStep.title
+                Layout.fillWidth: true; wrapMode: Text.Wrap
                 color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontDisplaySmall; font.weight: Font.DemiBold
             }
             Label {
@@ -333,7 +335,7 @@ Item {
 
         // ── the character as it stands ───────────────────────────────────────────────────────────────────────────────────
         BuilderSummary {
-            Layout.preferredWidth: 310
+            Layout.preferredWidth: page.narrow ? 232 : 310
             Layout.fillHeight: true
             builder: builder
         }

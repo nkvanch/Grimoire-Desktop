@@ -11,8 +11,8 @@ C.Popup {
     modal: true
     focus: true
     anchors.centerIn: C.Overlay.overlay
-    width: 920
-    height: 600
+    width: Math.min(920, (C.Overlay.overlay ? C.Overlay.overlay.width : 920) - 40)
+    height: Math.min(600, (C.Overlay.overlay ? C.Overlay.overlay.height : 600) - 40)
     padding: 0
     closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutside
 

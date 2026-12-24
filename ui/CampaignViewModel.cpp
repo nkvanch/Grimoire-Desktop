@@ -4,6 +4,7 @@
 #include "ui/ContentService.h"
 #include "ui/RulesetService.h"
 #include "core/app/CampaignContent.h"
+#include "ui/KeptFile.h"
 #include "ui/LiveSession.h"
 #include "ui/DeviceIdentity.h"
 #include "core/ruleset/dnd5e/live/SessionPrep.h"
@@ -74,20 +75,15 @@ void CampaignViewModel::load() {
         // unreadable: start empty, but put the file aside first. The next save writes this path, and would otherwise write over the only copy there is.
         book_ = CampaignBook();
         in.close();
-        QFile::remove(path + QStringLiteral(".damaged"));
-        QFile::rename(path, path + QStringLiteral(".damaged"));
-        message_ =
-            QStringLiteral("The campaigns file could not be read, so it was put aside as %1 and the list starts empty.").arg(path + QStringLiteral(".damaged"));
+        message_ = QStringLiteral("The campaigns file could not be read, so it was put aside as %1 and the list starts empty.").arg(keptfile::putAside(path));
     }
 }
 
 void CampaignViewModel::save() {
     const QString path = LiveSession::campaignsPath();
     if (path.isEmpty()) return;
-    QSaveFile out(path);   // put in place only when whole: a crash or a full disk in the middle leaves the file that was there
-    if (!out.open(QIODevice::WriteOnly)) return;
-    out.write(QByteArray::fromStdString(book_.toJson().dump(2)));
-    if (!out.commit()) message_ = QStringLiteral("Could not save the campaigns: %1").arg(out.errorString());
+    if (const QString why = keptfile::write(path, book_.toJson().dump(2)); !why.isEmpty())
+        message_ = QStringLiteral("Could not save the campaigns: %1").arg(why);
 }
 
 QVariantMap CampaignViewModel::activeCampaign() const {

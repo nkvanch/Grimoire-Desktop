@@ -82,68 +82,78 @@ ColumnLayout {
         }
     }
 
-    ColumnLayout {
-        objectName: "spellFilterBody"
+    // in a low window the filters scroll, so the spells beneath them keep some room
+    C.ScrollView {
+        id: filterScroll
         visible: SpellFilterMemory.open
         Layout.fillWidth: true
-        spacing: Theme.space4
-        Chips {
-            objectName: "spellClassChips"
-            visible: bar.facets.classes.length > 1
-            Layout.fillWidth: true
-            pills: true
-            options: bar.facets.classes
-            value: bar.classId
-            onPicked: id => SpellFilterMemory.classId = (SpellFilterMemory.classId === id ? "" : id)
-        }
-        Chips {
-            objectName: "spellLevelChips"
-            visible: bar.facets.levels.length > 1
-            Layout.fillWidth: true
-            multi: true
-            pills: true
-            options: bar.facets.levels.map(l => ({ id: l.value, label: l.label }))
-            value: bar.levels
-            onPicked: id => SpellFilterMemory.levels = bar.toggled(SpellFilterMemory.levels, id)
-        }
-        Chips {
-            objectName: "spellSchoolChips"
-            visible: bar.facets.schools.length > 1
-            Layout.fillWidth: true
-            multi: true
-            pills: true
-            options: bar.facets.schools
-            value: bar.schools
-            onPicked: id => SpellFilterMemory.schools = bar.toggled(SpellFilterMemory.schools, id)
-        }
-        Chips {
-            objectName: "spellTimeChips"
-            visible: bar.facets.castingTimes.length > 1
-            Layout.fillWidth: true
-            multi: true
-            pills: true
-            options: bar.facets.castingTimes
-            value: bar.castingTimes
-            onPicked: id => SpellFilterMemory.castingTimes = bar.toggled(SpellFilterMemory.castingTimes, id)
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Theme.space3
-            PushButton {
-                objectName: "spellConcentrationFilter"
-                implicitHeight: 28
-                text: bar.concentration === 1 ? "Concentration only" : (bar.concentration === 0 ? "No concentration" : "Concentration: any")
-                primary: bar.concentration >= 0
-                onClicked: SpellFilterMemory.concentration = bar.concentration === -1 ? 1 : (bar.concentration === 1 ? 0 : -1)
+        Layout.preferredHeight: Math.min(filterBody.implicitHeight, C.Overlay.overlay ? Math.max(120, C.Overlay.overlay.height - 380) : filterBody.implicitHeight)
+        contentWidth: availableWidth
+        clip: true
+        C.ScrollBar.horizontal.policy: C.ScrollBar.AlwaysOff
+        ColumnLayout {
+            id: filterBody
+            objectName: "spellFilterBody"
+            width: filterScroll.availableWidth
+            spacing: Theme.space4
+            Chips {
+                objectName: "spellClassChips"
+                visible: bar.facets.classes.length > 1
+                Layout.fillWidth: true
+                pills: true
+                options: bar.facets.classes
+                value: bar.classId
+                onPicked: id => SpellFilterMemory.classId = (SpellFilterMemory.classId === id ? "" : id)
             }
-            PushButton {
-                objectName: "spellRitualFilter"
-                implicitHeight: 28
-                text: bar.ritual === 1 ? "Rituals only" : (bar.ritual === 0 ? "No rituals" : "Ritual: any")
-                primary: bar.ritual >= 0
-                onClicked: SpellFilterMemory.ritual = bar.ritual === -1 ? 1 : (bar.ritual === 1 ? 0 : -1)
+            Chips {
+                objectName: "spellLevelChips"
+                visible: bar.facets.levels.length > 1
+                Layout.fillWidth: true
+                multi: true
+                pills: true
+                options: bar.facets.levels.map(l => ({ id: l.value, label: l.label }))
+                value: bar.levels
+                onPicked: id => SpellFilterMemory.levels = bar.toggled(SpellFilterMemory.levels, id)
             }
-            Item { Layout.fillWidth: true }
+            Chips {
+                objectName: "spellSchoolChips"
+                visible: bar.facets.schools.length > 1
+                Layout.fillWidth: true
+                multi: true
+                pills: true
+                options: bar.facets.schools
+                value: bar.schools
+                onPicked: id => SpellFilterMemory.schools = bar.toggled(SpellFilterMemory.schools, id)
+            }
+            Chips {
+                objectName: "spellTimeChips"
+                visible: bar.facets.castingTimes.length > 1
+                Layout.fillWidth: true
+                multi: true
+                pills: true
+                options: bar.facets.castingTimes
+                value: bar.castingTimes
+                onPicked: id => SpellFilterMemory.castingTimes = bar.toggled(SpellFilterMemory.castingTimes, id)
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.space3
+                PushButton {
+                    objectName: "spellConcentrationFilter"
+                    implicitHeight: 28
+                    text: bar.concentration === 1 ? "Concentration only" : (bar.concentration === 0 ? "No concentration" : "Concentration: any")
+                    primary: bar.concentration >= 0
+                    onClicked: SpellFilterMemory.concentration = bar.concentration === -1 ? 1 : (bar.concentration === 1 ? 0 : -1)
+                }
+                PushButton {
+                    objectName: "spellRitualFilter"
+                    implicitHeight: 28
+                    text: bar.ritual === 1 ? "Rituals only" : (bar.ritual === 0 ? "No rituals" : "Ritual: any")
+                    primary: bar.ritual >= 0
+                    onClicked: SpellFilterMemory.ritual = bar.ritual === -1 ? 1 : (bar.ritual === 1 ? 0 : -1)
+                }
+                Item { Layout.fillWidth: true }
+            }
         }
     }
 }
