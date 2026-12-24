@@ -94,7 +94,9 @@ TEST_CASE("a breathing monster's ability is marked used, and comes back by the t
     }
     CHECK(restored);
     CHECK(kept);
-    CHECK(enc->rollRecharge(id, QStringLiteral("Fire Breath")).contains(QStringLiteral("ready")) == !abilities().at(0).toMap().value("spent").toBool());
+    // the state is read before the roll: the roll can change it
+    const bool wasReady = !abilities().at(0).toMap().value("spent").toBool();
+    CHECK(enc->rollRecharge(id, QStringLiteral("Fire Breath")).contains(QStringLiteral("ready")) == wasReady);
     enc->clearEncounter();
 }
 
