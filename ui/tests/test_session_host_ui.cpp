@@ -1032,6 +1032,11 @@ std::vector<std::string> pokingOutOf(QQuickItem* panel) {
 }   // namespace
 
 TEST_CASE("the room panel keeps every line inside itself, whatever the window size and whichever part of it is showing", "[app][session][layout]") {
+    // a computer with a virtual network beside its own: the panel then offers the networks by name, and these names are longer than a narrow panel
+    struct Networks {
+        Networks() { SessionService::instance().setAddressesForTests(QStringLiteral("Ethernet=10.1.0.4,vEthernet (Default Switch)=172.28.112.1")); }
+        ~Networks() { SessionService::instance().setAddressesForTests(QString()); }
+    } networks;
     for (const QSize size : {QSize(1500, 1000), QSize(1100, 800), QSize(900, 700)}) {
         INFO("window " << size.width() << " x " << size.height());
         App app(QUrl(), QStringLiteral("live"));
@@ -1043,6 +1048,7 @@ TEST_CASE("the room panel keeps every line inside itself, whatever the window si
         QQuickItem* panel = roomLabel->parentItem()->parentItem()->parentItem();   // Label -> row -> column -> the panel's frame
         REQUIRE(panel->width() > 100);
 
+        REQUIRE(app.shown(QStringLiteral("roomNetwork")));
         const auto stray = pokingOutOf(panel);
         for (const auto& s : stray) WARN("hosting, before a room is open: " << s);
         CHECK(stray.empty());
