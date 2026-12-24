@@ -199,6 +199,17 @@ TEST_CASE("a restored campaign never overwrites a different campaign that has th
     CHECK(fromBackup == 1);
     CHECK(mine.activeId == a);
 
+    // nor is the backup itself restored twice, though its first campaign now has another id here
+    CHECK(mine.merge(theirs) == 0);
+
+    // a campaign that changed since the backup gets its copy beside it, told apart by its name
+    CampaignBook changed = theirs;
+    changed.campaigns[0].notes = "Written after the backup";
+    CHECK(changed.merge(theirs) == 1);
+    CHECK(changed.campaigns.back().name == "From the backup (copy)");
+    CHECK(changed.campaigns.back().notes.empty());
+    CHECK(changed.merge(theirs) == 0);
+
     // the same campaign restored again is not added twice
     CampaignBook again = mine;
     CHECK(again.merge(mine) == 0);

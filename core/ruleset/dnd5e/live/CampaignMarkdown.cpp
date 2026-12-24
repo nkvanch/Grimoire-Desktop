@@ -2,8 +2,7 @@
 #include "core/ruleset/dnd5e/live/Campaign.h"
 
 #include <algorithm>
-#include <chrono>
-#include <cstdio>
+#include <ctime>
 #include <map>
 #include <set>
 #include <sstream>
@@ -214,10 +213,15 @@ std::string withWrittenLinks(const std::string& text, const Campaign& c, const S
 
 std::string dayOf(int64_t seconds) {
     if (seconds <= 0) return {};
-    const std::chrono::year_month_day day{std::chrono::floor<std::chrono::days>(std::chrono::sys_seconds{std::chrono::seconds{seconds}})};
+    const std::time_t at = seconds;
+    std::tm day{};   // the person's own day, as the app shows it
+#ifdef _WIN32
+    if (localtime_s(&day, &at) != 0) return {};
+#else
+    if (!localtime_r(&at, &day)) return {};
+#endif
     char out[40];
-    std::snprintf(out, sizeof out, "%04d-%02u-%02u", static_cast<int>(day.year()), static_cast<unsigned>(day.month()), static_cast<unsigned>(day.day()));
-    return out;
+    return std::strftime(out, sizeof out, "%Y-%m-%d", &day) ? out : "";
 }
 
 std::string pageFile(const CampaignPage& p, const Campaign& c, const Stems& stems) {

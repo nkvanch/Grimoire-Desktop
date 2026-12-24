@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <ctime>
 
 using namespace grimoire;
 
@@ -279,7 +280,14 @@ TEST_CASE("a campaign written as Markdown files reads back as the same pages", "
     book.addPage(camp, "place", "Harun-Va", 1);
     book.addPage(camp, "note", "What: now?", 1);
     book.addQuest(camp, "Find Selka", 1);
-    book.addSessionLogEntry(camp, "note", "Met Selka.", 1);
+    // just before and just after midnight here: one of them is another day in Greenwich, wherever this runs
+    auto at = [](int day, int hour) {
+        std::tm t{};
+        t.tm_year = 126, t.tm_mon = 11, t.tm_mday = day, t.tm_hour = hour, t.tm_min = 30, t.tm_isdst = -1;
+        return static_cast<int64_t>(std::mktime(&t));
+    };
+    book.addSessionLogEntry(camp, "note", "Met Selka.", at(23, 23));
+    book.addSessionLogEntry(camp, "note", "Left.", at(24, 0));
 
     const auto files = campaignMarkdownFiles(*book.find(camp));
     auto fileNamed = [&](const std::string& name) -> std::string {
@@ -294,7 +302,7 @@ TEST_CASE("a campaign written as Markdown files reads back as the same pages", "
     CHECK(text.find("See [[Harun-Va|the city]].") != std::string::npos);
     CHECK(fileNamed("What- now-.md") != "missing");   // no character a file name cannot hold
     CHECK(fileNamed("Quests.md").find("[[Selka]]") != std::string::npos);
-    CHECK(fileNamed("Session log.md").find("[[Selka]]") != std::string::npos);
+    CHECK(fileNamed("Session log.md") == "- 2026-12-23: Met [[Selka]].\n- 2026-12-24: Left.\n");
 
     const auto back = pagesFromMarkdown(text, 0, "Selka");
     REQUIRE(back.size() == 1);

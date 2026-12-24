@@ -47,6 +47,16 @@ int CampaignBook::merge(const CampaignBook& incoming) {
     for (Campaign c : incoming.campaigns) {
         const Campaign* mine = find(c.id);
         if (mine && asJson(*mine) == asJson(c)) continue;   // already here as it is
+        if (mine) {
+            // a changed one keeps its place: the backup's goes beside it, told apart by its name, and once however often the backup is restored
+            static const std::string mark = " (copy)";
+            if (mine->name == c.name && !c.name.ends_with(mark)) c.name += mark;
+            const bool restoredBefore = std::any_of(campaigns.begin(), campaigns.end(), [&](const Campaign& kept) {
+                c.id = kept.id;
+                return asJson(kept) == asJson(c);
+            });
+            if (restoredBefore) continue;
+        }
         if (mine || c.id.empty()) {
             do c.id = "camp" + std::to_string(next_++);
             while (taken(c.id));
