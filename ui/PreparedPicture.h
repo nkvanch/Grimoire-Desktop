@@ -2,6 +2,7 @@
 
 #include "core/io/CharacterDocument.h"   // OrderedJson
 
+#include <QImage>
 #include <QString>
 
 // A picture a person picks for a record or a character (photos plan): kept inside the record as data: URIs, in two sizes.
@@ -20,6 +21,10 @@ struct PreparedPicture {
 };
 
 PreparedPicture preparePicture(const QString& path);
+
+// The picture in a file, turned as the camera held it and no larger than `maxSide` on its long side; a null image when it cannot be read, and
+// `error` says why.
+QImage readPicture(const QString& path, int maxSide, QString& error);
 
 // a record's picture member, only when it really is a picture (a data:image/ URI); anything else (a pack or phone record carrying junk) is no picture
 QString pictureIn(const grimoire::OrderedJson& record, const char* key);

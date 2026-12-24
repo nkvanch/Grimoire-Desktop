@@ -7,6 +7,7 @@
 #include "ui/SessionService.h"
 #include "ui/WheelScroll.h"
 
+#include "ui/CampaignPagesModel.h"
 #include "ui/CampaignViewModel.h"
 #include "ui/ContentService.h"
 #include "ui/EncounterViewModel.h"
@@ -227,6 +228,11 @@ void fillCampaign(App& app) {
     c->addQuest(id, QStringLiteral("Bring Selka back to the port before the last ferry leaves"));
     const QVariantList monsters{QVariantMap{{"monsterId", "goblin"}, {"ruleset", "5e"}, {"name", "Goblin"}, {"count", 2}, {"wave", ""}}};
     c->prepareEncounter(id, QStringLiteral("Ambush at the bridge"), QString(), monsters, {});
+    CampaignPagesModel* p = c->pages();
+    const QString selka = p->add(QStringLiteral("person"), QStringLiteral("Selka"));
+    p->setText(p->add(QStringLiteral("place"), QStringLiteral("The port")), QStringLiteral("Selka watches it. | a | b |"));
+    p->setForPlayers(selka, QStringLiteral("Watches the gate."));
+    p->refresh();
     pump(200);
 }
 
@@ -330,6 +336,43 @@ SURVEY("campaigns") {
         [&] {
             go(app, "navCampaigns");
             if (app.shown(QStringLiteral("campaignBack"))) app.click(QStringLiteral("campaignBack"));
+        },
+        [&] { return app.wait(QStringLiteral("campaignsPage")); });
+}
+SURVEY("campaign pages") {
+    App app(wizard());
+    fillCampaign(app);
+    Survey s(app, QStringLiteral("campaign-pages"));
+    const auto pages = [&] {
+        go(app, "navCampaigns");
+        if (!app.shown(QStringLiteral("campaignPagesView")) && !app.shown(QStringLiteral("openPages"))) app.click(QStringLiteral("campaignBack"));
+        if (!app.shown(QStringLiteral("campaignPagesView"))) app.click(QStringLiteral("openPages"));
+        pump(100);
+    };
+    s.explore(QStringLiteral("Pages"), pages, [&] { return app.wait(QStringLiteral("campaignsPage")); });
+    s.explore(
+        QStringLiteral("Page being written"),
+        [&] {
+            pages();
+            if (app.shown(QStringLiteral("pageEdit"))) app.click(QStringLiteral("pageEdit"));
+        },
+        [&] { return app.wait(QStringLiteral("campaignsPage")); });
+}
+SURVEY("campaign board") {
+    App app(wizard());
+    fillCampaign(app);
+    CampaignPagesModel* p = campaignsOf(app)->pages();
+    Survey s(app, QStringLiteral("campaign-board"));
+    bool filled = false;
+    s.explore(
+        QStringLiteral("Board"),
+        [&] {
+            go(app, "navCampaigns");
+            if (app.shown(QStringLiteral("openBoard"))) app.click(QStringLiteral("openBoard"));
+            if (!filled)
+                for (const char* kind : {"note", "party", "fight", "quests", "log"}) p->addWindow(QString::fromLatin1(kind), QString(), 0, 0);
+            filled = true;
+            pump(150);
         },
         [&] { return app.wait(QStringLiteral("campaignsPage")); });
 }

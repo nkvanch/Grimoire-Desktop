@@ -1,5 +1,7 @@
 #include "ui/CampaignViewModel.h"
 #include "core/io/JsonMembers.h"
+#include "ui/CampaignPagesModel.h"
+#include "ui/CampaignPictures.h"
 
 #include "ui/ContentService.h"
 #include "ui/RulesetService.h"
@@ -45,7 +47,7 @@ QVariantMap toMap(const OrderedJson& json) { return QJsonDocument::fromJson(QByt
 
 } // namespace
 
-CampaignViewModel::CampaignViewModel(QObject* parent) : QObject(parent) {
+CampaignViewModel::CampaignViewModel(QObject* parent) : QObject(parent), pages_(new CampaignPagesModel(*this)) {
     connect(this, &CampaignViewModel::changed, this, &CampaignViewModel::textsChanged);
     try {
         const QString override = qEnvironmentVariable("GRIMOIRE_CHARACTER_DB");
@@ -103,6 +105,16 @@ QVariantMap CampaignViewModel::activeCampaign() const {
 }
 
 grimoire::OrderedJson CampaignViewModel::bookJson() const { return book_.toJson(); }
+
+grimoire::OrderedJson CampaignViewModel::bookJsonWithPictures() const {
+    QStringList names;
+    for (const auto& c : book_.campaigns)
+        for (const auto& p : c.pages)
+            if (!p.picture.empty()) names << qs(p.picture);
+    OrderedJson out = bookJson();
+    if (OrderedJson pictures = campaignpictures::toJson(names); !pictures.empty()) out["pictures"] = pictures;
+    return out;
+}
 
 namespace {
 std::vector<grimoire::FightMonster> fightMonstersFrom(const QVariantList& rows) {
@@ -225,9 +237,11 @@ QString CampaignViewModel::exportEncounter(const QString& campaignId, const QStr
 }
 
 int CampaignViewModel::mergeBook(const grimoire::OrderedJson& book) {
+    campaignpictures::restore(memberOrNull(book, "pictures"));
     const int count = book_.merge(CampaignBook::fromJson(book));
     save();
     rebuild();
+    emit pages_->boardChanged();   // the same windows, which may stand elsewhere now
     return count;
 }
 
@@ -365,9 +379,13 @@ QString CampaignViewModel::createCampaign(const QString& name) {
 }
 
 void CampaignViewModel::deleteCampaign(const QString& id) {
+    std::vector<std::string> pictures;
+    if (const Campaign* c = book_.find(id.toStdString()))
+        for (const auto& p : c->pages) pictures.push_back(p.picture);
     if (book_.remove(id.toStdString())) {
         if (selectedId_ == id) selectedId_.clear();
         save();
+        for (const auto& name : pictures) pages_->forgetPicture(name);
         rebuild();
     }
 }

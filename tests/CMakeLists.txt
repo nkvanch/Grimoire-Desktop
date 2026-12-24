@@ -137,6 +137,8 @@ add_executable(grimoire_tests
     test_session_faults.cpp
     test_session_secrets.cpp
     test_monster_visibility.cpp
+    test_table_view.cpp
+    test_campaign_pages.cpp
     test_form_views.cpp
     test_acceptance_invented_game.cpp
     test_theme_contrast.cpp

@@ -12,6 +12,8 @@ Item {
     property var campaigns                                   // the window's campaign book (CampaignViewModel)
     readonly property var roomCampaigns: roomTools.campaignsBackend   // for tests
     EncounterViewModel { id: enc }
+    property alias fight: enc          // for the campaign's board
+    property var table: null           // the TableScreen
     AddCustomFeatureDialog { id: rulingDialog; ruling: true; character: enc }
     // the character this device plays when joining someone else's room (G21 part 2a) -- a backend with no other
     // context needed, independent of whatever character happens to be open elsewhere in the app
@@ -190,6 +192,7 @@ Item {
                 PushButton { text: page.narrow ? "Add" : "Add combatants"; onClicked: addDialog.openDialog() }
                 PushButton { text: page.narrow ? "Initiative" : "Roll initiative"; enabled: enc.combatants.length > 0; onClicked: enc.rollInitiative(page.started) }
                 PushButton { text: "Secret roll"; onClicked: hiddenDialog.openDialog() }
+                PushButton { objectName: "liveTable"; text: page.table && page.table.visible ? (page.narrow ? "Close table" : "Close table screen") : (page.narrow ? "Table" : "Table screen"); onClicked: page.table.visible ? page.table.close() : page.table.start() }
                 PushButton {
                     objectName: "dmRulingButton"
                     text: "DM ruling"

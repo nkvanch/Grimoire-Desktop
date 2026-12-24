@@ -18,6 +18,8 @@ C.Popup {
 
     // the character the spell would be added to (a CharacterViewModel), or null
     property var character: null
+    // the pages, quests and logs of the campaigns kept here (a CampaignPagesModel), or null
+    property var campaigns: null
     readonly property bool hasCharacter: character !== null && character.loaded
     readonly property string ruleset: hasCharacter && character.rulesetId.length > 0 ? character.rulesetId : Rulesets.defaultId()
     // "" is everything; Tab walks through the kinds
@@ -30,7 +32,7 @@ C.Popup {
     readonly property var scopes: [
         { id: "", label: "Everything" }, { id: "spells", label: "Spells" }, { id: "items", label: "Items" },
         { id: "monsters", label: "Monsters" }, { id: "feats", label: "Feats" }, { id: "conditions", label: "Conditions" }, { id: "rules", label: "Rules" },
-        { id: "characters", label: "Characters" }, { id: "actions", label: "Actions" }
+        { id: "characters", label: "Characters" }, { id: "campaign", label: "Campaigns" }, { id: "actions", label: "Actions" }
     ]
     readonly property string scopeLabel: { for (const s of scopes) if (s.id === scope) return s.label; return "Everything" }
     readonly property var picked: current >= 0 && current < results.length ? results[current] : null
@@ -42,6 +44,7 @@ C.Popup {
                       sections: picked.note.length > 0 ? [{ heading: "", text: picked.note }] : [], facts: [], abilities: [], tags: [], source: "" })
         }
         if (picked.category === "actions") return lib.detailFor("spells", ruleset, picked.spellId)
+        if (picked.category === "campaign") return campaigns.searchDetail(picked)
         return lib.detailFor(picked.category, ruleset, picked.id)
     }
 
@@ -49,6 +52,7 @@ C.Popup {
     signal openInLibrary(string category, string ruleset, string id, string name)
     // asked to make a kept character the open one, or to cast one of the open character's spells
     signal openCharacter(string id)
+    signal openInCampaign(string campaignId, string kind, string id)
     signal castSpell(var card)
 
     LibraryViewModel { id: lib }
@@ -56,7 +60,7 @@ C.Popup {
     function refresh() {
         const q = field.text
         const everything = scope === ""
-        const kinds = scope === "characters" || scope === "actions" ? "-" : scope
+        const kinds = scope === "characters" || scope === "campaign" || scope === "actions" ? "-" : scope
         const found = lib.search(q, kinds, ruleset, everything ? 5 : 40)
         // the characters kept here, by name or by a spell they know
         if (character !== null && (everything || scope === "characters")) {
@@ -66,6 +70,11 @@ C.Popup {
                              rows: people.slice(0, everything ? 4 : 40).map(c => ({ category: "characters", id: c.id, name: c.name, a: "Lv " + c.level,
                                     b: c.note.length > 0 ? c.note : c.summary, summary: c.summary, note: c.note, current: c.current, source: "", homebrew: false })) })
             }
+        }
+        // what the campaigns hold: pages, quests, the session log, fights and notes
+        if (campaigns !== null && (everything || scope === "campaign")) {
+            const hits = campaigns.search(q)
+            if (hits.length > 0) found.push({ category: "campaign", label: "Your campaigns", total: hits.length, rows: hits.slice(0, everything ? 5 : 40) })
         }
         // casting a spell the open character has
         if (hasCharacter && (everything || scope === "actions") && q.trim().length > 0) {
@@ -119,6 +128,7 @@ C.Popup {
         if (!picked) return
         if (picked.category === "characters") { if (!picked.current) openCharacter(picked.id); close(); return }
         if (picked.category === "actions") { castSpell(picked.card); close(); return }
+        if (picked.category === "campaign") { openInCampaign(picked.campaignId, picked.kind, picked.id); close(); return }
         showInLibrary()
     }
     function showInLibrary() {
@@ -165,7 +175,7 @@ C.Popup {
             FieldInput {
                 id: field
                 Layout.fillWidth: true
-                placeholderText: "Search spells, items, monsters, feats and rules"
+                placeholderText: "Search spells, items, monsters, rules and your campaigns"
                 placeholderTextColor: Theme.dim
                 color: Theme.text
                 font.pixelSize: Theme.fontTitle
@@ -263,7 +273,7 @@ C.Popup {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: 0
-                RecordDetail { Layout.fillWidth: true; Layout.fillHeight: true; detail: root.detail }
+                RecordDetail { Layout.fillWidth: true; Layout.fillHeight: true; detail: root.detail; copyOffered: false }
                 Label {
                     visible: root.status.length > 0
                     Layout.fillWidth: true
@@ -298,7 +308,13 @@ C.Popup {
                         primary: true
                         onClicked: root.addSelected()
                     }
-                    PushButton { visible: root.picked !== null && root.picked.category !== "characters"; text: "Open in Library"; onClicked: root.showInLibrary() }
+                    PushButton {
+                        visible: root.picked !== null && root.picked.category === "campaign"
+                        text: "Open"
+                        primary: true
+                        onClicked: root.openSelected()
+                    }
+                    PushButton { visible: root.picked !== null && root.picked.category !== "characters" && root.picked.category !== "campaign"; text: "Open in Library"; onClicked: root.showInLibrary() }
                 }
             }
         }

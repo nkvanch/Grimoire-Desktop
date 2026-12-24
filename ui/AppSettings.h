@@ -1,4 +1,5 @@
 #pragma once
+#include <QColor>
 #include <QObject>
 #include <QString>
 
@@ -23,6 +24,8 @@ public:
     void setPaletteTrial(bool on);
     QString palettePick() const;
     void setPalettePick(const QString& id);
+    // a link inside Markdown is drawn in the application palette's link colour, whatever the Text's own linkColor says
+    Q_INVOKABLE static void setLinkColour(const QColor& colour);
 
 signals:
     void changed();

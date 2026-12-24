@@ -9,6 +9,7 @@ ColumnLayout {
     property string text: ""
     property string placeholder: ""
     property bool multiline: false
+    property int areaHeight: 110        // of a multiline one
     signal edited(string value)
     spacing: Theme.space3
 
@@ -56,7 +57,7 @@ ColumnLayout {
     Rectangle {
         visible: root.multiline
         Layout.fillWidth: true
-        Layout.preferredHeight: 110
+        Layout.preferredHeight: root.areaHeight
         color: Theme.field
         radius: Theme.radiusLg
         border.color: area.activeFocus ? Theme.gold : Theme.border

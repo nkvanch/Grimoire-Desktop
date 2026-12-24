@@ -29,6 +29,10 @@ Item {
         defaultSuffix: "grimoire-prep"
         onAccepted: { const why = campaigns.exportPrep(page.current.id, page.prepView, selectedFile); page.prepNote = why.length > 0 ? why : "Exported. The file is not encrypted: blocked keeps it out of sight in the app, it is not a safe." }
     }
+    property string pagesNote: ""       // what came of an import or an export
+    onViewChanged: pagesNote = ""
+    ImportPagesDialog { id: importPages; pages: campaigns.pages; onDone: message => page.pagesNote = message }
+    FolderDialog { id: exportPagesDialog; title: "Where to write the campaign's folder"; onAccepted: page.pagesNote = campaigns.pages.exportMarkdown(selectedFolder).message }
     FileDialog {
         id: exportFightDialog
         property string encounterId: ""
@@ -47,6 +51,22 @@ Item {
 
     readonly property var current: campaigns.selected
     readonly property bool has: !!current.id
+
+    // the pages and the board are shown in place of the campaign's cards ("" shows those)
+    property string view: ""
+    property var table: null           // the TableScreen
+    property var fight: null           // the Live play page's fight, for the board
+    onHasChanged: if (!has) view = ""
+    // something of a campaign, found by the quick search or named on a page
+    function openHit(campaignId, kind, id) {
+        if (campaigns.selectedId !== campaignId) { pagesView.leave(); campaigns.selectedId = campaignId }
+        if (kind === "page") { view = "pages"; pagesView.show(id); return }
+        pagesView.leave()
+        view = ""
+        const card = ({ quest: questsCard, log: logCard, fight: fightsCard, about: aboutField, notes: notesField })[kind]
+        if (card) Qt.callLater(() => { const f = detailScroll.contentItem; f.contentY = Math.max(0, Math.min(card.y - Theme.space6, f.contentHeight - f.height)) })
+    }
+    function openPage(id) { openHit(current.id, "page", id) }
     // the room that is open, and whether this campaign is the one it plays by
     readonly property bool roomLinked: has && RoomService.running && RoomService.campaign.campaignId === current.id
     property string roomNote: ""
@@ -89,7 +109,63 @@ Item {
             }
         }
 
+        // ── the pages and the board ─────────────────────────────────────────────────────────────────────────────────────
+        ColumnLayout {
+            visible: page.has && page.view !== ""
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
+            Flow {
+                Layout.fillWidth: true
+                Layout.margins: Theme.space6
+                Layout.leftMargin: Theme.space14
+                Layout.rightMargin: Theme.space14
+                spacing: Theme.space4
+                PushButton { implicitHeight: 38; objectName: "campaignBack"; text: "‹ " + (page.current.name || ""); onClicked: { pagesView.leave(); page.view = "" } }
+                Chips {
+                    objectName: "campaignView"
+                    width: 200
+                    label: "Show"
+                    value: page.view
+                    options: [{ id: "pages", label: "Pages" }, { id: "board", label: "Board" }]
+                    onPicked: id => { pagesView.leave(); page.view = id }
+                }
+                PushButton { implicitHeight: 38; objectName: "newPage"; visible: page.view === "pages"; text: "New page"; onClicked: pagesView.addPage() }
+                PushButton { implicitHeight: 38; objectName: "importPagesButton"; visible: page.view === "pages"; text: "Import…"; onClicked: { pagesView.leave(); importPages.choose() } }
+                PushButton { implicitHeight: 38; objectName: "exportPagesButton"; visible: page.view === "pages"; text: "Export…"; onClicked: { pagesView.leave(); exportPagesDialog.open() } }
+                PushButton { implicitHeight: 38; objectName: "boardAddPage"; visible: page.view === "board"; text: "Page…"; onClicked: board.pickPage() }
+                Repeater {
+                    model: page.view === "board" ? [{ id: "note", label: "Note" }, { id: "party", label: "Party" }, { id: "fight", label: "Turn order" }, { id: "quests", label: "Quests" }, { id: "log", label: "Session log" }] : []
+                    delegate: PushButton { implicitHeight: 38; required property var modelData; objectName: "boardAdd_" + modelData.id; text: modelData.label; onClicked: board.put(modelData.id, "") }
+                }
+                TableControls { table: page.table; buttonHeight: 38 }
+            }
+            Label { visible: page.pagesNote.length > 0; objectName: "pagesNote"; Layout.leftMargin: Theme.space14; Layout.rightMargin: Theme.space14; Layout.bottomMargin: Theme.space5; Layout.fillWidth: true; text: page.pagesNote; color: Theme.gold; wrapMode: Text.Wrap; elide: Text.ElideNone }
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+            CampaignPagesView {
+                id: pagesView
+                visible: page.view === "pages"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                pages: campaigns.pages
+                table: page.table
+                onOpenHit: (kind, id) => page.openHit(page.current.id, kind, id)
+                onPutOnBoard: id => { page.view = "board"; Qt.callLater(() => board.put("page", id)) }
+            }
+            CampaignBoard {
+                id: board
+                visible: page.view === "board"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                campaigns: page.viewModel
+                table: page.table
+                fight: page.fight
+                onOpenPage: id => page.openPage(id)
+            }
+        }
+
         RowLayout {
+            visible: !page.has || page.view === ""
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 0
@@ -201,6 +277,15 @@ Item {
                         }
                         PushButton { text: "Delete"; onClicked: deleteDialog.open() }
                     }
+                    Flow {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.space16
+                        Layout.rightMargin: Theme.space16
+                        spacing: Theme.space4
+                        PushButton { objectName: "openPages"; text: campaigns.pages.pages.length > 0 ? "Pages (" + campaigns.pages.pages.length + ")" : "Pages"; onClicked: page.view = "pages" }
+                        PushButton { objectName: "openBoard"; text: "Board"; onClicked: page.view = "board" }
+                        TableControls { table: page.table }
+                    }
                     RowLayout {
                         objectName: "campaignPrep"
                         Layout.leftMargin: Theme.space16
@@ -237,6 +322,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.leftMargin: Theme.space16
                         Layout.rightMargin: Theme.space16
+                        id: aboutField
                         objectName: "campaignDescription"
                         label: "About this campaign"
                         multiline: true
@@ -244,6 +330,7 @@ Item {
                         text: campaigns.selectedDescription
                         onEdited: v => campaigns.setDescription(page.current.id, v)
                     }
+                    PageLinks { Layout.fillWidth: true; Layout.leftMargin: Theme.space16; Layout.rightMargin: Theme.space16; pages: campaigns.pages; words: campaigns.selectedDescription; onOpened: id => page.openPage(id) }
 
                     // the campaign's own rules, saved with it (G23) -- the exact shape RoomTools.qml's Campaign tab
                     // already sends to a room, so linking this campaign to a room (above) now sends what is saved here
@@ -423,6 +510,7 @@ Item {
 
                     // the fights
                     Rectangle {
+                        id: fightsCard
                         Layout.fillWidth: true
                         Layout.leftMargin: Theme.space16
                         Layout.rightMargin: Theme.space16
@@ -537,6 +625,7 @@ Item {
 
                     // quests (G23): small, structured goals -- separate from the free-text session notes below
                     Rectangle {
+                        id: questsCard
                         Layout.fillWidth: true
                         Layout.leftMargin: Theme.space16
                         Layout.rightMargin: Theme.space16
@@ -592,7 +681,7 @@ Item {
                                             columns: quest.width < 560 ? 2 : 3
                                             columnSpacing: Theme.space4
                                             rowSpacing: Theme.space3
-                                            Text { Layout.columnSpan: quest.width < 560 ? 2 : 1; textFormat: Text.PlainText; Layout.fillWidth: true; text: quest.modelData.title; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; wrapMode: Text.Wrap }
+                                            LinkText { Layout.columnSpan: quest.width < 560 ? 2 : 1; objectName: "questTitle"; Layout.fillWidth: true; pages: campaigns.pages; words: quest.modelData.title; font.weight: Font.Medium; wrapMode: Text.Wrap; onOpened: id => page.openPage(id) }
                                             Chips {
                                                 value: quest.modelData.status
                                                 options: [{ id: "active", label: "Active" }, { id: "completed", label: "Completed" }, { id: "abandoned", label: "Abandoned" }]
@@ -617,6 +706,7 @@ Item {
                                             background: null
                                             onEditingFinished: campaigns.updateQuest(page.current.id, quest.modelData.id, quest.modelData.title, quest.modelData.status, text)
                                         }
+                                        PageLinks { id: questLinks; Layout.fillWidth: true; pages: campaigns.pages; words: quest.modelData.notes; onOpened: id => page.openPage(id) }
                                     }
                                 }
                             }
@@ -626,6 +716,7 @@ Item {
 
                     // session log (G23): one discrete, timestamped entry at a time -- separate from the free-text notes below
                     Rectangle {
+                        id: logCard
                         Layout.fillWidth: true
                         Layout.leftMargin: Theme.space16
                         Layout.rightMargin: Theme.space16
@@ -680,7 +771,7 @@ Item {
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: 0
-                                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: entry.modelData.text; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap }
+                                            LinkText { objectName: "logText"; Layout.fillWidth: true; pages: campaigns.pages; words: entry.modelData.text; font.pixelSize: Theme.fontBodyLarge; onOpened: id => page.openPage(id) }
                                             Text { textFormat: Text.PlainText; text: entry.modelData.at; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel }
                                         }
                                         PushButton {
@@ -704,7 +795,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.leftMargin: Theme.space16
                         Layout.rightMargin: Theme.space16
-                        Layout.bottomMargin: Theme.space16
+                        id: notesField
                         objectName: "campaignNotes"
                         label: "Session notes"
                         multiline: true
@@ -712,6 +803,8 @@ Item {
                         text: campaigns.selectedNotes
                         onEdited: v => campaigns.setNotes(page.current.id, v)
                     }
+                    PageLinks { Layout.fillWidth: true; Layout.leftMargin: Theme.space16; Layout.rightMargin: Theme.space16; pages: campaigns.pages; words: campaigns.selectedNotes; onOpened: id => page.openPage(id) }
+                    Item { Layout.preferredHeight: Theme.space8 }
                 }
 
                 // nothing picked
@@ -821,7 +914,7 @@ Item {
         contentItem: ColumnLayout {
             spacing: Theme.space7
             Text { textFormat: Text.PlainText; text: "Delete this campaign?"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineSmall; font.weight: Font.DemiBold }
-            Label { Layout.fillWidth: true; text: "Its notes and the fights put aside in it go with it. The characters themselves are not touched."; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap; elide: Text.ElideNone }
+            Label { Layout.fillWidth: true; text: "Its pages, its notes and the fights put aside in it go with it. The characters themselves are not touched."; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap; elide: Text.ElideNone }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.space4

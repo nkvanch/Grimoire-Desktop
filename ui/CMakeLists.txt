@@ -54,8 +54,14 @@ set(GRIMOIRE_UI_SOURCES
     PreparedPicture.h
     EncounterViewModel.cpp
     EncounterViewModel.h
+    CampaignPagesModel.cpp
+    CampaignPagesModel.h
+    CampaignPictures.cpp
+    CampaignPictures.h
     CampaignViewModel.cpp
     CampaignViewModel.h
+    TableScreenModel.cpp
+    TableScreenModel.h
     LiveSession.cpp
     LiveSession.h
     KeptFile.cpp
@@ -201,6 +207,14 @@ set(GRIMOIRE_UI_QML
     qml/AddCombatantsDialog.qml
     qml/SecretRollDialog.qml
     qml/CampaignsPage.qml
+    qml/CampaignPagesView.qml
+    qml/CampaignBoard.qml
+    qml/BoardWindow.qml
+    qml/ImportPagesDialog.qml
+    qml/LinkText.qml
+    qml/PageLinks.qml
+    qml/TableControls.qml
+    qml/TableScreen.qml
     qml/RoomTools.qml
     qml/RecordDetail.qml
     qml/CommandPalette.qml
@@ -255,6 +269,9 @@ endif()
 target_link_libraries(grimoire_ui_lib PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::Network grimoire_core)
 
 qt_add_executable(grimoire_ui main.cpp)
+# a test version given to someone takes another name ("Grimoire test"), so it never opens what the released program keeps
+set(GRIMOIRE_DATA_NAME "Grimoire" CACHE STRING "The name the program keeps its data and settings under")
+target_compile_definitions(grimoire_ui PRIVATE GRIMOIRE_DATA_NAME="${GRIMOIRE_DATA_NAME}")
 target_link_libraries(grimoire_ui PRIVATE grimoire_ui_lib grimoire_ui_libplugin)
 set_target_properties(grimoire_ui PROPERTIES WIN32_EXECUTABLE ON)
 if(WIN32)
@@ -303,6 +320,7 @@ qt_add_executable(grimoire_ui_tests
     tests/test_interop_phone_vm.cpp
     tests/test_generic_app_vm.cpp
     tests/test_pictures_vm.cpp
+    tests/test_campaign_pages_vm.cpp
 )
 target_link_libraries(grimoire_ui_tests PRIVATE grimoire_ui_lib Catch2::Catch2 sqlite3)   # to make a database refuse a write
 target_compile_definitions(grimoire_ui_tests PRIVATE GRIMOIRE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures")
@@ -331,6 +349,7 @@ qt_add_executable(grimoire_ui_app_tests
     tests/test_about_ui.cpp
     tests/test_level_planner_ui.cpp
     tests/test_active_campaign_ui.cpp
+    tests/test_campaign_pages_ui.cpp
     tests/test_exploration_ui.cpp
     tests/test_welcome_ui.cpp
     tests/test_settings_ui.cpp

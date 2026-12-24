@@ -1,5 +1,7 @@
 #include "ui/AppSettings.h"
 
+#include <QGuiApplication>
+#include <QPalette>
 #include <QSettings>
 
 namespace {
@@ -39,4 +41,10 @@ void AppSettings::setPalettePick(const QString& id) {
     if (palettePick() == id) return;
     settings().setValue(QStringLiteral("paletteTrial/pick"), id);
     emit changed();
+}
+
+void AppSettings::setLinkColour(const QColor& colour) {
+    QPalette palette = QGuiApplication::palette();
+    palette.setColor(QPalette::Link, colour);
+    QGuiApplication::setPalette(palette);
 }

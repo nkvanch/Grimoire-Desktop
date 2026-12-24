@@ -40,7 +40,7 @@ QString BackupViewModel::exportTo(const QUrl& file) {
         in.ruleProfiles = character_->kept()->ruleProfileTexts();
     }
     if (auto* library = ContentService::instance().library()) in.homebrew = library->list();
-    if (campaigns_) in.campaigns = campaigns_->bookJson();
+    if (campaigns_) in.campaigns = campaigns_->bookJsonWithPictures();
     in.appVersion = QCoreApplication::applicationVersion().toStdString();
     in.nowMs = QDateTime::currentMSecsSinceEpoch();
 

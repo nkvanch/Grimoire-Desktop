@@ -14,6 +14,7 @@
 namespace grimoire {
 class CharacterStore;
 }
+class CampaignPagesModel;
 
 // The campaigns page: the campaigns kept on this computer, the one picked in detail, and what is done with it (a party of kept
 // characters, fights put aside and run again, session notes). The data is core/ruleset/dnd5e/live/Campaign.
@@ -31,6 +32,7 @@ class CampaignViewModel : public QObject {
     // Home's card (D1): the campaign marked active, else the most recently changed one; {} when there is none.
     // {id, name, marked, activeQuests, partyCount, lastEntry}
     Q_PROPERTY(QVariantMap activeCampaign READ activeCampaign NOTIFY changed)
+    Q_PROPERTY(CampaignPagesModel* pages READ pages CONSTANT)   // the picked campaign's pages and board
 
 public:
     explicit CampaignViewModel(QObject* parent = nullptr);
@@ -44,9 +46,12 @@ public:
     void setSelectedId(const QString& id);
     QString message() const { return message_; }
     QVariantMap activeCampaign() const;
+    CampaignPagesModel* pages() const { return pages_; }
     Q_INVOKABLE void setActive(const QString& id);   // "" clears
-    // for the backup (D3): the whole book, and a restored one merged in (same ids replaced, the rest added, saved); how many came in
+    // for the backup (D3): the whole book (with "pictures", those of its pages), and a restored one merged in (same ids replaced, the rest added, saved);
+    // how many came in
     grimoire::OrderedJson bookJson() const;
+    grimoire::OrderedJson bookJsonWithPictures() const;
     // prepared fights (D6): built from the monster library ahead of time; monsters are [{monsterId, count}]
     Q_INVOKABLE QVariantList findMonsters(const QString& query) const;
     // `monsters`: [{monsterId, count, wave}] (wave: the id of one of `waves`, or empty for the start); `waves`: [{id, name, trigger, round, note}] (phone features, Task 5)
@@ -123,6 +128,7 @@ signals:
     void encounterStarted();   // the window should show live play
 
 private:
+    friend class CampaignPagesModel;   // a part of this one: the same book, the same file
     // why a kept character may not join the campaign's party (the campaign's ruleset lock); empty when it may, or when the character cannot be read
     // what the party and the lists say of a character on another rules version than the campaign; empty when there is nothing to say
     QString rulesetNoticeFor(const std::string& campaignId, const std::string& characterId) const;
@@ -132,6 +138,7 @@ private:
     int64_t now() const;
 
     grimoire::CampaignBook book_;
+    CampaignPagesModel* pages_;
     std::unique_ptr<grimoire::CharacterStore> characters_;
     QVariantList campaigns_;
     QVariantMap selected_;

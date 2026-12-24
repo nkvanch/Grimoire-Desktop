@@ -73,6 +73,8 @@ add_library(grimoire_dnd5e STATIC
     ruleset/dnd5e/homebrew/Homebrew.cpp
     ruleset/dnd5e/homebrew/Preview.cpp
     ruleset/dnd5e/live/Campaign.cpp
+    ruleset/dnd5e/live/CampaignMarkdown.cpp
+    ruleset/dnd5e/live/CampaignPages.cpp
     ruleset/dnd5e/live/DmChallenge.cpp
     ruleset/dnd5e/live/Encounter.cpp
     ruleset/dnd5e/live/EncounterBridge.cpp
@@ -82,6 +84,7 @@ add_library(grimoire_dnd5e STATIC
     ruleset/dnd5e/live/RoomAddress.cpp
     ruleset/dnd5e/live/SealedTransport.cpp
     ruleset/dnd5e/live/SessionPrep.cpp
+    ruleset/dnd5e/live/TableView.cpp
     ruleset/dnd5e/live/RoomReplica.cpp
     ruleset/dnd5e/live/RoomReducer.cpp
     ruleset/dnd5e/live/SessionHost.cpp

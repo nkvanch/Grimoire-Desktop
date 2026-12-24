@@ -346,6 +346,16 @@ OrderedJson CampaignBook::toJson() const {
             sessionLog.push_back(saved);
         }
         j["sessionLog"] = sessionLog;
+        if (!c.pages.empty()) {
+            OrderedJson pages = OrderedJson::array();
+            for (const auto& p : c.pages) pages.push_back(pageToJson(p));
+            j["pages"] = pages;
+        }
+        if (!c.board.empty()) {
+            OrderedJson board = OrderedJson::array();
+            for (const auto& w : c.board) board.push_back(boardWindowToJson(w));
+            j["board"] = board;
+        }
         list.push_back(j);
     }
     out["campaigns"] = list;
@@ -374,7 +384,7 @@ CampaignBook CampaignBook::fromJson(const OrderedJson& j) {
         x.dmDeviceId = textMember(c, "dmDeviceId");
         x.dmDeviceKey = textMember(c, "dmDeviceKey");
         x.extra = unknownMembersOf(c, {"id", "name", "description", "notes", "party", "rules", "rulesetLock", "dmDeviceId", "dmDeviceKey", "updatedAt",
-                                       "encounters", "quests", "sessionLog"});
+                                       "encounters", "quests", "sessionLog", "pages", "board"});
         if (c.contains("party") && c["party"].is_array()) {
             for (const auto& p : c["party"])
                 if (p.is_string()) x.party.push_back(p.get<std::string>());
@@ -418,6 +428,10 @@ CampaignBook CampaignBook::fromJson(const OrderedJson& j) {
                 x.sessionLog.push_back(std::move(entry));
             }
         }
+        for (const auto& p : arrayOrEmpty(c, "pages"))
+            if (p.is_object()) x.pages.push_back(pageFromJson(p));
+        for (const auto& w : arrayOrEmpty(c, "board"))
+            if (w.is_object()) x.board.push_back(boardWindowFromJson(w));
         book.campaigns.push_back(std::move(x));
     }
     return book;

@@ -18,7 +18,7 @@
 
 int main(int argc, char* argv[]) {
     QGuiApplication app(argc, argv);
-    app.setApplicationName("Grimoire");
+    app.setApplicationName(GRIMOIRE_DATA_NAME);
     app.setOrganizationName("Grimoire");
     // the typefaces that ship with the program; the design falls back to the system ones when a face is missing
     for (const char* face : {"GrimoireText-Regular", "GrimoireText-Medium", "GrimoireText-SemiBold", "GrimoireText-Bold", "GrimoireDisplay-SemiBold"})

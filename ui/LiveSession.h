@@ -15,10 +15,14 @@ public:
     static QString campaignsPath();
 
     // the fight in progress as JSON, kept up to date by the live play page; what a campaign puts aside
-    void publish(const QString& json) { current_ = json; }
+    void publish(const QString& json) {
+        current_ = json;
+        emit published();
+    }
     QString current() const { return current_; }
 
 signals:
+    void published();   // the fight in progress changed
     // a campaign made another fight the one in progress; `json` is that fight
     void encounterReplaced(const QString& json);
 

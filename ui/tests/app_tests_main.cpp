@@ -9,7 +9,8 @@
 #include <QTemporaryDir>
 
 int main(int argc, char** argv) {
-    qputenv("QT_QPA_PLATFORM", "offscreen");
+    // never on the screen; "offscreen:configfile=..." gives it other monitors (test_campaign_pages_ui.cpp)
+    if (!qEnvironmentVariable("QT_QPA_PLATFORM").startsWith(QStringLiteral("offscreen"))) qputenv("QT_QPA_PLATFORM", "offscreen");
     qputenv("QT_QUICK_BACKEND", "software");
     qputenv("GRIMOIRE_HOMEBREW_DB", ":memory:");
     qputenv("GRIMOIRE_CHARACTER_DB", ":memory:");

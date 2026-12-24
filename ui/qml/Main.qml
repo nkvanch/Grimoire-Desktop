@@ -20,7 +20,7 @@ Window {
     // a half-made homebrew is not lost to closing the window unasked (found 2026-11-15); the character Builder keeps its own draft in a file
     property bool closeAnyway: false
     onClosing: close => {
-        if (closeAnyway || !homebrewPage.unsaved) return
+        if (closeAnyway || !homebrewPage.unsaved) { tableScreen.close(); return }   // the table screen alone would keep the program running
         close.accepted = false
         unsavedClose.open()
     }
@@ -347,6 +347,8 @@ Window {
             anchors.bottom: parent.bottom
             onOpenCharacter: id => window.openCharacter(id)
             onFightStarted: rail.current = window.livePlay
+            table: tableScreen
+            fight: livePlayPage.fight
         }
 
         HomebrewPage {
@@ -405,6 +407,8 @@ Window {
         }
 
         LivePlayPage {
+            id: livePlayPage
+            table: tableScreen
             visible: rail.current === window.livePlay
             campaigns: campaignsPage.viewModel
             anchors.left: rail.right
@@ -458,11 +462,27 @@ Window {
     }
 
     Binding { target: Theme; property: "theme"; value: debugTheme || appSettings.theme }
+    readonly property color linkColour: Theme.gold
+    onLinkColourChanged: appSettings.setLinkColour(linkColour)
+
+    // the players' own screen, opened from Campaigns or Live play. A fight run in a room is shown by the room's rules, any other by the campaign's
+    TableScreen {
+        id: tableScreen
+        pages: campaignsPage.viewModel.pages
+        campaignName: campaignsPage.viewModel.selected.name || ""
+        rules: RoomService.running && !!RoomService.campaign.campaignId ? RoomService.campaign : campaignsPage.viewModel.selected.rules || {}
+        homeScreen: window.screen ? window.screen.name : ""
+    }
 
     // Ctrl+K: search the whole library from anywhere
     CommandPalette {
         id: palette
         character: sheet.viewModel
+        campaigns: campaignsPage.viewModel.pages
+        onOpenInCampaign: (campaignId, kind, id) => {
+            rail.current = window.campaignsSection
+            campaignsPage.openHit(campaignId, kind, id)
+        }
         onOpenInLibrary: (category, ruleset, id, name) => {
             rail.current = window.library
             libraryPage.show(category, ruleset, id, name)

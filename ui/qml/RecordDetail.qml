@@ -12,6 +12,7 @@ Item {
     // "Start a homebrew copy of this" (Phase 5): only for an official record -- an already-homebrew one is edited
     // through Homebrew's own list, not duplicated from here
     signal copyRequested()
+    property bool copyOffered: true         // false where no one answers it (the quick search)
 
     Label { visible: !root.has; anchors.centerIn: parent; text: "Pick something from the list."; color: Theme.dim }
 
@@ -61,7 +62,7 @@ Item {
                             Text { textFormat: Text.PlainText; id: chipText; anchors.centerIn: parent; text: root.detail.chip || ""; color: root.accent; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                         }
                         PushButton {
-                            visible: !root.detail.homebrew
+                            visible: root.copyOffered && !root.detail.homebrew
                             text: "Start a homebrew copy"
                             implicitHeight: 28
                             onClicked: root.copyRequested()

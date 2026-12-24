@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/io/CharacterDocument.h"
+#include "core/ruleset/dnd5e/live/CampaignPages.h"
 #include "core/schema/RulesetDeclaration.h"
 
 #include <cstdint>
@@ -10,7 +11,8 @@
 namespace grimoire {
 
 // A campaign: the group a game is run for. It keeps who is in the party, the fights prepared or paused (each an encounter exactly as the
-// live play page saves it), and the notes of the sessions. It has no calendar and no map (the product boundaries). Plain data, saved as JSON.
+// live play page saves it), the notes of the sessions, and pages for its people, places and things. It has no calendar and no map of positions
+// (the product boundaries; a page may carry a picture). Plain data, saved as JSON.
 
 struct SavedEncounter {
     std::string id;
@@ -69,6 +71,8 @@ struct Campaign {
     std::string dmDeviceKey;
     std::vector<Quest> quests;
     std::vector<SessionLogEntry> sessionLog;
+    std::vector<CampaignPage> pages;    // "pages", only when there are any
+    std::vector<BoardWindow> board;     // "board", only when there are any; the last one is on top
     int64_t updatedAt = 0;
     OrderedJson extra = nullptr;   // members this version does not know, kept and written back
 };
@@ -117,6 +121,20 @@ public:
     // session log (G23); entries are kept newest-last internally, read back newest-first by the view model
     std::string addSessionLogEntry(const std::string& id, const std::string& kind, const std::string& text, int64_t now);
     bool removeSessionLogEntry(const std::string& id, const std::string& entryId, int64_t now);
+
+    // pages (CampaignPages.cpp)
+    std::string addPage(const std::string& id, const std::string& kind, const std::string& name, int64_t now);   // "" for an unknown campaign or no name
+    const CampaignPage* findPage(const std::string& id, const std::string& pageId) const;
+    bool updatePage(const std::string& id, const CampaignPage& page, int64_t now);   // the page with that id becomes this one; false without a name
+    // a new name; the old one stays as another name of the page when something is written with it, so no link is lost
+    bool renamePage(const std::string& id, const std::string& pageId, const std::string& name, int64_t now);
+    bool removePage(const std::string& id, const std::string& pageId, int64_t now);   // its windows on the board go with it
+
+    // the board (CampaignPages.cpp): sizes and places are held to what can be seen and taken hold of
+    std::string addBoardWindow(const std::string& id, BoardWindow window, int64_t now);   // on top; "" for an unknown campaign
+    bool updateBoardWindow(const std::string& id, const BoardWindow& window, int64_t now);
+    bool raiseBoardWindow(const std::string& id, const std::string& windowId, int64_t now);
+    bool removeBoardWindow(const std::string& id, const std::string& windowId, int64_t now);
 
     // false when the character is already in the party (or the campaign is unknown)
     bool addMember(const std::string& id, const std::string& characterId, int64_t now);

@@ -47,30 +47,35 @@ QString pictureIn(const grimoire::OrderedJson& record, const char* key) {
     return uri ? QString::fromStdString(*uri) : QString();
 }
 
-PreparedPicture preparePicture(const QString& path) {
-    PreparedPicture out;
+QImage readPicture(const QString& path, int maxSide, QString& error) {
     const QFileInfo info(path);
     if (!info.exists() || !info.isFile()) {
-        out.error = QStringLiteral("That file could not be found.");
-        return out;
+        error = QStringLiteral("That file could not be found.");
+        return {};
     }
     // a photo from a phone is a few megabytes; anything far past that is not a picture meant for a record
     if (info.size() > 40LL * 1024 * 1024) {
-        out.error = QStringLiteral("That picture is too large (over 40 MB).");
-        return out;
+        error = QStringLiteral("That picture is too large (over 40 MB).");
+        return {};
     }
     QImageReader reader(path);
     reader.setAutoTransform(true);   // honour the camera's rotation
-    // a phone photo of 50 megapixels and more is read at 2048 px: past Qt's allocation limit it would not be read at all, and nothing larger is kept
-    if (const QSize full = reader.size(); full.isValid() && std::max(full.width(), full.height()) > 2048)
-        reader.setScaledSize(full.scaled(2048, 2048, Qt::KeepAspectRatio));
-    QImage image = reader.read();
+    // a phone photo of 50 megapixels and more is read at the size it is kept: past Qt's allocation limit it would not be read at all
+    if (const QSize full = reader.size(); full.isValid() && std::max(full.width(), full.height()) > maxSide)
+        reader.setScaledSize(full.scaled(maxSide, maxSide, Qt::KeepAspectRatio));
+    const QImage image = reader.read();
     if (image.isNull()) {
-        out.error = QStringLiteral("That file is not a picture Grimoire can read (PNG, JPEG, GIF, BMP, WebP).");
-        return out;
+        error = QStringLiteral("That file is not a picture Grimoire can read (PNG, JPEG, GIF, BMP, WebP).");
+        return {};
     }
     // an ordinary RGB(A) picture whatever was read (a CMYK print JPEG would otherwise be written back as CMYK, which phones do not show)
-    image = image.convertToFormat(image.hasAlphaChannel() ? QImage::Format_ARGB32 : QImage::Format_RGB32);
+    return image.convertToFormat(image.hasAlphaChannel() ? QImage::Format_ARGB32 : QImage::Format_RGB32);
+}
+
+PreparedPicture preparePicture(const QString& path) {
+    PreparedPicture out;
+    const QImage image = readPicture(path, 2048, out.error);
+    if (image.isNull()) return out;
     // the icon: a square from the middle, as the phone app crops it
     const int side = std::min(image.width(), image.height());
     QImage icon = image.copy((image.width() - side) / 2, (image.height() - side) / 2, side, side);

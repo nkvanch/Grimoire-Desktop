@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "ui/CampaignPagesModel.h"
 #include "ui/CampaignViewModel.h"
 
 #include <QAccessible>
@@ -259,6 +260,20 @@ TEST_CASE("every page's clickable areas can be reached from the keyboard and are
                 campaigns->setSelectedId(campaigns->createCampaign(QStringLiteral("Audit Road")));
                 pump(300);
                 all << unreachableClickAreas(app, QStringLiteral("Campaigns (one picked)"));
+                CampaignPagesModel* pages = campaigns->pages();
+                const QString selka = pages->add(QStringLiteral("person"), QStringLiteral("Selka"));
+                pages->setText(pages->add(QStringLiteral("note"), QStringLiteral("Port")), QStringLiteral("Selka"));
+                pages->refresh();
+                app.click(QStringLiteral("openPages"));
+                all << unreachableClickAreas(app, QStringLiteral("Campaigns (a page)"));
+                app.click(QStringLiteral("pageEdit"));
+                all << unreachableClickAreas(app, QStringLiteral("Campaigns (a page being written)"));
+                app.click(QStringLiteral("campaignBack"));
+                app.click(QStringLiteral("openBoard"));
+                for (const char* kind : {"note", "party", "fight", "quests", "log"}) pages->addWindow(QString::fromLatin1(kind), QString(), 0, 0);
+                pages->addWindow(QStringLiteral("page"), selka, 0, 0);
+                pump(200);
+                all << unreachableClickAreas(app, QStringLiteral("Campaigns (the board)"));
             }
         }
     }
