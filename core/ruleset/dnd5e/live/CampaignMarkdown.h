@@ -19,6 +19,7 @@ struct ImportedPage {
     std::string text;
     std::string forPlayers;
     std::string picture;   // the name of a picture file beside the document; empty for none
+    std::string folder;    // the folder of pages it was in when it was exported; empty for none
 };
 // The pages of a document: one for every heading of `maxLevel` or higher ("#" is 1), or the whole of it as one page for 0. What stands before the first
 // heading is a page named `title`. In a heading "Harun-Va — Guildhall" the name is what stands before the dash, unless that is only a number ("PART 8
@@ -29,11 +30,11 @@ std::vector<ImportedPage> pagesFromMarkdown(const std::string& document, int max
 std::string safeFileName(const std::string& name);
 
 struct MarkdownFile {
-    std::string name;   // "Selka.md", safe as a file name on every system and different from the others in any capitals
+    std::string name;   // "Selka.md", or "Factions/Selka.md" for a page in a folder: safe on every system, no two the same in any capitals
     std::string text;
 };
 // A file for each page, and one each for the quests, the log and the campaign's own notes when there are any. A page's name in a text is written
-// as [[Name]], which Obsidian links by.
+// as [[Name]], which Obsidian links by, in whatever folder the file is.
 std::vector<MarkdownFile> campaignMarkdownFiles(const Campaign& campaign);
 
 }   // namespace grimoire

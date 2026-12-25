@@ -13,7 +13,7 @@ The website, with what it does and how to use it, shared with the phone app: [nk
 The alpha for Windows and Linux is on the [latest release](https://github.com/nkvanch/Grimoire-Desktop/releases/latest), with the
 checksums and what changed.
 
-**Windows (64-bit):** [Download Grimoire-Desktop-0.1.5-alpha-windows-x64.zip](https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.5-alpha/Grimoire-Desktop-0.1.5-alpha-windows-x64.zip)
+**Windows (64-bit):** [Download Grimoire-Desktop-0.1.6-alpha-windows-x64.zip](https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.6-alpha/Grimoire-Desktop-0.1.6-alpha-windows-x64.zip)
 (about 65 MB). To install it:
 
 1. Download the zip and unzip it anywhere you like (right-click it, then "Extract All...").
@@ -23,10 +23,10 @@ checksums and what changed.
 Nothing is installed into Windows. Your characters, homebrew and campaigns are kept in your user folder (`%APPDATA%\Grimoire`), not in
 the program's folder, so to update you unzip the new version in place of the old one, and to remove the program you delete its folder.
 
-**Linux (64-bit):** [Download Grimoire-Desktop-0.1.5-alpha-linux-x86_64.AppImage](https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.5-alpha/Grimoire-Desktop-0.1.5-alpha-linux-x86_64.AppImage).
+**Linux (64-bit):** [Download Grimoire-Desktop-0.1.6-alpha-linux-x86_64.AppImage](https://github.com/nkvanch/Grimoire-Desktop/releases/download/v0.1.6-alpha/Grimoire-Desktop-0.1.6-alpha-linux-x86_64.AppImage).
 It is one file that runs on most distributions from 2022 on (Ubuntu 22.04, Debian 12, Fedora 36 or newer). To run it:
 
-1. Download it and allow it to run: `chmod +x Grimoire-Desktop-0.1.5-alpha-linux-x86_64.AppImage`, or tick "Allow executing file as
+1. Download it and allow it to run: `chmod +x Grimoire-Desktop-0.1.6-alpha-linux-x86_64.AppImage`, or tick "Allow executing file as
    program" in its properties.
 2. Open it. If it says FUSE is missing, start it with `--appimage-extract-and-run` after its name, or install your distribution's
    `fuse` package.
@@ -46,7 +46,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 
 GitHub builds the Windows program from this repository (`.github/workflows/build.yml`), and only `Grimoire.exe` is signed
 (`.github/signpath/artifact-configuration.xml`): the Qt and Microsoft libraries beside it are shipped as their makers built them. Every
-signed release is approved by hand. Releases up to 0.1.5 are not signed; signing starts with the first release after SignPath
+signed release is approved by hand. Releases up to 0.1.6 are not signed; signing starts with the first release after SignPath
 Foundation accepts the project.
 
 Privacy: this program will not transfer any information to other networked systems unless specifically requested by the user or the
@@ -59,8 +59,8 @@ person installing or operating it.
 - **Library:** the rules content it ships with, searchable.
 - **Homebrew:** builders for your own classes, subclasses, species, backgrounds, feats, spells, items, monsters and conditions, made from
   the same parts the shipped rules are made from, with a test bench to try them on a character before a game.
-- **Campaigns:** the house rules a table plays by, what the campaign allows, and a page for each person, place and thing, linked to each
-  other by their names, with Markdown in and out (Obsidian opens the folder it writes).
+- **Campaigns:** the house rules a table plays by, what the campaign allows, and a page for each person, place and thing, in folders of your
+  own and linked to each other by their names, with Markdown in and out (Obsidian opens the folder it writes).
 - **The table screen and the board:** a second window for a TV with the turn order and the page the DM chose to show, and a free surface
   where a DM lays out pages, notes, the party and the fight.
 - **Live play:** a room on your own network (no internet needed, a phone's hotspot works): players join from the desktop or the phone app

@@ -128,19 +128,23 @@ std::string sectionText(std::vector<std::string> lines) {
 
 // ── one file as one page ────────────────────────────────────────────────────────────────────────────────────────────────
 
+std::string unquoted(const std::string& value) {
+    const std::string s = trimmed(value);
+    return s.size() > 1 && (s.front() == '"' || s.front() == '\'') && s.back() == s.front() ? s.substr(1, s.size() - 2) : s;
+}
+
 std::vector<std::string> listOf(std::string value) {
     std::vector<std::string> out;
     std::erase_if(value, [](char c) { return c == '[' || c == ']'; });
     std::istringstream in(value);
     for (std::string item; std::getline(in, item, ',');) {
-        item = trimmed(item);
-        if (item.size() > 1 && (item.front() == '"' || item.front() == '\'') && item.back() == item.front()) item = item.substr(1, item.size() - 2);
+        item = unquoted(item);
         if (!item.empty()) out.push_back(item);
     }
     return out;
 }
 
-// The properties Obsidian keeps at the top of a file, between two lines of "---"; they are taken off the lines. Read: aliases and kind.
+// The properties Obsidian keeps at the top of a file, between two lines of "---"; they are taken off the lines. Read: aliases, kind and folder.
 void takeProperties(std::vector<std::string>& lines, ImportedPage& page) {
     if (lines.empty() || trimmed(lines[0]) != "---") return;
     const auto end = std::find_if(lines.begin() + 1, lines.end(), [](const std::string& l) { return trimmed(l) == "---"; });
@@ -158,6 +162,7 @@ void takeProperties(std::vector<std::string>& lines, ImportedPage& page) {
         const std::string value = trimmed(line.substr(colon + 1));
         if (key == "aliases") page.also = listOf(value);
         if (key == "kind" && isOneOf(value, {"person", "place", "thing", "note"})) page.kind = value;
+        if (key == "folder") page.folder = trimmed(unquoted(value));
     }
     lines.erase(lines.begin(), end + 1);
 }
@@ -184,6 +189,7 @@ void takePicture(std::vector<std::string>& lines, ImportedPage& page) {
 
 class FileNames {
 public:
+    explicit FileNames(std::set<std::string> taken = {}) : taken_(std::move(taken)) {}
     std::string take(const std::string& name) {
         const std::string stem = safeFileName(name);
         std::string one = stem;
@@ -226,6 +232,7 @@ std::string dayOf(int64_t seconds) {
 
 std::string pageFile(const CampaignPage& p, const Campaign& c, const Stems& stems) {
     std::string out = "---\nkind: " + p.kind + "\n";
+    if (!p.folder.empty()) out += "folder: \"" + p.folder + "\"\n";
     if (!p.also.empty()) {
         out += "aliases:\n";
         for (const auto& name : p.also) out += "  - \"" + name + "\"\n";
@@ -334,8 +341,12 @@ std::vector<MarkdownFile> campaignMarkdownFiles(const Campaign& c) {
     FileNames names;
     Stems stems;
     for (const auto& p : c.pages) stems[p.id] = names.take(p.name);
+    FileNames directoryNames({"pictures"});   // the pictures' own folder
+    std::map<std::string, std::string> directories = {{"", ""}};   // a folder of pages -> what stands before its files' names
+    for (const auto& p : c.pages)
+        if (!directories.contains(p.folder)) directories[p.folder] = directoryNames.take(p.folder) + "/";
     std::vector<MarkdownFile> files;
-    for (const auto& p : c.pages) files.push_back({stems[p.id] + ".md", pageFile(p, c, stems)});
+    for (const auto& p : c.pages) files.push_back({directories[p.folder] + stems[p.id] + ".md", pageFile(p, c, stems)});
 
     auto addFile = [&](const std::string& name, const std::string& text) {
         if (!trimmed(text).empty()) files.push_back({names.take(name) + ".md", text});

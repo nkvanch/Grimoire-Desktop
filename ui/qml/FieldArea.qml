@@ -12,5 +12,7 @@ C.TextArea {
     font.pixelSize: Theme.fontEmphasis
     wrapMode: TextEdit.Wrap
     selectByMouse: true
+    selectionColor: Theme.goldDim            // the system's own is a bright blue
+    selectedTextColor: Theme.text
     Accessible.name: placeholderText
 }

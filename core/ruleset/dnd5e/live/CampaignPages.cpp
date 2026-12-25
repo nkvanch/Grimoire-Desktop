@@ -160,6 +160,13 @@ void keepInReach(BoardWindow& w) {
     w.h = held(w.h, kBoardMinSize, kBoardMaxSize);
 }
 
+// the name as a folder that is there has it, in any capitals; otherwise as it was typed
+std::string folderNamed(const std::vector<std::string>& folders, const std::string& name) {
+    const std::string typed = trimmed(name);
+    const auto it = std::find_if(folders.begin(), folders.end(), [&](const std::string& f) { return lowered(f) == lowered(typed); });
+    return it == folders.end() ? typed : *it;
+}
+
 template <class T> auto withId(std::vector<T>& list, const std::string& id) {
     return std::find_if(list.begin(), list.end(), [&](const T& x) { return x.id == id; });
 }
@@ -172,6 +179,7 @@ OrderedJson pageToJson(const CampaignPage& p) {
     j["text"] = p.text;
     if (!p.forPlayers.empty()) j["forPlayers"] = p.forPlayers;
     if (!p.picture.empty()) j["picture"] = p.picture;
+    if (!p.folder.empty()) j["folder"] = p.folder;
     j["updatedAt"] = p.updatedAt;
     restoreUnknownMembers(j, p.extra);
     return j;
@@ -187,9 +195,17 @@ CampaignPage pageFromJson(const OrderedJson& j) {
     p.text = textMember(j, "text");
     p.forPlayers = textMember(j, "forPlayers");
     p.picture = textMember(j, "picture");
+    p.folder = trimmed(textMember(j, "folder"));
     p.updatedAt = longMember(j, "updatedAt");
-    p.extra = unknownMembersOf(j, {"id", "kind", "name", "also", "text", "forPlayers", "picture", "updatedAt"});
+    p.extra = unknownMembersOf(j, {"id", "kind", "name", "also", "text", "forPlayers", "picture", "folder", "updatedAt"});
     return p;
+}
+
+std::vector<std::string> foldersOf(const Campaign& c) {
+    std::vector<std::string> folders = c.pageFolders;
+    for (const auto& p : c.pages)
+        if (!p.folder.empty() && std::find(folders.begin(), folders.end(), p.folder) == folders.end()) folders.push_back(p.folder);
+    return folders;
 }
 
 OrderedJson boardWindowToJson(const BoardWindow& w) {
@@ -358,8 +374,11 @@ bool CampaignBook::updatePage(const std::string& id, const CampaignPage& page, i
     if (!c || trimmed(page.name).empty()) return false;
     const auto it = withId(c->pages, page.id);
     if (it == c->pages.end()) return false;
+    const std::string folder = folderNamed(foldersOf(*c), page.folder);
     *it = page;
     it->name = trimmed(page.name);
+    it->folder = folder;
+    c->pageFolders = foldersOf(*c);   // a folder a page was in stays when the page leaves
     it->updatedAt = now;
     c->updatedAt = now;
     return true;
@@ -382,6 +401,45 @@ bool CampaignBook::removePage(const std::string& id, const std::string& pageId, 
     if (it == c->pages.end()) return false;
     c->pages.erase(it);
     std::erase_if(c->board, [&](const BoardWindow& w) { return w.ref == pageId; });
+    c->updatedAt = now;
+    return true;
+}
+
+std::string CampaignBook::addPageFolder(const std::string& id, const std::string& name, int64_t now) {
+    Campaign* c = find(id);
+    if (!c || trimmed(name).empty()) return {};
+    std::vector<std::string> folders = foldersOf(*c);
+    const std::string made = folderNamed(folders, name);
+    if (std::find(folders.begin(), folders.end(), made) == folders.end()) folders.push_back(made);
+    c->pageFolders = folders;
+    c->updatedAt = now;
+    return made;
+}
+
+bool CampaignBook::renamePageFolder(const std::string& id, const std::string& from, const std::string& to, int64_t now) {
+    Campaign* c = find(id);
+    if (!c || trimmed(to).empty()) return false;
+    std::vector<std::string> folders = foldersOf(*c);
+    const auto it = std::find(folders.begin(), folders.end(), from);
+    if (it == folders.end()) return false;
+    it->clear();   // its own name in other capitals is not another folder's
+    const std::string name = folderNamed(folders, to);
+    if (std::find(folders.begin(), folders.end(), name) != folders.end()) return false;
+    *it = name;
+    c->pageFolders = folders;
+    for (auto& p : c->pages)
+        if (p.folder == from) p.folder = name;
+    c->updatedAt = now;
+    return true;
+}
+
+bool CampaignBook::removePageFolder(const std::string& id, const std::string& name, int64_t now) {
+    Campaign* c = find(id);
+    if (!c) return false;
+    c->pageFolders = foldersOf(*c);
+    if (std::erase(c->pageFolders, name) == 0) return false;
+    for (auto& p : c->pages)
+        if (p.folder == name) p.folder.clear();
     c->updatedAt = now;
     return true;
 }

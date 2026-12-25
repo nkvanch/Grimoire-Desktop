@@ -75,6 +75,7 @@ QVariantMap CampaignPagesModel::describe(const CampaignPage& p) const {
             {"name", qs(p.name)},
             {"kind", qs(p.kind)},
             {"also", also.join(QStringLiteral(", "))},
+            {"folder", qs(p.folder)},
             {"text", qs(p.text)},
             {"forPlayers", qs(p.forPlayers)},
             {"picture", pictureUrl(p.picture)},
@@ -91,6 +92,7 @@ void CampaignPagesModel::rebuild() {
         documents_.clear();
     }
     pages_.clear();
+    folders_.clear();
     page_.clear();
     QVariantList board;
     if (const Campaign* c = campaign()) {
@@ -104,13 +106,13 @@ void CampaignPagesModel::rebuild() {
         for (const CampaignPage* p : sorted) {
             QStringList also;
             for (const auto& name : p->also) also << qs(name);
-            pages_ << QVariantMap{{"id", qs(p->id)},
-                                  {"name", qs(p->name)},
-                                  {"kind", qs(p->kind)},
-                                  {"also", also.join(QStringLiteral(", "))},
-                                  {"picture", pictureUrl(p->picture)}};
+            pages_ << QVariantMap{{"id", qs(p->id)},         {"name", qs(p->name)},
+                                  {"kind", qs(p->kind)},     {"also", also.join(QStringLiteral(", "))},
+                                  {"folder", qs(p->folder)}, {"picture", pictureUrl(p->picture)}};
             if (qs(p->id) == pageId_) page_ = describe(*p);
         }
+        for (const auto& name : foldersOf(*c)) folders_ << qs(name);
+        std::sort(folders_.begin(), folders_.end(), byName);
         for (const auto& w : c->board) {
             board << QVariantMap{{"id", qs(w.id)}, {"kind", qs(w.kind)}, {"ref", qs(w.ref)}, {"text", qs(w.text)},
                                  {"x", w.x},       {"y", w.y},           {"w", w.w},         {"h", w.h}};
@@ -144,11 +146,11 @@ QVariantMap CampaignPagesModel::pageById(const QString& id) const {
     return p ? describe(*p) : QVariantMap();
 }
 
-QString CampaignPagesModel::add(const QString& kind, const QString& name) {
+QString CampaignPagesModel::add(const QString& kind, const QString& name, const QString& folder) {
     const QString id = qs(owner_.book_.addPage(owner_.selectedId_.toStdString(), kind.toStdString(), name.toStdString(), owner_.now()));
     if (id.isEmpty()) return id;
     pageId_ = id;
-    owner_.save();
+    edit(id, [&](CampaignPage& p) { p.folder = folder.toStdString(); });   // saves
     owner_.rebuild();   // the new name is a link from now on, in the quests and the log too
     return id;
 }
@@ -179,6 +181,32 @@ void CampaignPagesModel::setAlso(const QString& id, const QString& names) {
     for (const QString& name : names.split(QLatin1Char(','), Qt::SkipEmptyParts))
         if (!name.trimmed().isEmpty()) also.push_back(name.trimmed().toStdString());
     if (edit(id, [&](CampaignPage& p) { p.also = also; })) owner_.rebuild();
+}
+
+void CampaignPagesModel::setFolder(const QString& id, const QString& folder) {
+    if (edit(id, [&](CampaignPage& p) { p.folder = folder.toStdString(); })) rebuild();
+}
+
+QString CampaignPagesModel::addFolder(const QString& name) {
+    const QString made = qs(owner_.book_.addPageFolder(owner_.selectedId_.toStdString(), name.toStdString(), owner_.now()));
+    if (made.isEmpty()) return made;
+    owner_.save();
+    rebuild();
+    return made;
+}
+
+QString CampaignPagesModel::renameFolder(const QString& from, const QString& to) {
+    if (!owner_.book_.renamePageFolder(owner_.selectedId_.toStdString(), from.toStdString(), to.toStdString(), owner_.now()))
+        return QStringLiteral("There is a folder of that name already.");
+    owner_.save();
+    rebuild();
+    return {};
+}
+
+void CampaignPagesModel::removeFolder(const QString& name) {
+    if (!owner_.book_.removePageFolder(owner_.selectedId_.toStdString(), name.toStdString(), owner_.now())) return;
+    owner_.save();
+    rebuild();
 }
 
 // the page being read is told what was typed: a text box that loses the focus takes its text from there again
@@ -306,7 +334,7 @@ QVariantList CampaignPagesModel::importPreview(int level) const {
     return out;
 }
 
-int CampaignPagesModel::importPages(int level, const QStringList& leftOut) {
+int CampaignPagesModel::importPages(int level, const QStringList& leftOut, const QString& into) {
     const Campaign* c = campaign();
     if (!c) return 0;
     const std::string camp = c->id;
@@ -324,8 +352,11 @@ int CampaignPagesModel::importPages(int level, const QStringList& leftOut) {
             page.also = in.also;
             page.text = in.text;
             page.forPlayers = in.forPlayers;
+            page.folder = in.folder.empty() ? into.toStdString() : in.folder;
             if (!in.picture.empty()) {
-                for (const QString& folder : {document.folder, document.folder + QStringLiteral("/pictures")}) {
+                // a page exported from a folder has the pictures beside that folder
+                for (const char* where : {"", "/pictures", "/../pictures"}) {
+                    const QString folder = document.folder + QLatin1String(where);
                     const QString path = folder + QLatin1Char('/') + qs(in.picture);
                     QString why;
                     if (page.picture.empty() && QFileInfo(path).isFile()) page.picture = campaignpictures::keep(path, why).toStdString();
@@ -341,20 +372,23 @@ int CampaignPagesModel::importPages(int level, const QStringList& leftOut) {
     return count;
 }
 
-QVariantMap CampaignPagesModel::exportMarkdown(const QUrl& into) const {
+QVariantMap CampaignPagesModel::exportMarkdown(const QUrl& into, const QString& name) const {
     auto failed = [](const QString& why) { return QVariantMap{{"ok", false}, {"message", why}, {"folder", QString()}}; };
     const Campaign* c = campaign();
     if (!c) return failed(QStringLiteral("Pick a campaign first."));
     const std::vector<MarkdownFile> files = campaignMarkdownFiles(*c);
     if (files.empty()) return failed(QStringLiteral("There is nothing to export yet."));
     // a folder of its own, never one that is there: what was changed in Obsidian since the last export stays as it is
-    const QString base = into.toLocalFile() + QLatin1Char('/') + qs(safeFileName(c->name));
+    const QString base = into.toLocalFile() + QLatin1Char('/') + qs(safeFileName(name.trimmed().isEmpty() ? c->name : name.toStdString()));
     QString folder = base;
     for (int n = 2; QFileInfo::exists(folder); ++n) folder = base + QStringLiteral(" %1").arg(n);
     if (!QDir().mkpath(folder)) return failed(QStringLiteral("The folder %1 could not be made.").arg(folder));
-    for (const auto& file : files)
-        if (const QString why = writeFile(folder + QLatin1Char('/') + qs(file.name), file.text); !why.isEmpty())
+    for (const auto& file : files) {
+        const QString path = folder + QLatin1Char('/') + qs(file.name);
+        if (!QDir().mkpath(QFileInfo(path).path())) return failed(QStringLiteral("The folder %1 could not be made.").arg(QFileInfo(path).path()));
+        if (const QString why = writeFile(path, file.text); !why.isEmpty())
             return failed(QStringLiteral("%1 could not be written: %2").arg(qs(file.name), why));
+    }
     int missing = 0;
     for (const auto& p : c->pages) {
         if (p.picture.empty()) continue;

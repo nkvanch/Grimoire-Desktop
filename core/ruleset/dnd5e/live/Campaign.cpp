@@ -361,6 +361,7 @@ OrderedJson CampaignBook::toJson() const {
             for (const auto& p : c.pages) pages.push_back(pageToJson(p));
             j["pages"] = pages;
         }
+        if (const auto folders = foldersOf(c); !folders.empty()) j["pageFolders"] = folders;
         if (!c.board.empty()) {
             OrderedJson board = OrderedJson::array();
             for (const auto& w : c.board) board.push_back(boardWindowToJson(w));
@@ -394,7 +395,7 @@ CampaignBook CampaignBook::fromJson(const OrderedJson& j) {
         x.dmDeviceId = textMember(c, "dmDeviceId");
         x.dmDeviceKey = textMember(c, "dmDeviceKey");
         x.extra = unknownMembersOf(c, {"id", "name", "description", "notes", "party", "rules", "rulesetLock", "dmDeviceId", "dmDeviceKey", "updatedAt",
-                                       "encounters", "quests", "sessionLog", "pages", "board"});
+                                       "encounters", "quests", "sessionLog", "pages", "pageFolders", "board"});
         if (c.contains("party") && c["party"].is_array()) {
             for (const auto& p : c["party"])
                 if (p.is_string()) x.party.push_back(p.get<std::string>());
@@ -440,6 +441,8 @@ CampaignBook CampaignBook::fromJson(const OrderedJson& j) {
         }
         for (const auto& p : arrayOrEmpty(c, "pages"))
             if (p.is_object()) x.pages.push_back(pageFromJson(p));
+        for (const auto& name : arrayOrEmpty(c, "pageFolders"))
+            if (name.is_string() && name.get<std::string>().find_first_not_of(" \t\r\n") != std::string::npos) x.pageFolders.push_back(name.get<std::string>());
         for (const auto& w : arrayOrEmpty(c, "board"))
             if (w.is_object()) x.board.push_back(boardWindowFromJson(w));
         book.campaigns.push_back(std::move(x));

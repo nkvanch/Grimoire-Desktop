@@ -77,12 +77,12 @@ TEST_CASE("clicking the name opens a pop-up that renames the character, and a bl
     CHECK(vm->name() == "Brakka");
 
     app.click(app.wait(QStringLiteral("sheetName")));
-    app.type(QStringLiteral("renameField"), QStringLiteral("Brakka Stonehand"));
-    app.click(app.wait(QStringLiteral("renameSave")));
+    app.type(QStringLiteral("nameField"), QStringLiteral("Brakka Stonehand"));
+    app.click(app.wait(QStringLiteral("nameSave")));
     pump(300);
     CHECK(vm->name() == "Brakka Stonehand");
     CHECK(app.wait(QStringLiteral("sheetName"))->property("text").toString() == QStringLiteral("Brakka Stonehand"));
-    CHECK_FALSE(app.shown(QStringLiteral("renameField")));   // the pop-up closed
+    CHECK_FALSE(app.shown(QStringLiteral("nameField")));   // the pop-up closed
 }
 
 TEST_CASE("an item's Customize pop-up changes a belt's Strength from 21 to 22 and saves it as the person's own copy", "[app][customize]") {

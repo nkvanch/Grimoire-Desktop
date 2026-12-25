@@ -8,6 +8,7 @@ import Grimoire
 Item {
     id: root
     required property CampaignPagesModel pages
+    property string into: ""                   // the open folder, for the pages that name none themselves
     signal done(string message)
     property int level: 0
     property var leftOut: ({})                 // name -> true
@@ -111,7 +112,7 @@ Item {
                     enabled: root.coming.length > 0
                     text: root.coming.length === 1 ? "Bring in 1 page" : "Bring in " + root.coming.length + " pages"
                     onClicked: {
-                        const n = root.pages.importPages(root.level, Object.keys(root.leftOut))
+                        const n = root.pages.importPages(root.level, Object.keys(root.leftOut), root.into)
                         dialog.close()
                         root.done(n === 1 ? "1 page came in." : n + " pages came in.")
                     }

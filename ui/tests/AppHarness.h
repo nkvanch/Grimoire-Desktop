@@ -125,8 +125,9 @@ struct App {
             const double top = p->property("contentY").toDouble(), viewport = p->height();
             if (y < top + 20 || y + item->height() > top + viewport - 20) {
                 // no further than a person can: two pages that could not scroll at all passed every test while this used the content's own extent
-                const double max = std::max(0.0, p->property("contentHeight").toDouble() - viewport);
-                p->setProperty("contentY", std::clamp(y - 80, 0.0, max));
+                const double first = p->property("originY").toDouble();   // above 0 in a list with a header
+                const double last = std::max(first, first + p->property("contentHeight").toDouble() - viewport);
+                p->setProperty("contentY", std::clamp(y - 80, first, last));
                 pump(80);
             }
         }

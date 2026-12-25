@@ -93,7 +93,7 @@ set(GRIMOIRE_UI_QML
     qml/ChangeRulesetDialog.qml
     qml/CharacterInfoDialog.qml
     qml/ItemCustomizeDialog.qml
-    qml/RenameDialog.qml
+    qml/NameDialog.qml
     qml/PackDownloadDialog.qml
     qml/Theme.qml
     qml/GameVocab.qml

@@ -72,6 +72,7 @@ struct Campaign {
     std::vector<Quest> quests;
     std::vector<SessionLogEntry> sessionLog;
     std::vector<CampaignPage> pages;    // "pages", only when there are any
+    std::vector<std::string> pageFolders;   // the folders made for the pages, so that an empty one stays; foldersOf() reads them
     std::vector<BoardWindow> board;     // "board", only when there are any; the last one is on top
     int64_t updatedAt = 0;
     OrderedJson extra = nullptr;   // members this version does not know, kept and written back
@@ -129,6 +130,11 @@ public:
     // a new name; the old one stays as another name of the page when something is written with it, so no link is lost
     bool renamePage(const std::string& id, const std::string& pageId, const std::string& name, int64_t now);
     bool removePage(const std::string& id, const std::string& pageId, int64_t now);   // its windows on the board go with it
+
+    // folders of pages: a page is in one or in none. Making one that is there, in any capitals, gives the one there; "" for no name
+    std::string addPageFolder(const std::string& id, const std::string& name, int64_t now);
+    bool renamePageFolder(const std::string& id, const std::string& from, const std::string& to, int64_t now);   // false when another has the name
+    bool removePageFolder(const std::string& id, const std::string& name, int64_t now);   // its pages stay, in no folder
 
     // the board (CampaignPages.cpp): sizes and places are held to what can be seen and taken hold of
     std::string addBoardWindow(const std::string& id, BoardWindow window, int64_t now);   // on top; "" for an unknown campaign

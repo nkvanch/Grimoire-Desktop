@@ -125,21 +125,64 @@ TEST_CASE("pages are added, changed, removed, and kept over a save and a load", 
     CHECK_FALSE(book.removePage(camp, a, 5));
 }
 
+TEST_CASE("a folder is made, renamed with its pages, and deleted without them", "[campaign][pages]") {
+    CampaignBook book;
+    const std::string camp = book.create("Ember", 1);
+    const auto folders = [&] { return foldersOf(*book.find(camp)); };
+    CHECK(book.addPageFolder(camp, "  Session 10 ", 2) == "Session 10");
+    CHECK(book.addPageFolder(camp, "session 10", 2) == "Session 10");   // the one that is there, in any capitals
+    CHECK(book.addPageFolder(camp, "  ", 2).empty());
+    CHECK(book.addPageFolder("nope", "A", 2).empty());
+    auto pageIn = [&](const char* name, const char* folder) {
+        CampaignPage p = *book.findPage(camp, book.addPage(camp, "note", name, 3));
+        p.folder = folder;
+        REQUIRE(book.updatePage(camp, p, 3));
+        return p.id;
+    };
+    const std::string plan = pageIn("Plan", " SESSION 10");
+    const std::string recap = pageIn("Recap", "Session 2");   // a new one, named on the page
+    CHECK(book.findPage(camp, plan)->folder == "Session 10");
+    CHECK(folders() == std::vector<std::string>{"Session 10", "Session 2"});
+
+    CHECK_FALSE(book.renamePageFolder(camp, "Session 2", "session 10", 4));   // another folder has that name
+    CHECK_FALSE(book.renamePageFolder(camp, "Session 2", " ", 4));
+    CHECK_FALSE(book.renamePageFolder(camp, "not here", "X", 4));
+    CHECK(book.renamePageFolder(camp, "Session 10", "SESSION 10", 4));   // only its capitals
+    CHECK(book.renamePageFolder(camp, "Session 2", " Before", 4));
+    CHECK(book.findPage(camp, plan)->folder == "SESSION 10");
+    CHECK(book.findPage(camp, recap)->folder == "Before");
+
+    book.removePage(camp, recap, 5);
+    const CampaignBook back = CampaignBook::fromJson(book.toJson());
+    CHECK(foldersOf(*back.find(camp)) == std::vector<std::string>{"SESSION 10", "Before"});   // empty, and still there
+    CHECK(back.findPage(camp, plan)->folder == "SESSION 10");
+    CHECK(book.removePageFolder(camp, "SESSION 10", 6));
+    CHECK_FALSE(book.removePageFolder(camp, "SESSION 10", 6));
+    CHECK(book.findPage(camp, plan)->folder.empty());
+    CHECK(book.removePageFolder(camp, "Before", 6));
+    CHECK_FALSE(book.toJson()["campaigns"][0].contains("pageFolders"));
+}
+
 TEST_CASE("a campaign without pages is written as it always was", "[campaign][pages]") {
     CampaignBook book;
     book.create("A", 1);
     const OrderedJson j = book.toJson()["campaigns"][0];
     CHECK_FALSE(j.contains("pages"));
     CHECK_FALSE(j.contains("board"));
+    CHECK_FALSE(j.contains("pageFolders"));
+    CHECK_FALSE(pageToJson(page("p1", "note", "A")).contains("folder"));
 }
 
 TEST_CASE("pages and board entries of the wrong kind are read as nothing, and unknown members are kept", "[campaign][pages][wrong-kinds]") {
     const OrderedJson j = OrderedJson::parse(R"({"next":9,"campaigns":[{"id":"camp1","name":"A",
-        "pages":[7,null,{"id":"page2","name":5,"also":"x","text":[1]},{"id":"page3","name":"Selka","also":[1,"Riv"],"mood":"sad"}],
+        "pages":[7,null,{"id":"page2","name":5,"also":"x","text":[1]},{"id":"page3","name":"Selka","also":[1,"Riv"],"mood":"sad","folder":[2]},
+                 {"id":"page4","name":"Plan","folder":" Session 5 "}],
+        "pageFolders":[4," ","Empty yet"],
         "board":[3,{"id":"win4","kind":"note","x":"left","w":1e99,"glow":true}]}]})");
     const CampaignBook book = CampaignBook::fromJson(j);
     const Campaign& c = book.campaigns.at(0);
-    REQUIRE(c.pages.size() == 2);
+    REQUIRE(c.pages.size() == 3);
+    CHECK(foldersOf(c) == std::vector<std::string>{"Empty yet", "Session 5"});
     CHECK(c.pages[1].also == std::vector<std::string>{"Riv"});
     REQUIRE(c.board.size() == 1);
     CHECK(c.board[0].x == 0);
@@ -311,6 +354,27 @@ TEST_CASE("a campaign written as Markdown files reads back as the same pages", "
     CHECK(back[0].forPlayers == "A quiet rider.");
     CHECK(back[0].picture == "abc.jpg");
     CHECK(back[0].text == "Lives in [[Harun-Va|harun-va]].\n\nSee [[Harun-Va|the city]].");
+}
+
+TEST_CASE("the pages of a folder are written in a folder, by a name that is safe and only its own", "[campaign][markdown][security]") {
+    CampaignBook book;
+    const std::string camp = book.create("A", 1);
+    // the phone app's cases (its src/engine/__tests__/campaignMarkdown.test.ts)
+    const std::vector<std::pair<std::string, std::string>> cases = {
+        {"Selka", "Session 5: the port"}, {"selka", "../../evil"}, {"Tide", "Pictures"}, {"Ebb", "a/b"}, {"Flow", "A-B"}, {"Loose", ""}};
+    for (const auto& [name, folder] : cases) {
+        CampaignPage p = *book.findPage(camp, book.addPage(camp, "note", name, 1));
+        p.folder = folder;
+        if (folder.empty()) p.text = "See Tide.";
+        book.updatePage(camp, p, 1);
+    }
+    const auto files = campaignMarkdownFiles(*book.find(camp));
+    std::vector<std::string> names;
+    for (const auto& f : files) names.push_back(f.name);
+    CHECK(names ==
+          std::vector<std::string>{"Session 5- the port/Selka.md", "-..-evil/selka 2.md", "Pictures 2/Tide.md", "a-b/Ebb.md", "A-B 2/Flow.md", "Loose.md"});
+    CHECK(files.back().text.find("See [[Tide]].") != std::string::npos);   // Obsidian finds a file by its name in any folder
+    for (size_t i = 0; i < files.size(); ++i) CHECK(pagesFromMarkdown(files[i].text, 0, "x")[0].folder == cases[i].second);
 }
 
 TEST_CASE("file names are safe on every system and never the same", "[campaign][markdown][security]") {

@@ -14,13 +14,15 @@ RowLayout {
     signal putOnBoard(string id)
     property bool editing: false
     property string kind: ""                   // the kind listed, "" for all
+    property string folder: ""                 // the folder looked into, "" for every page
+    readonly property string openFolder: pages.folders.indexOf(folder) >= 0 ? folder : ""     // it may be gone, or another campaign's
     property string note: ""
     readonly property var page: pages.page
     readonly property bool has: !!page.id
     readonly property var kinds: [{ id: "person", label: "Person" }, { id: "place", label: "Place" }, { id: "thing", label: "Thing" }, { id: "note", label: "Note" }]
     readonly property var rows: {
         const q = search.text.trim().toLowerCase()
-        return pages.pages.filter(p => (kind === "" || p.kind === kind) && (q === "" || p.name.toLowerCase().indexOf(q) >= 0 || p.also.toLowerCase().indexOf(q) >= 0))
+        return pages.pages.filter(p => (kind === "" || p.kind === kind) && (openFolder === "" || p.folder === openFolder) && (q === "" || p.name.toLowerCase().indexOf(q) >= 0 || p.also.toLowerCase().indexOf(q) >= 0))
     }
     spacing: 0
 
@@ -35,6 +37,7 @@ RowLayout {
     function labelOf(id) { for (const k of kinds) if (k.id === id) return k.label; return "" }
 
     AskDialog { id: ask }
+    NameDialog { id: nameFolder }
     FileDialog {
         id: picturePicker
         title: "A picture for this page"
@@ -66,6 +69,52 @@ RowLayout {
             Layout.fillHeight: true
             clip: true
             model: root.rows
+            // the folders scroll with the list, however many there are
+            header: ColumnLayout {
+                width: ListView.view.width
+                spacing: Theme.space4
+                Chips {
+                    objectName: "folderList"
+                    visible: root.pages.folders.length > 0
+                    pills: true
+                    label: "Folder"
+                    value: root.openFolder
+                    options: [{ id: "", label: "All pages" }].concat(root.pages.folders.map(f => ({ id: f, label: f })))
+                    onPicked: id => root.folder = id
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: Theme.space4
+                    spacing: Theme.space3
+                    PushButton {
+                        objectName: "newFolder"
+                        text: "New folder"
+                        onClicked: nameFolder.openFor("New folder", "", "Create", name => { root.folder = root.pages.addFolder(name); return "" })
+                    }
+                    PushButton {
+                        objectName: "renameFolder"
+                        visible: root.openFolder !== ""
+                        text: "Rename folder"
+                        onClicked: nameFolder.openFor("Rename folder", root.openFolder, "Save", name => {
+                            const why = root.pages.renameFolder(root.openFolder, name)
+                            if (why === "") root.folder = name.trim()
+                            return why
+                        })
+                    }
+                    PushButton {
+                        objectName: "deleteFolder"
+                        visible: root.openFolder !== ""
+                        text: "Delete folder"
+                        onClicked: {
+                            const name = root.openFolder
+                            const inside = root.pages.pages.filter(p => p.folder === name).length
+                            const kept = inside === 0 ? "There is nothing in it." : inside === 1 ? "The page in it stays, in no folder."
+                                                                                                 : "The " + inside + " pages in it stay, in no folder."
+                            ask.openFor("Delete the folder “" + name + "”? " + kept, "Delete", () => root.pages.removeFolder(name))
+                        }
+                    }
+                }
+            }
             C.ScrollBar.vertical: C.ScrollBar { policy: C.ScrollBar.AsNeeded }
             property int keyRow: 0
             function focusRow(i) {
@@ -94,10 +143,11 @@ RowLayout {
                 }
                 Label {
                     id: what
-                    visible: root.kind === ""
+                    width: Math.min(implicitWidth, parent.width * 0.5)      // a long folder's name leaves room for the page's
                     anchors.right: parent.right; anchors.rightMargin: Theme.space5
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.labelOf(row.modelData.kind)
+                    readonly property string folder: root.openFolder === "" && row.modelData.folder ? "in " + row.modelData.folder : ""
+                    text: [root.kind === "" ? root.labelOf(row.modelData.kind) : "", folder].filter(s => s).join(", ")
                     color: row.on ? Theme.pickedInk : Theme.dim
                     font.pixelSize: Theme.fontBody
                 }
@@ -119,7 +169,7 @@ RowLayout {
             Label {
                 visible: list.count === 0
                 width: parent.width
-                text: root.pages.pages.length === 0 ? "No pages yet." : "No page of that name."
+                text: root.openFolder !== "" && root.kind === "" && search.text.trim() === "" ? "Nothing in this folder yet." : root.pages.pages.length === 0 ? "No pages yet." : "No such page here."
                 color: Theme.dim
             }
         }
@@ -205,6 +255,25 @@ RowLayout {
                     visible: root.editing
                     Layout.fillWidth: true
                     spacing: Theme.space3
+                    Label { text: "Folder"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
+                    Chips {
+                        objectName: "pageFolder"
+                        pills: true
+                        label: "Folder"
+                        value: root.page.folder || ""
+                        options: [{ id: "", label: "No folder" }].concat(root.pages.folders.map(f => ({ id: f, label: f })))
+                        onPicked: id => root.pages.setFolder(root.page.id, id)
+                    }
+                    PushButton {
+                        objectName: "pageNewFolder"
+                        text: "New folder"
+                        onClicked: nameFolder.openFor("New folder", "", "Create", name => { root.pages.setFolder(root.page.id, name); return "" })
+                    }
+                }
+                ColumnLayout {
+                    visible: root.editing
+                    Layout.fillWidth: true
+                    spacing: Theme.space3
                     Label { text: "Other names, with commas between"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
                     FieldInput {
                         objectName: "pageAlso"
@@ -216,7 +285,13 @@ RowLayout {
                         onEditingFinished: if (root.has && text !== root.page.also) root.pages.setAlso(root.page.id, text)
                     }
                 }
-                Label { visible: !root.editing && !!root.page.also; Layout.fillWidth: true; text: "Also " + (root.page.also || ""); color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone }
+                Label {
+                    readonly property string folder: root.page.folder ? "In " + root.page.folder : ""
+                    visible: !root.editing && text.length > 0
+                    Layout.fillWidth: true
+                    text: root.page.also ? (folder ? folder + ", also " : "Also ") + root.page.also : folder
+                    color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone
+                }
 
                 Image {
                     objectName: "pagePicture"
@@ -323,7 +398,7 @@ RowLayout {
         property string kind: "person"
         function openDialog() { newPageName.text = ""; open(); newPageName.forceActiveFocus() }
         function create() {
-            if (root.pages.add(kind, newPageName.text).length === 0) return
+            if (root.pages.add(kind, newPageName.text, root.openFolder).length === 0) return
             close()
             root.editing = true
         }

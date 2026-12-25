@@ -119,6 +119,58 @@ TEST_CASE("a box left by picking another page keeps its words for its own page",
     CHECK(t.pages->pageById(t.port).value("also").toString().isEmpty());
 }
 
+TEST_CASE("a folder is made on the list, a page is moved into it, and deleting it keeps the page", "[app][campaign][pages]") {
+    Table t;
+    t.app.click(QStringLiteral("openPages"));
+    CHECK_FALSE(t.app.shown(QStringLiteral("renameFolder")));
+    t.app.click(QStringLiteral("newFolder"));
+    t.app.type(QStringLiteral("nameField"), QStringLiteral("Session 5"));
+    t.app.click(QStringLiteral("nameSave"));
+    QQuickItem* list = t.app.wait(QStringLiteral("pageList"));
+    CHECK(t.app.findText(QStringLiteral("Nothing in this folder yet."), list) != nullptr);   // it opens
+    t.app.click(QStringLiteral("newPage"));
+    t.app.type(QStringLiteral("newPageName"), QStringLiteral("Plan"));
+    t.app.click(QStringLiteral("newPageCreate"));
+    CHECK(t.pages->page().value("folder").toString() == QStringLiteral("Session 5"));
+    CHECK(list->property("count").toInt() == 1);
+
+    // another page is moved from its own form, and to a folder that is new
+    t.pages->setPageId(t.selka);
+    t.app.click(QStringLiteral("pageNewFolder"));
+    t.app.type(QStringLiteral("nameField"), QStringLiteral("Factions"));
+    t.app.click(QStringLiteral("nameSave"));
+    CHECK(t.pages->pageById(t.selka).value("folder").toString() == QStringLiteral("Factions"));
+    t.app.clickIn(QStringLiteral("pageFolder"), QStringLiteral("Session 5"));
+    CHECK(t.pages->pageById(t.selka).value("folder").toString() == QStringLiteral("Session 5"));
+    CHECK(list->property("count").toInt() == 2);
+
+    t.app.click(QStringLiteral("renameFolder"));
+    t.app.type(QStringLiteral("nameField"), QStringLiteral("factions"));
+    t.app.click(QStringLiteral("nameSave"));
+    CHECK(t.app.findText(QStringLiteral("There is a folder of that name already.")) != nullptr);
+    t.app.type(QStringLiteral("nameField"), QStringLiteral("Session 6"));
+    t.app.click(QStringLiteral("nameSave"));
+    CHECK(t.pages->folders() == QStringList{QStringLiteral("Factions"), QStringLiteral("Session 6")});
+    CHECK(list->property("count").toInt() == 2);   // still the open one
+    t.app.click(QStringLiteral("deleteFolder"));
+    t.app.click(QStringLiteral("askGo"));
+    CHECK(t.pages->folders() == QStringList{QStringLiteral("Factions")});
+    CHECK(list->property("count").toInt() == 3);
+}
+
+TEST_CASE("the export asks what its new folder is called", "[app][campaign][markdown]") {
+    Table t;
+    t.app.click(QStringLiteral("openPages"));
+    t.app.click(QStringLiteral("exportPagesButton"));
+    CHECK(t.app.wait(QStringLiteral("nameField"))->property("text").toString() == QStringLiteral("Ember Coast"));
+    QTemporaryDir out;
+    // the system's own window that asks where is not opened in a test: this is what it calls
+    QMetaObject::invokeMethod(t.app.findAny(QStringLiteral("campaignsPage")), "exportPages", Q_ARG(QVariant, QUrl::fromLocalFile(out.path())),
+                              Q_ARG(QVariant, QStringLiteral("For Obsidian")));
+    CHECK(QFile::exists(out.filePath(QStringLiteral("For Obsidian/Selka.md"))));
+    CHECK(t.app.text(QStringLiteral("pagesNote")).contains(QStringLiteral("For Obsidian")));
+}
+
 TEST_CASE("a name in the session log opens its page", "[app][campaign][pages]") {
     Table t;
     t.campaigns->addSessionLogEntry(t.id, QStringLiteral("note"), QStringLiteral("Selka"));
@@ -328,7 +380,19 @@ TEST_CASE("pictures of the campaign pages", "[.][screenshots-pages]") {
     shot(t.app.window, "pages-none");
     t.pages->setPageId(t.pages->pages().at(t.pages->pages().size() / 2).toMap().value("id").toString());
     shot(t.app.window, "pages-one");
+    // folders: the list with a long name in it, one open, the form of a page in one, and the export's question
+    t.pages->setFolder(t.selka, QStringLiteral("Session 5"));
+    t.pages->setFolder(t.port, QStringLiteral("Everything the party has not found out yet"));
+    shot(t.app.window, "folders-all");
+    t.app.clickIn(QStringLiteral("folderList"), QStringLiteral("Session 5"));
     t.pages->setPageId(t.selka);
+    t.app.click(QStringLiteral("pageEdit"));
+    shot(t.app.window, "folders-one");
+    t.app.click(QStringLiteral("exportPagesButton"));
+    shot(t.app.window, "folders-export");
+    QTest::keyClick(t.app.window, Qt::Key_Escape);
+    t.app.clickIn(QStringLiteral("folderList"), QStringLiteral("All pages"));
+    t.app.click(QStringLiteral("pageEdit"));
     auto& theme = *t.app.engine.rootContext()->contextProperty(QStringLiteral("appSettings")).value<AppSettings*>();
     const QString themeBefore = theme.theme();
     theme.setTheme(QStringLiteral("light"));

@@ -222,7 +222,11 @@ Item {
     CharacterInfoDialog { id: infoDialog; character: root.viewModel }
 
     // a new name, after the character is made
-    RenameDialog { id: renameDialog; objectName: "renameDialog"; character: root.viewModel }
+    NameDialog {
+        id: renameDialog
+        objectName: "renameDialog"
+        function openDialog() { openFor("Rename", root.viewModel.name, "Save", name => root.viewModel.renameCharacter(name)) }
+    }
 
     // Custom rule profiles (G03)
     RuleProfileDialog { id: ruleProfileDialog; character: root.viewModel }

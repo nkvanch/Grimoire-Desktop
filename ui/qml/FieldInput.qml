@@ -10,6 +10,8 @@ C.TextField {
     font.family: Theme.fontUi
     font.pixelSize: Theme.fontEmphasis
     selectByMouse: true
+    selectionColor: Theme.goldDim            // the system's own is a bright blue
+    selectedTextColor: Theme.text
     Accessible.name: placeholderText
     background: Rectangle { color: Theme.field; radius: Theme.radiusLg; border.color: parent.activeFocus ? Theme.gold : Theme.borderStrong }
 }

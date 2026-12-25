@@ -21,11 +21,15 @@ struct CampaignPage {
     std::string text;                 // the DM's own, in Markdown; never shown to players
     std::string forPlayers;           // what the players may know, in Markdown
     std::string picture;              // the name of a file in the campaigns' picture folder; empty for none
+    std::string folder;               // the name of the folder the DM put it in; empty for none
     int64_t updatedAt = 0;
     OrderedJson extra = nullptr;      // members this version does not know, kept and written back
 };
 OrderedJson pageToJson(const CampaignPage& page);
 CampaignPage pageFromJson(const OrderedJson& json);
+
+// The folders of the campaign's pages: those the DM made, in that order, and any other a page names.
+std::vector<std::string> foldersOf(const Campaign& campaign);
 
 // One window on a campaign's board: where it lies on the surface, how large it is, and what it shows.
 struct BoardWindow {

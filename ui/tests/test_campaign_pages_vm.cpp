@@ -171,6 +171,7 @@ TEST_CASE("a campaign goes out as a folder and comes back the same, pictures too
     const QString selka = book.pages.add(QStringLiteral("person"), QStringLiteral("Selka"));
     book.pages.setText(selka, QStringLiteral("Lives in the port."));
     book.pages.setPicture(selka, writePicture(book.dir, QStringLiteral("face.png"), Qt::blue));
+    book.pages.setFolder(selka, QStringLiteral("People"));
     book.pages.add(QStringLiteral("place"), QStringLiteral("The port"));
 
     QTemporaryDir out;
@@ -183,13 +184,42 @@ TEST_CASE("a campaign goes out as a folder and comes back the same, pictures too
     const QString folder = first.value("folder").toString();
     Book other;
     QList<QUrl> files;
-    for (const QString& name : QDir(folder).entryList({QStringLiteral("*.md")})) files << QUrl::fromLocalFile(folder + QLatin1Char('/') + name);
+    for (const char* name : {"People/Selka.md", "The port.md"}) files << QUrl::fromLocalFile(folder + QLatin1Char('/') + QString::fromLatin1(name));
     other.pages.readDocuments(files);
     CHECK(other.pages.importPages(0, {}) == 2);
     other.pages.setPageId(other.pages.pages().at(0).toMap().value("id").toString());
     CHECK(other.pages.page().value("name").toString() == QStringLiteral("Selka"));
     CHECK(other.pages.page().value("kind").toString() == QStringLiteral("person"));
-    CHECK_FALSE(other.pages.page().value("picture").toString().isEmpty());
+    CHECK(other.pages.page().value("folder").toString() == QStringLiteral("People"));
+    CHECK_FALSE(other.pages.page().value("picture").toString().isEmpty());   // beside the folder of the page's file
+
+    const QVariantMap named = book.pages.exportMarkdown(QUrl::fromLocalFile(out.path()), QStringLiteral(" For: Obsidian "));
+    CHECK(named.value("folder").toString().endsWith(QStringLiteral("/For- Obsidian")));
+}
+
+TEST_CASE("folders of pages: listed by number, kept, and what comes in while one is open goes into it", "[campaign][pages]") {
+    Book book;
+    for (const char* name : {"Session 10", "Session 2", "factions"}) CHECK(book.pages.addFolder(QString::fromLatin1(name)) == QString::fromLatin1(name));
+    CHECK(book.pages.folders() == QStringList{QStringLiteral("factions"), QStringLiteral("Session 2"), QStringLiteral("Session 10")});
+    CHECK(book.pages.renameFolder(QStringLiteral("factions"), QStringLiteral("session 2")) == QStringLiteral("There is a folder of that name already."));
+    CHECK(book.pages.renameFolder(QStringLiteral("factions"), QStringLiteral("Factions")).isEmpty());
+
+    const QString plan = book.pages.add(QStringLiteral("note"), QStringLiteral("Plan"), QStringLiteral("Session 2"));
+    CHECK(book.pages.page().value("folder").toString() == QStringLiteral("Session 2"));
+    book.pages.setFolder(plan, QStringLiteral("Session 11"));
+    CHECK(book.pages.folders().last() == QStringLiteral("Session 11"));
+    const QUrl own = writeText(book.dir, QStringLiteral("Guild.md"), "---\nfolder: \"factions\"\n---\nSalt.\n");
+    const QUrl none = writeText(book.dir, QStringLiteral("Dunmar.md"), "A port.\n");
+    book.pages.readDocuments({own, none});
+    CHECK(book.pages.importPages(0, {}, QStringLiteral("Session 2")) == 2);
+
+    CampaignViewModel again;
+    QStringList rows;
+    for (const auto& p : again.pages()->pages()) rows << p.toMap().value("name").toString() + QLatin1Char('/') + p.toMap().value("folder").toString();
+    CHECK(rows == QStringList{QStringLiteral("Dunmar/Session 2"), QStringLiteral("Guild/Factions"), QStringLiteral("Plan/Session 11")});
+    again.pages()->removeFolder(QStringLiteral("Session 11"));
+    CHECK(again.pages()->pageById(plan).value("folder").toString().isEmpty());
+    CHECK(again.pages()->folders().size() == 3);
 }
 
 TEST_CASE("the quick search finds what every campaign holds, the open one first", "[campaign][pages]") {

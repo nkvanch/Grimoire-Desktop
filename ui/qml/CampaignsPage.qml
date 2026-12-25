@@ -31,8 +31,18 @@ Item {
     }
     property string pagesNote: ""       // what came of an import or an export
     onViewChanged: pagesNote = ""
-    ImportPagesDialog { id: importPages; pages: campaigns.pages; onDone: message => page.pagesNote = message }
-    FolderDialog { id: exportPagesDialog; title: "Where to write the campaign's folder"; onAccepted: page.pagesNote = campaigns.pages.exportMarkdown(selectedFolder).message }
+    ImportPagesDialog { id: importPages; pages: campaigns.pages; into: pagesView.openFolder; onDone: message => page.pagesNote = message }
+    // first what the new folder is called, then where it goes
+    NameDialog { id: exportName }
+    FolderDialog { id: exportWhere; property string name: ""; title: "Where to put the folder “" + name + "”"; onAccepted: page.exportPages(selectedFolder, name) }
+    function exportPages(into, name) { pagesNote = campaigns.pages.exportMarkdown(into, name).message }
+    function askExport() {
+        exportName.openFor("Export to a new folder", current.name, "Choose where…", name => {
+            exportWhere.name = name.trim()
+            exportWhere.open()
+            return ""
+        })
+    }
     FileDialog {
         id: exportFightDialog
         property string encounterId: ""
@@ -132,7 +142,7 @@ Item {
                 }
                 PushButton { implicitHeight: 38; objectName: "newPage"; visible: page.view === "pages"; text: "New page"; onClicked: pagesView.addPage() }
                 PushButton { implicitHeight: 38; objectName: "importPagesButton"; visible: page.view === "pages"; text: "Import…"; onClicked: { pagesView.leave(); importPages.choose() } }
-                PushButton { implicitHeight: 38; objectName: "exportPagesButton"; visible: page.view === "pages"; text: "Export…"; onClicked: { pagesView.leave(); exportPagesDialog.open() } }
+                PushButton { implicitHeight: 38; objectName: "exportPagesButton"; visible: page.view === "pages"; text: "Export…"; onClicked: { pagesView.leave(); page.askExport() } }
                 PushButton { implicitHeight: 38; objectName: "boardAddPage"; visible: page.view === "board"; text: "Page…"; onClicked: board.pickPage() }
                 Repeater {
                     model: page.view === "board" ? [{ id: "note", label: "Note" }, { id: "party", label: "Party" }, { id: "fight", label: "Turn order" }, { id: "quests", label: "Quests" }, { id: "log", label: "Session log" }] : []
