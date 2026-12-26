@@ -14,6 +14,8 @@
 #include <QDir>
 #include <QFile>
 #include <QImage>
+#include <QLocale>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 
 namespace {
@@ -195,6 +197,17 @@ TEST_CASE("a campaign goes out as a folder and comes back the same, pictures too
 
     const QVariantMap named = book.pages.exportMarkdown(QUrl::fromLocalFile(out.path()), QStringLiteral(" For: Obsidian "));
     CHECK(named.value("folder").toString().endsWith(QStringLiteral("/For- Obsidian")));
+}
+
+TEST_CASE("names with numbers are in number order on a computer with no language set", "[campaign][pages]") {
+    const QLocale before;
+    const auto restore = qScopeGuard([&before] { QLocale::setDefault(before); });
+    QLocale::setDefault(QLocale::c());   // what a Linux computer without LANG has
+    Book book;
+    for (const char* name : {"PC 10", "PC 2"}) book.pages.add(QStringLiteral("person"), QString::fromLatin1(name));
+    for (const char* name : {"Session 10", "Session 2"}) book.pages.addFolder(QString::fromLatin1(name));
+    CHECK(namesOf(book.pages.pages()) == QStringList{QStringLiteral("PC 2"), QStringLiteral("PC 10")});
+    CHECK(book.pages.folders() == QStringList{QStringLiteral("Session 2"), QStringLiteral("Session 10")});
 }
 
 TEST_CASE("folders of pages: listed by number, kept, and what comes in while one is open goes into it", "[campaign][pages]") {

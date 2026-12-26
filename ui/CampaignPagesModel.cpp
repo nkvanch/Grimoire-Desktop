@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QLocale>
 #include <QSaveFile>
 #include <QSet>
 #include <QSize>
@@ -98,7 +99,8 @@ void CampaignPagesModel::rebuild() {
     if (const Campaign* c = campaign()) {
         std::vector<const CampaignPage*> sorted;
         for (const auto& p : c->pages) sorted.push_back(&p);
-        QCollator byName;
+        const QLocale here = QLocale().collation();
+        QCollator byName(here.language() == QLocale::C ? QLocale(QLocale::English) : here);   // with no language set, Qt would not read the numbers
         byName.setNumericMode(true);   // "PC 2" before "PC 10"
         byName.setCaseSensitivity(Qt::CaseInsensitive);
         std::stable_sort(sorted.begin(), sorted.end(),
