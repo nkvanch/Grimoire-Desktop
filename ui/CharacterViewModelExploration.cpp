@@ -5,11 +5,11 @@
 using namespace grimoire;
 
 QVariantMap CharacterViewModel::explorationOf(const OrderedJson& entity, const OrderedJson& derived) const {
-    auto words = [](const OrderedJson& list) {
+    const dnd5e::Vocabulary vocabulary = vocabularyFor(&content());
+    auto names = [&](const OrderedJson& list, auto nameOf) {
         QStringList out;
-        if (list.is_array())
-            for (const auto& v : list)
-                if (v.is_string()) out << prettify(v.get<std::string>());
+        for (const auto& v : list)
+            if (v.is_string()) out << QString::fromStdString(nameOf(v.get<std::string>(), vocabulary));
         return out;
     };
     auto list = [](const std::vector<std::string>& v) {
@@ -40,8 +40,8 @@ QVariantMap CharacterViewModel::explorationOf(const OrderedJson& entity, const O
     out["manualSenses"] = manualSenses;
     out["manualMovement"] = manualMovement;
     const OrderedJson& prof = objectOrEmpty(entity, "proficiencies");
-    out["languages"] = words(arrayOrEmpty(prof, "languages"));
-    out["tools"] = words(arrayOrEmpty(prof, "tools"));
+    out["languages"] = names(arrayOrEmpty(prof, "languages"), languageName);
+    out["tools"] = names(arrayOrEmpty(prof, "tools"), toolName);
     QVariantList features;
     if (entity.contains("features") && entity["features"].is_array()) {
         for (const auto& f : entity["features"]) {

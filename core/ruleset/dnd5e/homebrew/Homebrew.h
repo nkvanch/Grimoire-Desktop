@@ -4,6 +4,7 @@
 #include "core/ruleset/dnd5e/Dnd5eFacts.h"
 #include "core/ruleset/dnd5e/content/Ids.h"   // toId, used by the callers of this header too
 
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -137,11 +138,16 @@ OrderedJson compileBackgroundFields(const OrderedJson& draft, const std::string&
 OrderedJson compileConditionFields(const OrderedJson& draft, const std::string& id, const OrderedJson* features = nullptr);
 // A spell list for a draft: {name, description, classId (the class it is suggested for), spellIds}.
 OrderedJson compileSpellListFields(const OrderedJson& draft, const std::string& id);
+// An infusion, and an option for a class's lists (rules/OptionLists.h), for a draft {name, description, minLevel, itemType | lists, trait}: records of the
+// types kInfusionRecord and kOptionRecord. An infusion that is only words has a null feature.
+OrderedJson compileInfusionFields(const OrderedJson& draft, const std::string& id);
+OrderedJson compileOptionFields(const OrderedJson& draft, const std::string& id);
 // A monster's stat block for a draft: its numbers read the way the builder reads them (a number that does not parse falls back to a
 // default), each trait compiled to a feature, and the limited-use pools those traits make. An edit passes what the builder has no field
-// for back in: `keptFeatures` replaces the compiled traits, `keptResources` is used when the traits make no pool, `keptSkills` are the
-// printed skill bonuses.
-OrderedJson compileMonsterFields(const OrderedJson& draft, const std::string& id, const OrderedJson* keptFeatures = nullptr,
+// for back in: `featureFor` gives the feature a trait already is (null: compile it), `keptResources` are the pools the monster had, which
+// the traits' own join (one of the same id is replaced), `keptSkills` are the printed skill bonuses.
+using FeatureForTrait = std::function<OrderedJson(const OrderedJson& trait, const std::set<std::string>& usedIds)>;
+OrderedJson compileMonsterFields(const OrderedJson& draft, const std::string& id, const FeatureForTrait& featureFor = {},
                                  const OrderedJson* keptResources = nullptr, const OrderedJson* keptSkills = nullptr);
 // A subrace attached to an existing species (one of the packs', or the person's own): {name, abiBonuses, traits, pendingChoices, origin,
 // rulesetId}. Its id is the species' id and its name; its draft rides along for editing.
@@ -165,6 +171,7 @@ ValidationResult validateRace(const OrderedJson& race);   // also what a backgro
 ValidationResult validateSubclass(const OrderedJson& subclass);
 ValidationResult validateSpellList(const OrderedJson& list);
 ValidationResult validateMonster(const OrderedJson& monster);
+ValidationResult validateOwnOption(const std::string& type, const OrderedJson& draft);   // the draft of an infusion or option, by its record type
 // The check for a record of any homebrew type ("race", "subrace", "class", ..., "feature", "spellList"), as a package import runs it.
 ValidationResult validateContent(const std::string& type, const OrderedJson& record);
 

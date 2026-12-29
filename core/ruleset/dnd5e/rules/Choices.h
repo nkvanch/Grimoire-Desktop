@@ -18,7 +18,7 @@ namespace grimoire {
 // ends with the same recompute the phone app runs after every change.
 //
 // Not covered yet (refused with a note): a plain spell pick or pool option can be re-picked after the fact (replaceSpellChoiceSelection,
-// replacePoolOption below), but a background or subclass swap, a repeatable feature-pool option taken with a target, infusions, and
+// replacePoolOption below), but a background or subclass swap, a repeatable feature-pool option taken with a target, and
 // picking a tool or language from the full catalog when the choice is not a short list cannot.
 
 // A choice the app makes by itself: its pool holds exactly as many options as it asks for (never an ability score improvement, a feat or a spell).
@@ -188,11 +188,11 @@ ChoiceResult applyProficiencyChoice(CharacterDocument& character, const std::str
 // One unresolved choice as a window shows it:
 //   {id, prompt, kind, count, mode, options:[{id,label,detail,unmet:[...]}], reason}
 // `mode` says how it is taken: "pick" (resolveChoice), "pool" (applyPoolChoice), "asi", "subclass", "spell", "expertise", "tool",
-// "language", or "unsupported" (with `reason`). Options of a spell choice are the candidates the choice's own filter allows.
+// "language", "infusion" (applyInfusionChoice, rules/Infusions.h), or "unsupported" (with `reason`). Options of a spell choice are the candidates the choice's own filter allows.
 // A table without feats (`featsEnabled` false) offers an "asi" choice as the improvement alone, and shows one that was only ever a feat as
 // unsupported, with the reason.
 // A skill choice's row also says which options are `alreadyTrained`, which are `replacement`s (skillOverlapMode "replacement" and the list
-// is short) and how many picks are `achievable`.
+// is short) and how many picks are `achievable`. An option that is a skill (a skill or an expertise choice) names the `ability` it is based on ("dex").
 OrderedJson describePendingChoices(const CharacterDocument& character, const ItemCatalog& catalog, bool featsEnabled = true,
                                    const std::string& skillOverlapMode = "replacement");
 

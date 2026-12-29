@@ -26,8 +26,6 @@ ColumnLayout {
         FieldText { Layout.fillWidth: true; label: "Source link (optional)"; text: page.draft.sourceLink || ""; onEdited: v => page.setField("sourceLink", v) }
     }
     FieldText { Layout.fillWidth: true; multiline: true; label: "Description *"; text: page.draft.description || ""; onEdited: v => page.setField("description", v) }
-    Label { visible: !!page.draft.keepOriginalMechanics; text: "This feat's mechanics came from a saved record and are kept unless you change the effect below."
-            color: Theme.dim; font.pixelSize: Theme.fontBody; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
     }
     ColumnLayout {
         visible: page.currentStepItem === featEffect
@@ -39,7 +37,11 @@ ColumnLayout {
         hint: "Always on, for the character who takes the feat."
         summary: page.effectSentence
         tint: Theme.feats
-        TraitEditor { Layout.fillWidth: true; showHeading: false; rulesetId: page.draft.rulesetId || ""; trait: page.draft.trait || ({}); allowLeveledGrants: false; searchSpells: page.spellSearch; onEdited: next => page.setTrait(next) }
+        TraitEditor {
+            Layout.fillWidth: true; showHeading: false; rulesetId: page.draft.rulesetId || ""; trait: page.draft.trait || ({}); allowLeveledGrants: false; searchSpells: page.spellSearch
+            kept: page.draft.keepOriginalMechanics ? "This feat's mechanics came from a saved record and are kept unless you change the effect." : ""
+            onEdited: next => page.setTrait(next)
+        }
     }
     }
 

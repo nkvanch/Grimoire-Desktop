@@ -1,9 +1,11 @@
 #include "core/ruleset/dnd5e/rules/EffectPipeline.h"
 #include "core/io/JsonMembers.h"
 #include "core/ruleset/dnd5e/rules/FeatureModes.h"
+#include "core/ruleset/dnd5e/rules/Infusions.h"
 
 #include "core/ruleset/dnd5e/rules/RecordOverlay.h"
 #include "core/ruleset/dnd5e/rules/Transformation.h"
+#include "core/ruleset/dnd5e/rules/ToolsAndLanguages.h"
 
 #include "core/mechanics/Stacking.h"
 #include "core/ruleset/dnd5e/Dnd5eFacts.h"
@@ -422,9 +424,22 @@ Effects collectAllEffects(const OrderedJson& entity, std::vector<std::string>& u
     for (const auto& inst : equippedItems) {
         const std::string itemId = textMember(inst, "itemId");
         const OrderedJson* def = resolveItem(catalog, itemId);
-        if (!itemMechanicallyActive(inst, def)) continue;
+        auto addArmor = [&](const OrderedJson& effect) {
+            Fx fx;
+            fx.effect = effect;
+            fx.sourceName = def ? textMember(*def, "name") : itemId;
+            fx.sourceId = anyMember(inst, "id") && anyMember(inst, "id")->is_string() ? textMember(inst, "id") : itemId;
+            fx.sourceKind = "item";
+            effects.push_back(std::move(fx));
+        };
+        if (!itemMechanicallyActive(inst, def)) {   // not attuned: its magic is off, and armor or a shield still counts as a plain one
+            const auto plain = def ? statedArmorAc(*def, textMember(inst, "baseArmor"), std::nullopt, &vocabulary, true) : std::nullopt;
+            if (plain) addArmor(*plain);
+            continue;
+        }
         for (const OrderedJson* fi : effectiveItemFeatures(inst, def)) {
             for (const auto& effect : effectsInForce(*fi, entity, modeKey(textMember(*fi, "id"), textMember(inst, "id")))) {   // each owned copy its own mode
+                if (!itemEffectReached(effect, *fi, entity, catalog)) continue;
                 const OrderedJson* cond = anyMember(effect, "condition");
                 if (cond && !cond->is_null()) {
                     if (!cond->is_string() || !conditionActive(cond->get<std::string>(), entity, activeConditionIds, worn)) continue;
@@ -443,7 +458,7 @@ Effects collectAllEffects(const OrderedJson& entity, std::vector<std::string>& u
         }
         // armor or a shield whose data carries no AC effect of its own gives the class it states, or its base armor's (statedArmorAc); without
         // the definition, the one written on the copy when it was equipped. Read from the definition, not from the copy's features: an infusion
-        // that adds to AC must not take the armor's own class away (the phone app passes the copy's features and loses it; found 2026-11-18)
+        // that adds to AC must not take the armor's own class away
         std::optional<OrderedJson> stated;
         if (def) {
             const OrderedJson* bonus = anyMember(inst, "magicBonus");
@@ -453,14 +468,7 @@ Effects collectAllEffects(const OrderedJson& entity, std::vector<std::string>& u
         } else if (const OrderedJson* kept = anyMember(inst, "statedAc"); kept && kept->is_object()) {
             stated = *kept;
         }
-        if (stated) {
-            Fx fx;
-            fx.effect = *stated;
-            fx.sourceName = def ? textMember(*def, "name") : itemId;
-            fx.sourceId = anyMember(inst, "id") && anyMember(inst, "id")->is_string() ? textMember(inst, "id") : itemId;
-            fx.sourceKind = "item";
-            effects.push_back(std::move(fx));
-        }
+        if (stated) addArmor(*stated);
     }
     // a Wild Shape form's own typed defenses, only while it is worn
     const OrderedJson* ws = anyMember(entity, "wildShapeState");
@@ -629,6 +637,7 @@ Proficiencies deriveProficiencies(DerivedRun& r, NativeDerived& out) {
     const OrderedJson& entity = r.entity;
     const double level = r.level;
     Effects& all = r.all;
+    const dnd5e::Vocabulary vocabulary = vocabularyFor(r.items);
     std::set<std::string> trained, expertise;
     for (const auto& e : arrayOrEmpty(entity, "entitlements")) {
         const double minLevel = numberOf(e, "minLevel").value_or(0);
@@ -673,7 +682,7 @@ Proficiencies deriveProficiencies(DerivedRun& r, NativeDerived& out) {
     }
     // a granted skill the character has no entry for yet: a pack's, given its entry here with its ability (the phone app's derivedStats)
     if (r.items) {
-        for (const auto& entry : dnd5e::dnd5eVocabulary(*r.items).skills) {
+        for (const auto& entry : vocabulary.skills) {
             if (skills.count(entry.id) || !(trained.count(entry.id) || expertise.count(entry.id))) continue;
             skills[entry.id] = SkillEntry{entry.ability, true, expertise.count(entry.id) > 0, 0};
         }
@@ -700,7 +709,7 @@ Proficiencies deriveProficiencies(DerivedRun& r, NativeDerived& out) {
         else if (kind == "cantrip_access") pushUnique(entCantrips, key, false);
     }
     std::vector<std::string> grantedTools, grantedWeapons, grantedArmor, grantedLanguages;
-    for (const auto& t : entTools) pushUnique(grantedTools, t, true);
+    for (const auto& t : entTools) pushUnique(grantedTools, toolKey(t, vocabulary), true);
     for (const auto& w : entWeapons) pushUnique(grantedWeapons, w, true);
     for (const auto& a : entArmor) pushUnique(grantedArmor, a, true);
     for (const auto& l : entLanguages) pushUnique(grantedLanguages, l, true);
@@ -712,8 +721,8 @@ Proficiencies deriveProficiencies(DerivedRun& r, NativeDerived& out) {
             std::replace(n.begin(), n.end(), '_', ' ');
             return n;
         };
-        if (target.rfind("tool:", 0) == 0) pushUnique(grantedTools, named(5), true);
-        else if (target.rfind("weapon:", 0) == 0) pushUnique(grantedWeapons, named(7), true);
+        for (const auto& t : toolsOf(ae.effect, vocabulary)) pushUnique(grantedTools, t, true);
+        if (target.rfind("weapon:", 0) == 0) pushUnique(grantedWeapons, named(7), true);
         else if (target.rfind("armor:", 0) == 0) pushUnique(grantedArmor, named(6), true);
     }
     auto toJsonArray = [](const std::vector<std::string>& list) {
@@ -1081,6 +1090,13 @@ std::optional<std::pair<OrderedJson, Held>> weaponAttackOf(DerivedRun& r, const 
         }
     }
 
+    // what an infusion adds to the very weapon carrying it: over a bonus the owner chose, never in its place
+    double infused = 0;
+    for (const auto& f : arrayOrEmpty(inst, "features")) {
+        for (const auto& e : arrayOrEmpty(f, "effects"))
+            if (textMember(e, "target") == "this_weapon" && itemEffectReached(e, f, entity, items)) infused += numberOf(e, "value").value_or(0);
+    }
+
     std::string dice, damageType, featureName = textMember(*def, "name");
     bool found = false;
     for (const OrderedJson* f : feats) {
@@ -1174,10 +1190,10 @@ std::optional<std::pair<OrderedJson, Held>> weaponAttackOf(DerivedRun& r, const 
     attack["id"] = itemId;
     if (const OrderedJson* iid = anyMember(inst, "id"); iid && iid->is_string()) attack["instanceId"] = *iid;
     attack["name"] = chosenBase ? textMember(*def, "name") + " (" + textMember(*chosenBase, "name") + ")" : textMember(*def, "name");
-    attack["bonus"] = numberJson((proficient ? pb : 0) + weaponMod + magic + ammo + overlayBonus + (archery && ranged ? 2 : 0));
+    attack["bonus"] = numberJson((proficient ? pb : 0) + weaponMod + magic + infused + ammo + overlayBonus + (archery && ranged ? 2 : 0));
     attack["type"] = ranged ? "ranged" : "melee";
     attack["ability"] = ability;
-    attack["damageBonus"] = numberJson(weaponMod + magic + ammo);
+    attack["damageBonus"] = numberJson(weaponMod + magic + infused + ammo);
     attack["damageDice"] = dice;
     attack["damageType"] = damageType;
     if (def->contains("changedBy")) attack["changedBy"] = (*def)["changedBy"];   // only when a feature changed this weapon

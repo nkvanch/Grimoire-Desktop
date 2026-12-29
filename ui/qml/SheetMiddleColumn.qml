@@ -118,7 +118,7 @@ ColumnLayout {
                                 onCreateRequested: (kind, state) => {
                                     root.pendingChoiceResume = { kind: kind, state: state }
                                     root.openChoiceId = ""
-                                    root.requestHomebrewCreate(kind, { rulesetId: middleColumn.character.rulesetId })
+                                    root.requestHomebrewCreate(kind, Object.assign({ rulesetId: middleColumn.character.rulesetId }, state.prefill || {}))
                                 }
                             }
                         }
@@ -274,19 +274,26 @@ ColumnLayout {
                 Flow {
                     Layout.fillWidth: true
                     spacing: Theme.space4
-                    PushButton { text: "Short rest (" + character.rules.shortRestLength + ")"; onClicked: character.play.shortRest() }
-                    PushButton {
-                        text: "Preview…"; implicitHeight: 28
-                        onClicked: previewDialog.openFor("Short rest (" + character.rules.shortRestLength + ")", character.play.previewShortRest(), () => { character.play.shortRest() })
+                    // each rest wraps together with its preview
+                    Row {
+                        spacing: Theme.space4
+                        PushButton { text: "Short rest (" + character.rules.shortRestLength + ")"; onClicked: character.play.shortRest() }
+                        PushButton {
+                            text: "Preview…"; implicitHeight: 28; anchors.verticalCenter: parent.verticalCenter
+                            onClicked: previewDialog.openFor("Short rest (" + character.rules.shortRestLength + ")", character.play.previewShortRest(), () => { character.play.shortRest() })
+                        }
                     }
-                    PushButton {
-                        text: "Long rest (" + character.rules.longRestLength + ")"; primary: true
-                        onClicked: { if (character.play.needsHitDiceChoice) allocDialog.openDialog(); else character.play.longRest([]) }
-                    }
-                    PushButton {
-                        text: "Preview…"; implicitHeight: 28
-                        visible: !character.play.needsHitDiceChoice
-                        onClicked: previewDialog.openFor("Long rest (" + character.rules.longRestLength + ")", character.play.previewLongRest([]), () => { character.play.longRest([]) })
+                    Row {
+                        spacing: Theme.space4
+                        PushButton {
+                            text: "Long rest (" + character.rules.longRestLength + ")"; primary: true
+                            onClicked: { if (character.play.needsHitDiceChoice) allocDialog.openDialog(); else character.play.longRest([]) }
+                        }
+                        PushButton {
+                            text: "Preview…"; implicitHeight: 28; anchors.verticalCenter: parent.verticalCenter
+                            visible: !character.play.needsHitDiceChoice
+                            onClicked: previewDialog.openFor("Long rest (" + character.rules.longRestLength + ")", character.play.previewLongRest([]), () => { character.play.longRest([]) })
+                        }
                     }
                     PushButton { text: "New day (dawn)"; onClicked: character.play.newDay() }
                 }

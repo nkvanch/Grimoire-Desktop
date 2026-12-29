@@ -157,9 +157,9 @@ QtObject {
     function typeColor(type) {
         switch (type) {
         case "feat": return feats
-        case "feature": return feats
+        case "feature": case "dnd5e.option": return feats
         case "spell": return spells
-        case "item": return items
+        case "item": case "dnd5e.infusion": return items
         case "monster": return monsters
         case "class": return onPage("#e6c04f")
         case "subclass": return onPage("#f0a0cc")

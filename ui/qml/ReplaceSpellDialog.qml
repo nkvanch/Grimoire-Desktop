@@ -50,6 +50,11 @@ C.Popup {
         }
         Label { visible: replaceDialog.error.length > 0; text: replaceDialog.error; color: Theme.red; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; Layout.fillWidth: true }
 
+        Label {
+            visible: !replaceDialog.picking && choiceList.count === 0
+            text: "Nothing to replace yet. Only a spell taken for a choice (\u201cChoose two cantrips\u201d) can be exchanged here."
+            color: Theme.dim; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; Layout.fillWidth: true
+        }
         // step 1: which granted spell to replace
         ListView {
             id: choiceList

@@ -56,6 +56,12 @@ set(GRIMOIRE_UI_SOURCES
     EncounterViewModel.h
     CampaignPagesModel.cpp
     CampaignPagesModel.h
+    TextFile.cpp
+    TextFile.h
+    MonsterText.cpp
+    MonsterText.h
+    MonsterImport.cpp
+    MonsterImport.h
     CampaignPictures.cpp
     CampaignPictures.h
     CampaignViewModel.cpp
@@ -118,6 +124,10 @@ set(GRIMOIRE_UI_QML
     qml/UseCardDialog.qml
     qml/CardRow.qml
     qml/SheetBag.qml
+    qml/InfusionList.qml
+    qml/InfusionText.qml
+    qml/InfusionPickDialog.qml
+    qml/InfuseItemDialog.qml
     qml/SettingsPage.qml
     qml/SheetExploration.qml
     qml/Tappable.qml
@@ -135,6 +145,7 @@ set(GRIMOIRE_UI_QML
     qml/AskDialog.qml
     qml/HistoryDialog.qml
     qml/PrepareFightDialog.qml
+    qml/MonsterEditions.qml
     qml/PreviewDialog.qml
     qml/ProgressionPlannerDialog.qml
     qml/ReplaceSpellDialog.qml
@@ -149,6 +160,7 @@ set(GRIMOIRE_UI_QML
     qml/InstalledPackagesDialog.qml
     qml/VersionHistoryDialog.qml
     qml/WelcomeDialog.qml
+    qml/WorkPopup.qml
     qml/FreeEditDialog.qml
     qml/RuleProfileDialog.qml
     qml/CreationDetailDialog.qml
@@ -168,7 +180,14 @@ set(GRIMOIRE_UI_QML
     qml/BuilderChosenSpells.qml
     qml/BuilderSummary.qml
     qml/ChoiceCard.qml
+    qml/SourceLine.qml
     qml/ListBar.qml
+    qml/ChoiceCards.qml
+    qml/NewHomebrewButtons.qml
+    qml/AbilityPicks.qml
+    qml/LongList.qml
+    qml/LongListMore.qml
+    qml/LongListSearch.qml
     qml/FilterPanel.qml
     qml/FilterRow.qml
     qml/ActiveFilters.qml
@@ -195,6 +214,7 @@ set(GRIMOIRE_UI_QML
     qml/HomebrewMonsterSection.qml
     qml/HomebrewSpellListSection.qml
     qml/HomebrewConditionSection.qml
+    qml/HomebrewOptionSection.qml
     qml/HomebrewBackgroundSection.qml
     qml/HomebrewLivePreview.qml
     qml/DraftPicture.qml
@@ -211,6 +231,7 @@ set(GRIMOIRE_UI_QML
     qml/CampaignBoard.qml
     qml/BoardWindow.qml
     qml/ImportPagesDialog.qml
+    qml/ImportMonstersDialog.qml
     qml/LinkText.qml
     qml/PageLinks.qml
     qml/TableControls.qml
@@ -243,6 +264,7 @@ set(GRIMOIRE_UI_RESOURCES
     fonts/GrimoireText-SemiBold.ttf
     fonts/GrimoireText-Bold.ttf
     fonts/GrimoireDisplay-SemiBold.ttf
+    js/monsterReader.js
 )
 
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -310,11 +332,14 @@ add_dependencies(grimoire_ui grimoire_ui_packs)
 # The view model's review flow without the window (the decisions are tested in core; this checks the window's calls through to them).
 qt_add_executable(grimoire_ui_tests
     tests/ui_tests_main.cpp
+    tests/test_builder_edits_vm.cpp
+    tests/test_monster_import_vm.cpp
     tests/test_import_review_vm.cpp
     tests/test_character_vm.cpp
     tests/test_item_customize_vm.cpp
     tests/test_pack_download_vm.cpp
     tests/test_library_vm.cpp
+    tests/test_monster_editions_vm.cpp
     tests/test_session_client_vm.cpp
     tests/test_session_prep_vm.cpp
     tests/test_interop_phone_vm.cpp
@@ -331,6 +356,7 @@ add_dependencies(grimoire_ui_tests grimoire_ui_packs)
 qt_add_executable(grimoire_ui_app_tests
     tests/app_tests_main.cpp
     tests/test_generic_form_ui.cpp
+    tests/BrowserStandIn.h
     tests/test_choice_dialog_ui.cpp
     tests/test_builder_point_buy_ui.cpp
     tests/test_builder_subclass_ui.cpp
@@ -339,6 +365,7 @@ qt_add_executable(grimoire_ui_app_tests
     tests/test_builder_inline_choices_ui.cpp
     tests/test_builder_equipment_extras_ui.cpp
     tests/test_hit_point_notice_ui.cpp
+    tests/test_background_misses_ui.cpp
     tests/test_prepare_spells_ui.cpp
     tests/test_multiclass_overrule_ui.cpp
     tests/test_session_host_ui.cpp
@@ -350,6 +377,7 @@ qt_add_executable(grimoire_ui_app_tests
     tests/test_level_planner_ui.cpp
     tests/test_active_campaign_ui.cpp
     tests/test_campaign_pages_ui.cpp
+    tests/test_monster_import_ui.cpp
     tests/test_exploration_ui.cpp
     tests/test_welcome_ui.cpp
     tests/test_settings_ui.cpp
@@ -366,15 +394,22 @@ qt_add_executable(grimoire_ui_app_tests
     tests/test_summons_ui.cpp
     tests/test_heroic_inspiration_ui.cpp
     tests/test_item_customize_ui.cpp
+    tests/test_infusions_ui.cpp
     tests/test_diagnostics_ui.cpp
     tests/test_sheet_pdf_ui.cpp
     tests/test_dm_ruling_ui.cpp
     tests/test_waves_recharge_ui.cpp
     tests/test_pack_download_ui.cpp
     tests/test_library_app_ui.cpp
+    tests/test_long_lists_ui.cpp
     tests/test_characters_list_ui.cpp
     tests/test_pack_management_app_ui.cpp
     tests/test_wheel_scroll_ui.cpp
+    tests/test_builder_edits_ui.cpp
+    tests/test_builder_filters_ui.cpp
+    tests/test_builder_import_ui.cpp
+    tests/test_spell_slots_ui.cpp
+    tests/test_builder_origin_ui.cpp
     tests/test_unsaved_close_ui.cpp
     tests/test_remove_spell_ui.cpp
     tests/test_modes_ui.cpp

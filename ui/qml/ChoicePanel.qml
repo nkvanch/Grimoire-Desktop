@@ -78,6 +78,7 @@ Item {
         steps = next
     }
     readonly property bool isAsi: choice.mode === "asi"
+    readonly property bool single: choice.count === 1   // one pick is a round mark, several are boxes
     readonly property bool isSpellChoice: choice.mode === "spell" && !pendingItemFilterOption
     // the spells the character already has from elsewhere are not offered again (asked 2026-11-19); this choice's own picks stay
     readonly property var takenSpells: isSpellChoice && character ? (character.play.spellCards, character.spells.spellsTaken(choice.id)) : []
@@ -158,6 +159,8 @@ Item {
         } else if (kind === "spell") {
             spellListId = state.spellListId || ""
             picked = state.picked || []
+        } else if (state.picked) {
+            picked = state.picked
         }
     }
     function openItemFilter(option) {
@@ -476,7 +479,7 @@ Item {
                             Layout.fillWidth: true
                             Label { text: equipCard.modelData.label; font.weight: Font.DemiBold; font.pixelSize: Theme.fontEmphasis; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
                             Rectangle {
-                                width: 18; height: 18; radius: choiceDialog.choice.count === Theme.radiusXs ? Theme.radiusFull : Theme.radiusMd
+                                width: 18; height: 18; radius: choiceDialog.single ? Theme.radiusFull : Theme.radiusMd
                                 color: equipCard.on ? Theme.gold : "transparent"
                                 border.color: equipCard.on ? Theme.gold : Theme.borderStrong
                                 Text { textFormat: Text.PlainText; anchors.centerIn: parent; visible: equipCard.on; text: "✓"; color: Theme.goldInk; font.pixelSize: Theme.fontBody; font.weight: Font.Bold }
@@ -542,13 +545,14 @@ Item {
                     x: 12
                     anchors.verticalCenter: parent.verticalCenter
                     width: 18; height: 18
-                    radius: choiceDialog.choice.count === Theme.radiusXs ? Theme.radiusFull : Theme.radiusMd
+                    radius: choiceDialog.single ? Theme.radiusFull : Theme.radiusMd
                     color: optRow.on ? Theme.gold : "transparent"
                     border.color: optRow.on ? Theme.gold : Theme.borderStrong
                     Text { textFormat: Text.PlainText; anchors.centerIn: parent; visible: optRow.on; text: "✓"; color: Theme.goldInk; font.pixelSize: Theme.fontBody; font.weight: Font.Bold }
                 }
                 ColumnLayout {
                     id: optColumn
+                    z: 1   // over the row's own click area, for the link in it
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
@@ -571,6 +575,14 @@ Item {
                             Accessible.ignored: true
                         }
                         Label { text: choiceDialog.isAsi ? optRow.modelData.name : optRow.modelData.label; font.weight: Font.Medium; Layout.fillWidth: true }
+                        Label { visible: optRow.modelData.homebrew === true; text: "Homebrew"; color: Theme.homebrew; font.pixelSize: Theme.fontBody }
+                        // the ability a skill is based on
+                        Label {
+                            objectName: "optionAbility"
+                            visible: text.length > 0
+                            text: (optRow.modelData.ability || "").toUpperCase()
+                            color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
+                        }
                     }
                     Label {
                         visible: text.length > 0
@@ -596,11 +608,18 @@ Item {
                         text: "Already trained"
                         color: Theme.green; font.pixelSize: Theme.fontBody; Layout.fillWidth: true
                     }
+                    // the feat that is picked, in full; an infusion says what it does before it is picked
+                    Label {
+                        visible: (choiceDialog.isAsi && optRow.on) || choiceDialog.choice.mode === "infusion"
+                        text: visible ? optRow.modelData.description : ""
+                        color: Theme.muted; font.pixelSize: Theme.fontBodyLarge; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
+                    }
+                    SourceLine { Layout.fillWidth: true; origin: choiceDialog.isAsi && optRow.on ? optRow.modelData.origin : null }
                 }
                 Tappable {
                     anchors.fill: parent
                     enabled: !optRow.blocked
-                    name: (choiceDialog.isAsi ? optRow.modelData.name : optRow.modelData.label) || ""
+                    name: ((choiceDialog.isAsi ? optRow.modelData.name : optRow.modelData.label) || "") + (optRow.modelData.ability ? ", " + optRow.modelData.ability.toUpperCase() : "")
                     checkable: true
                     checked: optRow.on
                     onClicked: {
@@ -692,7 +711,7 @@ Item {
                             width: skillChipLabel.implicitWidth + 18; height: 28; radius: Theme.radiusLg
                             color: on ? Qt.alpha(Theme.gold, 0.15) : Theme.surface
                             border.color: on ? Theme.gold : Theme.border
-                            Text { textFormat: Text.PlainText; id: skillChipLabel; anchors.centerIn: parent; text: parent.modelData.name; color: parent.on ? Theme.gold : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
+                            Text { textFormat: Text.PlainText; id: skillChipLabel; anchors.centerIn: parent; text: parent.modelData.name + " (" + parent.modelData.ability + ")"; color: parent.on ? Theme.gold : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                             Tappable {
                                 anchors.fill: parent
                                 name: parent.modelData.name
@@ -718,6 +737,18 @@ Item {
                 choiceId: choiceDialog.choice.id,
                 picked: choiceDialog.picked.slice(),
                 spellListId: choiceDialog.spellListId
+            })
+        }
+
+        // the same for an infusion, or one more option in this class's list
+        PushButton {
+            objectName: "createOwnOption"
+            visible: choiceDialog.choice.mode === "infusion" || choiceDialog.choice.takesOwnOptions === true
+            text: "+ Create a new homebrew " + (choiceDialog.choice.mode === "infusion" ? "infusion" : "option")
+            onClicked: choiceDialog.createRequested(choiceDialog.choice.mode === "infusion" ? "dnd5e.infusion" : "dnd5e.option", {
+                choiceId: choiceDialog.choice.id,
+                picked: choiceDialog.picked.slice(),
+                prefill: choiceDialog.choice.mode === "infusion" ? {} : { lists: [choiceDialog.choice.listId] }
             })
         }
 

@@ -11,6 +11,7 @@ ColumnLayout {
     property var deletePopup
     property var homebrew
     property var importDialog
+    property var importMonstersDialog
     property var installedPackagesDialog
     property var packDownloadDialog
     property var packageBuilder
@@ -103,7 +104,8 @@ ColumnLayout {
                                 id: card
                                 required property var modelData
                                 readonly property color accent: Theme.typeColor(modelData.t)
-                                readonly property int made: homebrew.counts[modelData.t] || 0
+                                readonly property string title: modelData.title || "New " + modelData.l.toLowerCase()   // a card with its own title is not a builder
+                                readonly property int made: modelData.title ? 0 : homebrew.counts[modelData.t] || 0
                                 width: cards.cardWidth
                                 height: 104
                                 radius: Theme.radius3xl
@@ -122,7 +124,7 @@ ColumnLayout {
                                         spacing: Theme.space1
                                         RowLayout {
                                             Layout.fillWidth: true
-                                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: "New " + card.modelData.l.toLowerCase(); color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: card.title; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitleSmall; font.weight: Font.DemiBold; elide: Text.ElideRight }
                                             Rectangle {
                                                 visible: card.made > 0
                                                 Layout.preferredHeight: 20; Layout.preferredWidth: madeText.implicitWidth + 14; radius: Theme.radiusMd
@@ -137,11 +139,11 @@ ColumnLayout {
                                     id: cardArea
                                     anchors.fill: parent
                                     hoverEnabled: true
-                                    name: "New " + card.modelData.l.toLowerCase()
+                                    name: card.title
                                     description: card.modelData.d
                                     ringRadius: 14
                                     // a rule profile has its own complete dialog already (G03); it is not authored through this page's wizard
-                                    onClicked: card.modelData.t === "ruleProfile" ? standaloneRuleProfiles.openDialog() : page.startNew(card.modelData.t)
+                                    onClicked: card.modelData.title ? importMonstersDialog.openDialog() : card.modelData.t === "ruleProfile" ? standaloneRuleProfiles.openDialog() : page.startNew(card.modelData.t)
                                 }
                             }
                         }
@@ -215,9 +217,10 @@ ColumnLayout {
                 tabs: true
                 options: {
                     const all = [{ id: "", label: "All (" + homebrew.total + ")" }]
-                    const order = ["race", "subrace", "class", "subclass", "background", "feat", "feature", "spell", "spellList", "item", "condition", "monster"]
+                    const order = ["race", "subrace", "class", "subclass", "background", "feat", "feature", "spell", "spellList", "item", "dnd5e.infusion", "dnd5e.option", "condition", "monster"]
                     const names = { race: "Species", subrace: "Subraces", "class": "Classes", subclass: "Subclasses", background: "Backgrounds", feat: "Feats", feature: "Features",
-                                    spell: "Spells", spellList: "Spell lists", item: "Items", condition: "Conditions", monster: "Monsters" }
+                                    spell: "Spells", spellList: "Spell lists", item: "Items", condition: "Conditions", monster: "Monsters",
+                                    "dnd5e.infusion": "Infusions", "dnd5e.option": "Class options" }
                     for (const t of order) if ((homebrew.counts[t] || 0) > 0) all.push({ id: t, label: names[t] + " (" + homebrew.counts[t] + ")", color: Theme.typeColor(t) })
                     // categories the person defined, and the definitions themselves
                     for (const c of homebrew.categories) if (c.count > 0) all.push({ id: c.id, label: c.label + " (" + c.count + ")", color: Theme.homebrew })
@@ -244,8 +247,10 @@ ColumnLayout {
                 }
             }
 
+            LongList { id: records; all: homebrew.records; words: row => row.name + " " + row.typeLabel }
+            LongListSearch { list: records; what: "records"; Layout.fillWidth: true; Layout.maximumWidth: 360 }
             Repeater {
-                model: homebrew.records
+                model: records.rows
                 delegate: Rectangle {
                     id: row
                     required property var modelData
@@ -299,6 +304,7 @@ ColumnLayout {
                     }
                 }
             }
+            LongListMore { list: records }
 
             Item { Layout.preferredHeight: 20 }
         }

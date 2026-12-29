@@ -40,13 +40,15 @@ const char* const kRace =
 
 const char* const kSubrace =
     R"({"id":"dnd5e.subrace.v1","rulesetId":"dnd5e","version":1,"fields":[)" F_TEXT_REQ("id") "," F_TEXT_REQ("name") "," F_TEXT_REQ("parentId") "," F_LIST_OPAQUE_REQ(
-        "features") "," F_LIST_OPAQUE("resources") "," F_LIST_OPAQUE("pendingChoices") "," F_TEXT("rulesetId") "," F_OPAQUE("origin") "," F_OPAQUE("homebrewDra"
-                                                                                                                                                   "ft") "]}";
+        "features") "," F_LIST_OPAQUE("resources") "," F_LIST_OPAQUE("pendingChoices") "," F_LIST_TEXT("languages") "," F_TEXT("rulesetId") "," F_OPAQUE("origi"
+                                                                                                                                                         "n") "," F_OPAQUE("homebrewDra"
+                                                                                                                                                                           "ft") "]}";
 
 const char* const kBackground =
-    R"({"id":"dnd5e.background.v1","rulesetId":"dnd5e","version":1,"fields":[)" F_TEXT_REQ("id") "," F_TEXT_REQ("name") "," F_LIST_OPAQUE_REQ("features") "," F_LIST_OPAQUE("pendingChoices") "," F_TEXT(
-        "rulesetId") "," F_TEXT("originFeat") "," F_LIST_TEXT("toolProficiencies") "," F_OPAQUE("origin") "," F_OPAQUE("homebrewDraft") "," F_OPAQUE("provenanc"
-                                                                                                                                                     "e") "," F_OPAQUE("flexibleAsi") "," F_BOOL("srd") "]}";
+    R"({"id":"dnd5e.background.v1","rulesetId":"dnd5e","version":1,"fields":[)" F_TEXT_REQ("id") "," F_TEXT_REQ("name") "," F_LIST_OPAQUE_REQ("features") "," F_LIST_OPAQUE("pendingChoices") "," F_TEXT("rulesetId") "," F_TEXT(
+        "originFeat") "," F_LIST_TEXT("toolProficiencies") "," F_LIST_TEXT("languages") "," F_OPAQUE("origin") "," F_OPAQUE("homebrewDr"
+                                                                                                                            "aft") "," F_OPAQUE("provenanc"
+                                                                                                                                                "e") "," F_OPAQUE("flexibleAsi") "," F_BOOL("srd") "]}";
 
 // the other seven: what is in every real record of the type is required, the rest is optional (measured on both SRD packs and the phone app's compiled records)
 const char* const kItem =

@@ -19,8 +19,11 @@ class ContentService : public QObject {
     Q_OBJECT
 public:
     static ContentService& instance();
-    // the library's monsters whose name holds `query` (all for an empty one), easiest first, at most 60: [{id, name, cr, info, stats}]
-    static QVariantList monsterSearch(const QString& query);
+    // a ruleset's monsters, and the person's own that fit it, whose name holds `query` (all for an empty one), easiest first, at most 60:
+    // [{id, name, cr, info, stats}]
+    static QVariantList monsterSearch(const QString& query, const QString& rulesetId);
+    // where a homebrew record's creator says it comes from: {name, link}, or empty. A pack can come from anyone, so only a web address is kept as a link.
+    static QVariantMap originOf(const grimoire::OrderedJson& record);
 
     grimoire::ItemCatalog& catalog() { return catalog_; }
     grimoire::HomebrewStore* library() { return library_.get(); }

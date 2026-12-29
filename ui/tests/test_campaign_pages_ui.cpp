@@ -106,6 +106,18 @@ TEST_CASE("a page is made, written, left and read again", "[app][campaign][pages
     CHECK(t.app.wait(QStringLiteral("pageMention")) != nullptr);
 }
 
+// Audit of 2026-12-28, 18: the line lay under the "New folder" button
+TEST_CASE("a campaign without pages says so under its folder buttons", "[app][campaign][pages][audit]") {
+    App app;
+    campaignsOf(app)->createCampaign(QStringLiteral("Empty Coast"));
+    app.click(QStringLiteral("navCampaigns"));
+    app.click(QStringLiteral("openPages"));
+    QQuickItem* button = app.wait(QStringLiteral("newFolder"));
+    QQuickItem* line = app.findText(QStringLiteral("No pages yet."));
+    REQUIRE(line != nullptr);
+    CHECK(line->mapToScene(QPointF(0, 0)).y() >= button->mapToScene(QPointF(0, button->height())).y());
+}
+
 TEST_CASE("a box left by picking another page keeps its words for its own page", "[app][campaign][pages]") {
     Table t;
     t.app.click(QStringLiteral("openPages"));

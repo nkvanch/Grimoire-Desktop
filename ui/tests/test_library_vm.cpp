@@ -158,3 +158,69 @@ TEST_CASE("a homebrew record with members of the wrong kind is shown, not the en
     store->remove("monster", "hb_odd_monster");
     ContentService::instance().reloadHomebrew();
 }
+
+// The document packs of 2026-12-27: every entry has a link to its full page, and a species or a class of theirs has a description and no features. The
+// library showed the name and nothing else.
+TEST_CASE("a homebrew record is read with its description and the page it comes from", "[ui][library][homebrew]") {
+    auto* store = ContentService::instance().library();
+    REQUIRE(store != nullptr);
+    const auto save = [&](const char* type, const char* link) {
+        store->save(type, grimoire::OrderedJson{{"id", std::string("hb_source_") + type},
+                                                {"name", "Linked"},
+                                                {"description", "Told in a line."},
+                                                {"origin", {{"name", "A wiki"}, {"link", link}}}});
+    };
+    save("race", "https://example.org/kin");
+    save("class", "http://example.org/calling");
+    save("monster", "file:///C:/Windows/System32/calc.exe");   // a pack can come from anyone
+    ContentService::instance().reloadHomebrew();
+
+    const LibraryViewModel library;
+    const auto read = [&](const char* category, const char* id) {
+        return library.detailFor(QString::fromLatin1(category), QStringLiteral("dnd5e-2014"), QString::fromLatin1(id));
+    };
+    const auto texts = [](const QVariantMap& detail) {
+        QStringList out;
+        for (const auto& s : detail.value("sections").toList()) out << s.toMap().value("text").toString();
+        return out;
+    };
+    const QVariantMap race = read("races", "hb_source_race"), cls = read("classes", "hb_source_class"), monster = read("monsters", "hb_source_monster");
+    CHECK(texts(race).contains(QStringLiteral("Told in a line.")));
+    CHECK(texts(cls).contains(QStringLiteral("Told in a line.")));
+    CHECK(race.value("origin").toMap() == QVariantMap{{"name", "A wiki"}, {"link", "https://example.org/kin"}});
+    CHECK(cls.value("origin").toMap().value("link").toString() == QStringLiteral("http://example.org/calling"));
+    CHECK(monster.value("origin").toMap() == QVariantMap{{"name", "A wiki"}, {"link", ""}});
+    CHECK(read("races", "elf").value("origin").toMap().isEmpty());   // the app's own content names no page
+    // the detail says which abilities it raises, also where the player chooses them (backlog of 2026-12-28)
+    const auto raised = [](const QVariantMap& detail) {
+        for (const auto& f : detail.value("facts").toList())
+            if (f.toMap().value("label").toString() == QStringLiteral("Ability scores")) return f.toMap().value("value").toString();
+        return QString();
+    };
+    CHECK(raised(read("races", "half_elf")) == QStringLiteral("+2 CHA, +1 to two others of your choice"));
+    CHECK(raised(monster).isEmpty());
+
+    for (const char* type : {"race", "class", "monster"}) store->remove(type, std::string("hb_source_") + type);
+    ContentService::instance().reloadHomebrew();
+}
+
+// The document packs of 2026-12-27: the phone's list of monsters shows them, and the library here only the skills.
+TEST_CASE("a monster's saving throws are read with its skills", "[ui][library]") {
+    auto* store = ContentService::instance().library();
+    REQUIRE(store != nullptr);
+    store->save("monster", grimoire::OrderedJson{{"id", "hb_saves"},
+                                                 {"name", "Saver"},
+                                                 {"cr", 9},
+                                                 {"stats", {{"str", 3}, {"int", 18}, {"wis", 12}}},
+                                                 {"savingThrows", {"int", "wis", "str"}},
+                                                 {"skills", {{"stealth", 5}, {"athletics", -1}}}});
+    ContentService::instance().reloadHomebrew();
+    QStringList read;
+    for (const auto& s :
+         LibraryViewModel().detailFor(QStringLiteral("monsters"), QStringLiteral("dnd5e-2014"), QStringLiteral("hb_saves")).value("sections").toList())
+        read << s.toMap().value("heading").toString() + QStringLiteral(": ") + s.toMap().value("text").toString();
+    CHECK(read.contains(QStringLiteral("Saving throws: INT +8, WIS +5, STR +0")));
+    CHECK(read.contains(QStringLiteral("Skills: Stealth +5, Athletics -1")));
+    store->remove("monster", "hb_saves");
+    ContentService::instance().reloadHomebrew();
+}

@@ -22,7 +22,7 @@ C.Popup {
         Chips {
             objectName: "extraSkillChoice"
             Layout.fillWidth: true; pills: true
-            options: builder.character.skills.filter(s => !s.trained).map(s => ({ id: s.id, label: s.name }))
+            options: builder.character.skills.filter(s => !s.trained).map(s => ({ id: s.id, label: s.name + " (" + s.ability + ")" }))
             value: extraSkillDialog.skill
             onPicked: id => extraSkillDialog.skill = id
         }

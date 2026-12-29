@@ -60,9 +60,9 @@ ColumnLayout {
         spacing: Theme.space6
     Label { id: srTraits; text: "Traits"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Label {
-        visible: !!page.draft.keepOriginalMechanics
+        visible: text.length > 0
         Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
-        text: "This subrace came from a saved record: its traits are kept as they are unless you change the scores or the traits below."
+        text: page.keptNote(page.draft.keptNames)
         color: Theme.dim; font.pixelSize: Theme.fontBody
     }
     LevelFeatures {
@@ -72,7 +72,7 @@ ColumnLayout {
         features: page.draft.traits || []
         blankTrait: (name) => { return homebrew.blankTrait(name) }
         searchSpells: page.spellSearch
-        onEdited: next => page.setSubraceTraits(next)
+        onEdited: next => page.setField("traits", next)
     }
     }
     ColumnLayout {

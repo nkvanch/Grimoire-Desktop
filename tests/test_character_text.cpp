@@ -7,6 +7,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <map>
+
 using namespace grimoire;
 
 namespace {
@@ -173,4 +175,15 @@ TEST_CASE("plain text of a very long line neither throws nor loses the words", "
     CHECK(has(text, "word x "));
     CHECK(has(text, " bold label"));
     CHECK_FALSE(has(text, "http"));
+}
+
+TEST_CASE("the printed sheet names tools and languages as the books do", "[text]") {
+    CharacterDocument doc = wizard();
+    doc.entity()["proficiencies"]["tools"] = OrderedJson::array({"thieves_tools", "clockwork kit"});
+    doc.entity()["proficiencies"]["languages"] = OrderedJson::array({"thieves_cant", "old_gearish"});
+    const OrderedJson model = characterSheetModel(doc, srdItems());
+    std::map<std::string, std::string> profs;
+    for (const auto& p : model["profs"]) profs[p["label"].get<std::string>()] = p["text"].get<std::string>();
+    CHECK(profs["Tools"] == "Thieves' Tools, Clockwork Kit");
+    CHECK(profs["Languages"] == "Thieves' Cant, Old Gearish");
 }

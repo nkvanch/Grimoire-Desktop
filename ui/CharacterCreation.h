@@ -54,6 +54,12 @@ public:
     Q_INVOKABLE QVariantMap creationOptions(const QString& rulesetId) const;
     // the subraces a species offers: [{id, name}]
     Q_INVOKABLE QVariantList subracesFor(const QString& raceId) const;
+    // what a species (or the subrace in its place) and a background ask the player to pick while the character is made:
+    // {ancestry: {prompt, options: [{id, name, text}]}, raises: {prompt, abilities: ["str"], ways: [[2, 1], [1, 1, 1]]}}, each only when it is asked
+    Q_INVOKABLE QVariantMap speciesAsks(const QString& raceId, const QString& subraceId) const;
+    Q_INVOKABLE QVariantMap backgroundAsks(const QString& backgroundId) const;
+    // the ability scores of a character made from `values`, with what its species, background and feats raise: {str: 16}; empty when it cannot be made
+    Q_INVOKABLE QVariantMap scoresWithOrigin(const QVariantMap& values) const;
     // the subclasses a class offers: [{id, name}]
     Q_INVOKABLE QVariantList subclassesFor(const QString& classId) const;
     // what a species ("race"), a class or a background is, for a page to read:

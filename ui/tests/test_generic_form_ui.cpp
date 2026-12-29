@@ -80,6 +80,7 @@ TEST_CASE("a category with no code behind it is defined, filled in, saved, reope
     REQUIRE(app.wait("categoryError") != nullptr);                    // refused, with a reason, and nothing kept
     CHECK(library().list().empty());
     app.click("categoryCancel");
+    app.click(app.wait("askGo"));   // what was typed is given up
     REQUIRE(waitFor([&] { return !app.shown("categoryJson"); }));
 
     defineViaDialog(app, kCredit);
@@ -90,6 +91,7 @@ TEST_CASE("a category with no code behind it is defined, filled in, saved, reope
     app.click("categoryDefine");
     REQUIRE(app.wait("categoryError") != nullptr);                    // a reserved name is refused in the window too
     app.click("categoryCancel");
+    app.click(app.wait("askGo"));   // what was typed is given up
     REQUIRE(waitFor([&] { return !app.shown("categoryJson"); }));
     defineViaDialog(app, kOccupation);
     REQUIRE(app.wait("newCategory:coc.occupation") != nullptr);       // its own card appeared

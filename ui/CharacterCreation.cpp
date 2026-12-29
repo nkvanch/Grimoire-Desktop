@@ -3,6 +3,9 @@
 #include "ui/CharacterCreation.h"
 #include "ui/CharacterViewModelParts.h"
 #include "core/io/JsonMembers.h"
+#include "core/ruleset/dnd5e/rules/AbilityBonuses.h"
+#include "core/ruleset/dnd5e/rules/BrowseFacts.h"
+#include "core/ruleset/dnd5e/rules/OriginPicks.h"
 
 using namespace grimoire;
 
@@ -155,29 +158,9 @@ QString casterTypeOf(const std::string& id, const OrderedJson& record) {
                                                                                                                      : QStringLiteral("Martial");
 }
 
-QStringList featureNameList(const OrderedJson& record) {
-    QStringList names;
-    if (record.contains("features") && record["features"].is_array()) {
-        for (const auto& f : record["features"]) {
-            if (f.is_object() && f.contains("name") && f["name"].is_string()) names << QString::fromStdString(f["name"].get<std::string>());
-        }
-    }
-    return names;
-}
-
-// the abilities a species or subrace raises, as "str", "dex", ...
-QStringList bonusAbilityList(const OrderedJson& record) {
+QStringList wordList(const std::vector<std::string>& words) {
     QStringList out;
-    if (!record.contains("features") || !record["features"].is_array()) return out;
-    for (const auto& f : record["features"]) {
-        if (!f.is_object() || !f.contains("effects") || !f["effects"].is_array()) continue;
-        for (const auto& e : f["effects"]) {
-            if (textMember(e, "type") != "stat_modifier" || textMember(e, "operation") != "add") continue;
-            const QString target = QString::fromStdString(textMember(e, "target"));
-            if ((target == "str" || target == "dex" || target == "con" || target == "int" || target == "wis" || target == "cha") && !out.contains(target))
-                out << target;
-        }
-    }
+    for (const auto& w : words) out << QString::fromStdString(w);
     return out;
 }
 
@@ -191,7 +174,7 @@ QStringList grantedSkillList(const OrderedJson& record) {
             if (textMember(e, "type") != "grant_proficiency") continue;
             const std::string target = textMember(e, "target");
             if (target.rfind("skill:", 0) != 0) continue;
-            const QString skill = prettify(target.substr(6));
+            const QString skill = QString::fromStdString(target.substr(6));
             if (!out.contains(skill)) out << skill;
         }
     }
@@ -209,29 +192,29 @@ QString ordinalOf(int n) {
     return QStringLiteral("%1th").arg(n);
 }
 
-// "+2 DEX, +1 INT": what the stat modifiers of a species or subrace add to the scores
-QString abilityBonusText(const OrderedJson& record) {
-    QStringList parts;
-    int sameAmount = 0, entries = 0;
-    bool allSame = true;
-    if (!record.contains("features") || !record["features"].is_array()) return QString();
-    for (const auto& f : record["features"]) {
-        if (!f.is_object() || !f.contains("effects") || !f["effects"].is_array()) continue;
-        for (const auto& e : f["effects"]) {
-            if (textMember(e, "type") != "stat_modifier" || textMember(e, "operation") != "add") continue;
-            const std::string target = textMember(e, "target");
-            if (target != "str" && target != "dex" && target != "con" && target != "int" && target != "wis" && target != "cha") continue;
-            if (!e.contains("value") || !e["value"].is_number()) continue;
-            const int amount = static_cast<int>(e["value"].get<double>());
-            if (entries == 0) sameAmount = amount;
-            else if (amount != sameAmount) allSame = false;
-            ++entries;
-            parts << QStringLiteral("%1%2 %3").arg(amount >= 0 ? "+" : "").arg(amount).arg(QString::fromStdString(target).toUpper());
-        }
-    }
-    // every ability by the same amount (the human): one short phrase, not six of them
-    if (entries >= 6 && allSame) return QStringLiteral("%1%2 to all").arg(sameAmount >= 0 ? "+" : "").arg(sameAmount);
-    return parts.join(QStringLiteral(", "));
+QString bonusText(const OrderedJson& record) { return QString::fromStdString(abilityBonusText(record)); }
+
+// where a record comes from: the person's own, the SRD, or content outside the SRD
+QString sourceName(const ItemCatalog& content, const char* type, const OrderedJson& record, bool is2024) {
+    if (content.isHomebrew(type, textMember(record, "id"))) return QStringLiteral("Homebrew");
+    const std::string sourceId = textMember(objectOrEmpty(record, "provenance"), "sourceId");
+    // `srd` on a record means the 5.1 document only: what comes from the 5.2 one says so by its source
+    if ((!flagMember(record, "srd", true) && sourceId.rfind("srd-", 0) != 0) || sourceId.find("non-srd") != std::string::npos) return QStringLiteral("Non-SRD");
+    return is2024 ? QStringLiteral("SRD 5.2") : QStringLiteral("SRD 5.1");
+}
+
+// a species with its subraces, for what they give together
+std::vector<OrderedJson> withSubraces(const ItemCatalog& content, const OrderedJson& species) {
+    std::vector<OrderedJson> out = {species};
+    for (const OrderedJson* subrace : content.subracesOf(textMember(species, "id"))) out.push_back(*subrace);
+    return out;
+}
+
+QStringList textList(const OrderedJson& record, const char* key) {
+    QStringList out;
+    for (const auto& v : arrayOrEmpty(record, key))
+        if (v.is_string()) out << QString::fromStdString(v.get<std::string>());
+    return out;
 }
 
 } // namespace
@@ -242,27 +225,8 @@ QVariantMap CharacterCreation::creationOptions(const QString& rulesetId) const {
         return record.contains("name") && record["name"].is_string() ? QString::fromStdString(record["name"].get<std::string>()) : prettify(id);
     };
     QVariantList species, classes, backgrounds;
-    // where it comes from: the person's own, the SRD, or content outside the SRD
     const bool is2024 = ruleset == "dnd5e-2024";
-    auto sourceOf = [&](const char* type, const OrderedJson& record, const std::string& id) {
-        if (vm_.content().isHomebrew(type, id)) return QStringLiteral("Homebrew");
-        const bool flaggedOut = record.is_object() && record.contains("srd") && record["srd"].is_boolean() && !record["srd"].get<bool>();
-        const bool packOutside = record.is_object() && record.contains("provenance") && record["provenance"].is_object() &&
-                                 textMember(record["provenance"], "sourceId").find("non-srd") != std::string::npos;
-        if (flaggedOut || packOutside) return QStringLiteral("Non-SRD");
-        return is2024 ? QStringLiteral("SRD 5.2") : QStringLiteral("SRD 5.1");
-    };
-    // the names of the first few features of a record, in a line
-    auto featureNames = [](const OrderedJson& record, int most) {
-        QStringList names;
-        if (record.contains("features") && record["features"].is_array()) {
-            for (const auto& f : record["features"]) {
-                if (names.size() >= most) break;
-                if (f.is_object() && f.contains("name") && f["name"].is_string()) names << QString::fromStdString(f["name"].get<std::string>());
-            }
-        }
-        return names.join(QStringLiteral(" \u00b7 "));
-    };
+    const ItemCatalog& content = vm_.content();
     auto firstDescription = [](const OrderedJson& record) {
         if (record.contains("features") && record["features"].is_array()) {
             for (const auto& f : record["features"]) {
@@ -280,12 +244,15 @@ QVariantMap CharacterCreation::creationOptions(const QString& rulesetId) const {
         species.push_back(QVariantMap{
             {"id", QString::fromStdString(id)},
             {"name", nameOf(*r, id)},
-            {"summary", featureNames(*r, 4)},
-            {"bonus", abilityBonusText(*r)},
-            {"source", sourceOf("race", *r, id)},
+            {"summary", wordList(otherFeatureNames(*r)).mid(0, 4).join(QStringLiteral(" \u00b7 "))},
+            {"bonus", bonusText(*r)},
+            {"source", sourceName(content, "race", *r, is2024)},
             {"imageUri", pictureIn(*r, "imageUri")},
-            {"traits", featureNameList(*r)},
-            {"bonusAbilities", bonusAbilityList(*r)},
+            {"bonusAbilities", wordList(abilitiesRaised(withSubraces(content, *r)))},
+            {"gives", wordList(speciesGives(withSubraces(content, *r)))},
+            {"size", QString::fromStdString(textMember(*r, "size"))},
+            {"movement", wordList(movementTypesOf(*r))},
+            {"darkvision", givesDarkvision(*r)},
             {"hasSubraces", !vm_.content().subracesOf(id).empty() || (r->contains("subraces") && (*r)["subraces"].is_array() && !(*r)["subraces"].empty())}});
     }
     for (const OrderedJson* r : vm_.content().recordsFor("background", ruleset)) {
@@ -293,9 +260,11 @@ QVariantMap CharacterCreation::creationOptions(const QString& rulesetId) const {
         backgrounds.push_back(QVariantMap{{"id", QString::fromStdString(id)},
                                           {"name", nameOf(*r, id)},
                                           {"summary", firstDescription(*r)},
-                                          {"source", sourceOf("background", *r, id)},
+                                          {"bonus", bonusText(*r)},
+                                          {"source", sourceName(content, "background", *r, is2024)},
                                           {"imageUri", pictureIn(*r, "imageUri")},
                                           {"skills", grantedSkillList(*r)},
+                                          {"bonusAbilities", wordList(abilitiesRaised({*r}))},
                                           {"tools", r->contains("toolProficiencies") && (*r)["toolProficiencies"].is_array() ? [&] {
                                                QStringList tools;
                                                for (const auto& t : (*r)["toolProficiencies"])
@@ -328,8 +297,10 @@ QVariantMap CharacterCreation::creationOptions(const QString& rulesetId) const {
                                       {"hitDie", hitDie},
                                       {"subclassLevel", subclassLevel},
                                       {"summary", summary},
-                                      {"source", sourceOf("class", *c, id)},
+                                      {"source", sourceName(content, "class", *c, is2024)},
                                       {"casterType", casterTypeOf(id, *c)},
+                                      {"armor", textList(*c, "armorProfs")},
+                                      {"weapons", textList(*c, "weaponProfs")},
                                       {"imageUri", pictureIn(*c, "imageUri")},
                                       {"saves", [&] {
                                            QStringList lower;
@@ -342,6 +313,9 @@ QVariantMap CharacterCreation::creationOptions(const QString& rulesetId) const {
 
 QVariantList CharacterCreation::subracesFor(const QString& raceId) const {
     QVariantList out;
+    // a subrace kept in its species' record comes from where the species does
+    const OrderedJson* species = vm_.content().findRecord("race", raceId.toStdString());
+    const QString speciesSource = species ? sourceName(vm_.content(), "race", *species, textMember(*species, "rulesetId") == "dnd5e-2024") : QString();
     for (const OrderedJson* sr : vm_.content().subracesOf(raceId.toStdString())) {
         const std::string id = textMember(*sr, "id");
         const QString name = sr->contains("name") && (*sr)["name"].is_string() ? QString::fromStdString((*sr)["name"].get<std::string>()) : prettify(id);
@@ -349,15 +323,66 @@ QVariantList CharacterCreation::subracesFor(const QString& raceId) const {
         QVariantList traits;
         if (sr->contains("features") && (*sr)["features"].is_array()) {
             for (const auto& f : (*sr)["features"]) {
-                if (!f.is_object() || !f.contains("name") || !f["name"].is_string()) continue;
+                if (!f.is_object() || !f.contains("name") || !f["name"].is_string() || onlyRaisesAbilities(f)) continue;
                 traits << QVariantMap{{"name", QString::fromStdString(f["name"].get<std::string>())},
                                       {"text", f.contains("description") && f["description"].is_string()
                                                    ? QString::fromStdString(f["description"].get<std::string>())
                                                    : QString()}};
             }
         }
-        out.push_back(QVariantMap{{"id", QString::fromStdString(id)}, {"name", name}, {"bonus", abilityBonusText(*sr)}, {"traits", traits}});
+        out.push_back(QVariantMap{{"id", QString::fromStdString(id)},
+                                  {"name", name},
+                                  {"bonus", bonusText(*sr)},
+                                  {"traits", traits},
+                                  {"source", vm_.content().isHomebrew("subrace", id) || sr->contains("provenance")
+                                                 ? sourceName(vm_.content(), "subrace", *sr, textMember(*sr, "rulesetId") == "dnd5e-2024")
+                                                 : speciesSource},
+                                  {"gives", wordList(subraceOwnTraits(*sr))}});
     }
+    return out;
+}
+
+namespace {
+
+// the abilities of a record the player raises, as the pages read them; nothing when it asks for none
+QVariant raisesOf(const OrderedJson& record) {
+    const auto asked = flexibleBonusOf(record);
+    if (!asked) return {};
+    QStringList abilities;
+    for (const auto& a : asked->abilities) abilities << QString::fromStdString(a);
+    QVariantList ways;
+    for (const auto& way : asked->ways) ways.push_back(QVariantList(way.begin(), way.end()));
+    return QVariantMap{{"prompt", QString::fromStdString(asked->prompt)}, {"abilities", abilities}, {"ways", ways}};
+}
+
+}   // namespace
+
+QVariantMap CharacterCreation::speciesAsks(const QString& raceId, const QString& subraceId) const {
+    QVariantMap out;
+    const OrderedJson* species = vm_.content().findRecord("race", raceId.toStdString());
+    if (!species) return out;
+    const OrderedJson* subrace = nullptr;
+    for (const OrderedJson* s : vm_.content().subracesOf(raceId.toStdString())) {
+        if (textMember(*s, "id") == subraceId.toStdString()) subrace = s;
+    }
+    if (const QVariant raises = raisesOf(speciesAsking(*species, subrace, "flexibleAsi")); raises.isValid()) out["raises"] = raises;
+    if (const OrderedJson* ancestry = objectMember(speciesAsking(*species, subrace, "ancestryChoice"), "ancestryChoice")) {
+        QVariantList options;
+        for (const auto& o : arrayOrEmpty(*ancestry, "options")) {
+            options.push_back(QVariantMap{{"id", QString::fromStdString(textMember(o, "id"))},
+                                          {"name", QString::fromStdString(textMember(o, "name"))},
+                                          {"text", QString::fromStdString(textMember(o, "blurb"))}});
+        }
+        out["ancestry"] = QVariantMap{{"prompt", QString::fromStdString(textMember(*ancestry, "prompt"))}, {"options", options}};
+    }
+    return out;
+}
+
+QVariantMap CharacterCreation::backgroundAsks(const QString& backgroundId) const {
+    QVariantMap out;
+    const OrderedJson* background = vm_.content().findRecord("background", backgroundId.toStdString());
+    if (!background) return out;
+    if (const QVariant raises = raisesOf(*background); raises.isValid()) out["raises"] = raises;
     return out;
 }
 
@@ -378,7 +403,11 @@ QVariantList CharacterCreation::subclassesFor(const QString& classId) const {
                 }
             }
         }
-        out.push_back(QVariantMap{{"id", QString::fromStdString(id)}, {"name", name}, {"summary", features.join(QStringLiteral(", "))}});
+        out.push_back(QVariantMap{{"id", QString::fromStdString(id)},
+                                  {"name", name},
+                                  {"summary", features.join(QStringLiteral(", "))},
+                                  {"source", sourceName(vm_.content(), "subclass", *sub, textMember(*sub, "rulesetId") == "dnd5e-2024")},
+                                  {"adds", wordList(subclassAdditions(*sub))}});
     }
     return out;
 }
@@ -515,6 +544,9 @@ CharacterSpec creationSpecFrom(const QVariantMap& values) {
     spec.level = values.value("level", 1).toInt();
     spec.subclassId = values.value("subclassId").toString().toStdString();
     spec.subraceId = values.value("subraceId").toString().toStdString();
+    spec.ancestryId = values.value("ancestryId").toString().toStdString();
+    for (const QString& a : values.value("speciesAbilities").toStringList()) spec.speciesAbilities.push_back(a.toStdString());
+    for (const QString& a : values.value("backgroundAbilities").toStringList()) spec.backgroundAbilities.push_back(a.toStdString());
     const QVariantMap stats = values.value("stats").toMap();
     for (const char* ability : {"str", "dex", "con", "int", "wis", "cha"}) {
         spec.stats[ability] = stats.value(QString::fromLatin1(ability), 10).toInt();
@@ -661,7 +693,6 @@ bool CharacterCreation::creationSummary(const QString& kind, const QString& id, 
         return parts.join(QStringLiteral(", "));
     };
     // "+2 DEX, +1 INT" from the features' stat modifiers
-    auto abilityBonuses = [&](const OrderedJson& record) { return abilityBonusText(record); };
     auto addFeatures = [&](const OrderedJson& record, const QString& prefix) {
         if (!record.contains("features") || !record["features"].is_array()) return;
         for (const auto& f : record["features"]) {
@@ -676,7 +707,7 @@ bool CharacterCreation::creationSummary(const QString& kind, const QString& id, 
         out["title"] = str(*r, "name");
         out["description"] = str(*r, "description");
         const SpeciesEffects effects = effectsOfSpecies(*r);
-        fact(QStringLiteral("Ability scores"), abilityBonuses(*r));
+        fact(QStringLiteral("Ability scores"), bonusText(*r));
         fact(QStringLiteral("Size"), str(*r, "size"));
         fact(QStringLiteral("Speed"), effects.speed);
         if (r->contains("languages")) fact(QStringLiteral("Languages"), joined((*r)["languages"]));
@@ -689,8 +720,9 @@ bool CharacterCreation::creationSummary(const QString& kind, const QString& id, 
         for (const OrderedJson* sub : vm_.content().subracesOf(id.toStdString())) {
             const QString name = str(*sub, "name");
             subraceNames << name;
-            const QString bonus = abilityBonuses(*sub);
+            const QString bonus = bonusText(*sub);
             if (!bonus.isEmpty()) section(name, QStringLiteral("Ability scores: ") + bonus);
+            if (sub->contains("languages")) section(name, QStringLiteral("Languages: ") + joined((*sub)["languages"]));
             addFeatures(*sub, name + QStringLiteral(" \u00b7 "));
         }
         out["subtitle"] = subraceNames.isEmpty() ? QString() : QStringLiteral("Subraces: ") + subraceNames.join(QStringLiteral(", "));
@@ -698,7 +730,13 @@ bool CharacterCreation::creationSummary(const QString& kind, const QString& id, 
         const OrderedJson* r = vm_.content().findRecord("background", id.toStdString());
         if (!r) return false;
         out["title"] = str(*r, "name");
+        fact(QStringLiteral("Ability scores"), bonusText(*r));
         if (r->contains("toolProficiencies")) fact(QStringLiteral("Tools"), joined((*r)["toolProficiencies"]));
+        OrderedJson languages = backgroundLanguages(*r);
+        for (const auto& pick : arrayOrEmpty(*r, "pendingChoices")) {
+            if (textMember(pick, "kind") == "language") languages.push_back(textMember(pick, "prompt"));
+        }
+        fact(QStringLiteral("Languages"), joined(languages));
         addFeatures(*r, QString());
     } else if (kind == QStringLiteral("class")) {
         const OrderedJson* c = vm_.content().findClass(id.toStdString());
@@ -765,7 +803,10 @@ void CharacterCreation::creationLayers(const QString& kind, const QString& id, Q
         if (record.contains("features") && record["features"].is_array()) {
             for (const auto& f : record["features"]) {
                 if (!f.is_object() || str(f, "name").isEmpty()) continue;
-                list << QVariantMap{{"name", str(f, "name")}, {"text", str(f, "description")}, {"tags", tagsOfFeature(str(f, "description"))}};
+                list << QVariantMap{{"name", str(f, "name")},
+                                    {"text", str(f, "description")},
+                                    {"tags", tagsOfFeature(str(f, "description"))},
+                                    {"onlyAbilities", onlyRaisesAbilities(f)}};
             }
         }
         return list;
@@ -775,7 +816,7 @@ void CharacterCreation::creationLayers(const QString& kind, const QString& id, Q
             out["traits"] = featureList(*r);
             QVariantList subs;
             for (const OrderedJson* sub : vm_.content().subracesOf(id.toStdString())) {
-                subs << QVariantMap{{"name", str(*sub, "name")}, {"bonus", abilityBonusText(*sub)}, {"traits", featureList(*sub)}};
+                subs << QVariantMap{{"name", str(*sub, "name")}, {"bonus", bonusText(*sub)}, {"traits", featureList(*sub)}};
             }
             out["subraces"] = subs;
         }
@@ -882,11 +923,23 @@ QVariantMap CharacterCreation::creationDetail(const QString& kind, const QString
     if (!creationSummary(kind, id, out)) return out;
 
     creationLayers(kind, id, out);
-    // the record's large picture, else its icon (photos plan)
     if (const OrderedJson* record = vm_.content().findRecord(kind == QStringLiteral("species") ? "race" : kind.toStdString(), id.toStdString())) {
+        out["origin"] = ContentService::originOf(*record);
+        // the record's large picture, else its icon (photos plan)
         const QString icon = pictureIn(*record, "imageUri"), large = pictureIn(*record, "imageDetailUri");
         out["imageDetailUri"] = icon.isEmpty() ? QString() : (large.isEmpty() ? icon : large);   // no icon, no picture: a detail picture left behind is stale
     }
+    return out;
+}
+
+QVariantMap CharacterCreation::scoresWithOrigin(const QVariantMap& values) const {
+    QVariantMap out;
+    grimoire::CountingIds previewIds;
+    CreationResult made = createCharacterUnderProfile(creationSpecFrom(values), previewIds, values.value("ruleProfileId").toString().toStdString(),
+                                                      vm_.allRuleProfiles(), vm_.rules_->hpMode().toStdString(), vm_.content(), std::string());
+    if (!made.character) return values.value("stats").toMap();   // parts that do not go together yet: the scores as they were set
+    const OrderedJson scores = recomputeDerived(*made.character, &vm_.content()).abilityScores;
+    for (const auto& [ability, score] : scores.items()) out[QString::fromStdString(ability)] = score.get<int>();
     return out;
 }
 

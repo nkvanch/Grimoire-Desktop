@@ -36,7 +36,7 @@ OrderedJson item(const std::string& id, const std::string& name, const std::vect
 }
 
 // the AC of a 3rd-level SRD 5.1 fighter with DEX 14 (+2) wearing exactly these: a heavy armor ignores the Dexterity, a medium one takes up to 2
-int acWearing(const std::vector<OrderedJson>& items) {
+int acWearing(const std::vector<OrderedJson>& items, bool attuned = true) {
     ItemCatalog catalog = srd51Items();
     for (const auto& i : items) catalog.setHomebrew("item", i);
     CharacterSpec s;
@@ -55,7 +55,7 @@ int acWearing(const std::vector<OrderedJson>& items) {
     OrderedJson worn = OrderedJson::array();
     for (const auto& i : items)
         worn.push_back(OrderedJson{
-            {"id", "inst-" + i["id"].get<std::string>()}, {"itemId", i["id"]}, {"quantity", 1}, {"attuned", true}, {"features", OrderedJson::array()}});
+            {"id", "inst-" + i["id"].get<std::string>()}, {"itemId", i["id"]}, {"quantity", 1}, {"attuned", attuned}, {"features", OrderedJson::array()}});
     doc.entity()["inventory"]["carried"] = OrderedJson::array();
     doc.entity()["inventory"]["equipped"] = worn;
     const auto derived = recomputeDerived(doc, &catalog);
@@ -108,6 +108,18 @@ TEST_CASE("a tool or a belt is never taken for armor, and a bonus that counts on
         statedArmorAc(item("t_arrows", "Arrow-Catching Shield", {"shield"}, "You gain a +2 bonus to AC against ranged attacks while you wield this shield."));
     REQUIRE(arrows.has_value());
     CHECK(intMember(*arrows, "value") == 2);
+}
+
+TEST_CASE("magic armor or a shield nobody is attuned to still counts as a plain one", "[armor][stated-ac][attunement]") {
+    const OrderedJson plate =
+        item("t_ward_plate", "Plate Armor of Wards +1", {"heavy armor", "ac 18", "requires attunement"}, "",
+             OrderedJson::array({OrderedJson{{"type", "base_ac_formula"}, {"target", "ac"}, {"operation", "set"}, {"value", 20}, {"condition", nullptr}}}));
+    CHECK(acWearing({plate}, true) == 20);
+    CHECK(acWearing({plate}, false) == 18);
+    const OrderedJson shield = item("t_ward_shield", "Shield of Wards +2", {"shield", "requires attunement"});
+    CHECK(acWearing({shield}, true) == 12 + 4);
+    CHECK(acWearing({shield}, false) == 12 + 2);
+    CHECK(acWearing({item("t_ward_ring", "Ring of Wards", {"ring", "requires attunement"})}, false) == 12);
 }
 
 TEST_CASE("the shipped magic armors and shields that state no armor class now give one", "[armor][stated-ac]") {

@@ -6,6 +6,7 @@
 #include "core/ruleset/dnd5e/content/Items.h"
 #include "core/io/CharacterDocument.h"
 #include "core/ruleset/dnd5e/rules/RequestChanges.h"
+#include "core/ruleset/dnd5e/rules/WildShape.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -21,7 +22,7 @@ CharacterDocument fighter() { return loadCharacter("synthetic/choices-5e-fighter
 
 } // namespace
 
-TEST_CASE("hp and max_hp changes are raw clamps, not the combat pipeline", "[requestchanges][req-G21]") {
+TEST_CASE("hp and max_hp changes stay within the character's hit points", "[requestchanges][req-G21]") {
     CharacterDocument doc = fighter();
     REQUIRE(doc.entity()["resources"]["hp"]["current"] == 12);
     REQUIRE(doc.entity()["resources"]["hp"]["maximum"] == 12);
@@ -44,6 +45,49 @@ TEST_CASE("hp and max_hp changes are raw clamps, not the combat pipeline", "[req
 
     applyRequestedChanges(doc, OrderedJson::array({OrderedJson{{"kind", "max_hp"}, {"delta", -50}}}), &srdItems());
     CHECK(doc.entity()["resources"]["hp"]["maximum"] == 1);   // never below 1
+}
+
+TEST_CASE("damage and healing a DM sends are taken as on the sheet", "[requestchanges][req-G21]") {
+    CharacterDocument doc = fighter();   // 12 of 12
+    const auto resources = [&]() -> OrderedJson& { return doc.entity()["resources"]; };   // read anew: a hit may add members to the character
+    const auto send = [&](int delta, bool deathSavesPersist = false) {
+        applyRequestedChanges(doc, OrderedJson::array({OrderedJson{{"kind", "hp"}, {"delta", delta}}}), &srdItems(), deathSavesPersist);
+    };
+
+    SECTION("temporary hit points go first") {
+        resources()["hp"]["temp"] = 5;
+        send(-8);
+        CHECK(resources()["hp"]["temp"] == 0);
+        CHECK(resources()["hp"]["current"] == 9);
+    }
+
+    SECTION("damage at 0 is a failed death save, and healing from 0 ends the saves") {
+        send(-12);
+        send(-1);
+        CHECK(resources()["deathSaves"]["failures"] == 1);
+        send(4);
+        CHECK(resources()["hp"]["current"] == 4);
+        CHECK(resources()["deathSaves"]["failures"] == 0);
+    }
+
+    SECTION("the campaign's house rule keeps the failures") {
+        send(-12);
+        send(-1);
+        send(4, true);
+        CHECK(resources()["deathSaves"]["failures"] == 1);
+    }
+
+    SECTION("a beast form with hit points of its own takes both, and what is over carries to the character") {
+        doc.entity()["wildShapeState"] = OrderedJson{{"active", true}, {"formId", "none"}, {"beastHp", 20}, {"beastHpMax", 20}};
+        send(-10);
+        CHECK(doc.entity()["wildShapeState"]["beastHp"] == 10);
+        CHECK(doc.entity()["resources"]["hp"]["current"] == 12);
+        send(3);
+        CHECK(doc.entity()["wildShapeState"]["beastHp"] == 13);
+        send(-15);
+        CHECK_FALSE(formHasHitPoints(doc.entity()));
+        CHECK(doc.entity()["resources"]["hp"]["current"] == 10);
+    }
 }
 
 TEST_CASE("temp_hp never stacks, only a larger pool replaces the current one", "[requestchanges][req-G21]") {

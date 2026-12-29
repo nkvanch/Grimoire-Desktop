@@ -129,6 +129,7 @@ Card {
                             Label {
                                 text: (row.modelData.worn ? "Worn" : "In the bag") + "  ·  " + row.modelData.kind
                                       + (row.modelData.needsAttunement ? (row.modelData.attuned ? "  ·  attuned" : "  ·  needs attunement") : "")
+                                      + (row.modelData.infusion.length > 0 ? "  ·  infused: " + row.modelData.infusion : "")
                                       + (row.modelData.pinnedUnavailable ? "  ·  pinned version unavailable: the installed version is shown, and steps that need it are off" : "")
                                 objectName: row.modelData.pinnedUnavailable ? "pinnedUnavailable" : ""
                                 color: row.modelData.pinnedUnavailable ? Theme.gold : (row.modelData.worn ? Theme.gold : Theme.dim)
@@ -211,18 +212,21 @@ Card {
                                 }
                             }
                         }
-                        PushButton {
-                            width: 84
-                            text: row.modelData.worn ? "Put away" : "Equip"
-                            implicitHeight: 26
-                            primary: !row.modelData.worn && row.modelData.kind !== "Gear"
-                            onClicked: row.modelData.worn ? root.character.bag.unequip(row.modelData.itemId, row.modelData.instanceId)
-                                                          : root.character.bag.equip(row.modelData.itemId, row.modelData.instanceId)
-                        }
-                        PushButton {
-                            width: 34
-                            text: "✕"; implicitHeight: 26
-                            onClicked: root.character.bag.removeItem(row.modelData.itemId, row.modelData.instanceId)
+                        Row {   // together, so the last one never falls to a line of its own
+                            spacing: Theme.space4
+                            PushButton {
+                                width: 84
+                                text: row.modelData.worn ? "Put away" : "Equip"
+                                implicitHeight: 26
+                                primary: !row.modelData.worn && row.modelData.kind !== "Gear"
+                                onClicked: row.modelData.worn ? root.character.bag.unequip(row.modelData.itemId, row.modelData.instanceId)
+                                                              : root.character.bag.equip(row.modelData.itemId, row.modelData.instanceId)
+                            }
+                            PushButton {
+                                width: 34
+                                text: "✕"; implicitHeight: 26
+                                onClicked: root.character.bag.removeItem(row.modelData.itemId, row.modelData.instanceId)
+                            }
                         }
                     }
                 }

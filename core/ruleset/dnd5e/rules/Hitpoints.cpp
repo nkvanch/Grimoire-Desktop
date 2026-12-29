@@ -134,6 +134,14 @@ HpChange applyWildShapeDamage(CharacterDocument& character, int amount, const st
     const auto ws = entity.find("wildShapeState");
     if (amount <= 0 || ws == entity.end() || !ws->is_object() || !flagMember(*ws, "active", false)) return result;
 
+    if (!formHasHitPoints(entity)) {
+        result = applyDamage(character, amount, damageType, items, deathSavesPersist, reductionFirst);
+        // nobody holds a form while unconscious
+        if (intMember(entity["resources"]["hp"], "current") == 0 && endWildShape(character, items)) result.note += ". The shape ended";
+        else reconcileEntity(character, items);
+        return result;
+    }
+
     const OrderedJson* form = activeFormOf(entity, items);
     const bool nonmagicalBps = nonmagicalAttack && form && flagMember(*form, "nonmagicalPhysicalResistance", false) &&
                                (damageType == "bludgeoning" || damageType == "piercing" || damageType == "slashing");
@@ -184,10 +192,19 @@ HpChange applyHealing(CharacterDocument& character, int amount, bool deathSavesP
     HpChange result;
     if (amount <= 0) return result;
     OrderedJson& entity = character.entity();
+    if (formHasHitPoints(entity)) {   // the form is what is hurt, so it is what heals
+        OrderedJson& ws = entity["wildShapeState"];
+        const int beastHp = intMember(ws, "beastHp");
+        ws["beastHp"] = beastHp + std::min(amount, intMember(ws, "beastHpMax") - beastHp);   // in this order the largest amount does not run over
+        result.changed = true;
+        result.applied = intMember(ws, "beastHp") - beastHp;
+        result.note = "The form healed " + std::to_string(result.applied);
+        return result;
+    }
     OrderedJson& hp = entity["resources"]["hp"];
     const int current = intMember(hp, "current");
     const int maximum = intMember(hp, "maximum");
-    const int newCurrent = std::min(maximum, current + amount);
+    const int newCurrent = current + std::min(amount, maximum - current);
     hp["current"] = newCurrent;
     if (newCurrent > 0) {
         OrderedJson& saves = entity["resources"]["deathSaves"];

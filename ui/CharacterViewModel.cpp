@@ -86,6 +86,7 @@ bool CharacterViewModel::show(CharacterDocument next, bool fromFile) {
             completeCharacterShape(next.entity());   // a file can come from anywhere: the members every character has
             moveToCurrentOperations(next.entity(), operationRegistry());   // a character from a file plays by the corrected rules too (decision 1)
         }
+        repairSpellSlots(next.entity(), ContentService::instance().catalog());
         document_ = std::move(next);
         refresh();
         return true;
@@ -383,6 +384,9 @@ void CharacterViewModel::refresh() {
     hp_ = intMember(hp, "current");
     maxHp_ = intMember(hp, "maximum");
     tempHp_ = intMember(hp, "temp");
+    const bool ofForm = formHasHitPoints(entity);
+    shownHp_ = ofForm ? intMember(entity["wildShapeState"], "beastHp") : hp_;
+    shownMaxHp_ = ofForm ? intMember(entity["wildShapeState"], "beastHpMax") : maxHp_;
     dying_.clear();
     if (hp_ == 0 && maxHp_ > 0 && entity["resources"].contains("deathSaves")) {
         const auto& saves = entity["resources"]["deathSaves"];

@@ -9,7 +9,8 @@ namespace grimoire {
 // entityAdapter.ts's applyChangesToEntity). `changes` is the wire's CharacterChange[] -- SessionHost's own
 // validChanges already checked its shape before the request was ever created, so this does not re-validate it,
 // only applies what it finds. Each entry is one of:
-//   {kind:"hp", delta}                         resources.hp.current += delta, clamped to [0, maximum]
+//   {kind:"hp", delta}                         a hit or a heal as on the sheet (Hitpoints.h): temporary hit points and a beast form go
+//                                              first, damage at 0 fails a death save, healing ends the saves
 //   {kind:"max_hp", delta}                      resources.hp.maximum += delta (floor 1), current re-clamped
 //   {kind:"temp_hp", amount}                    resources.hp.temp = max(existing, amount) -- 5e temp HP never stacks
 //   {kind:"ability", ability, delta}            stats[ability] += delta, floor 1
@@ -19,10 +20,8 @@ namespace grimoire {
 //   {kind:"concentration_break"}                endConcentration (Cards.h)
 //   {kind:"stabilize"}                          resources.deathSaves reset, stable
 //   {kind:"heroic_inspiration"}                 entity.heroicInspiration = true (the same field Rest.cpp's long-rest grant sets)
-// Deliberately raw clamps with no resistance math and no override record -- these changes are already DM-resolved,
-// not incoming damage to route through applyDamage/applyHealing/applyTempHp (Hitpoints.h), which is the wrong
-// pipeline for a request that already says exactly what happens. Finishes with reconcileEntity, like every other
-// mutator.
-void applyRequestedChanges(CharacterDocument& character, const OrderedJson& changes, const ItemCatalog* items);
+// No resistance math and no override record: the DM's side has already taken the defenses off, so a hit carries no damage type.
+// Finishes with reconcileEntity, like every other mutator.
+void applyRequestedChanges(CharacterDocument& character, const OrderedJson& changes, const ItemCatalog* items, bool deathSavesPersist = false);
 
 } // namespace grimoire

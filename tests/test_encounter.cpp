@@ -229,6 +229,19 @@ TEST_CASE("an encounter saves and reads back exactly", "[encounter][req-PERSIST-
     CHECK(fresh != g);
 }
 
+// The 2024 stat blocks print an initiative of their own (an aboleth's +7, with a Dexterity of -1): the record holds what it adds to Dexterity.
+TEST_CASE("a monster rolls the initiative its stat block prints", "[encounter][editions]") {
+    const auto bonusOf = [](const char* id) {
+        const OrderedJson* found = testsupport::srdItems().findRecord("monster", id);
+        REQUIRE(found != nullptr);
+        return monsterCombatant(*found).initBonus;
+    };
+    CHECK(bonusOf("aboleth_2024") == 7);
+    CHECK(bonusOf("adult_red_dragon_2024") == 12);
+    CHECK(bonusOf("wolf_2024") == 2);   // nothing beside its Dexterity of 15
+    CHECK(bonusOf("aboleth") == -1);    // the 2014 rules know Dexterity only
+}
+
 TEST_CASE("a monster and a character become combatants with their own numbers", "[encounter][req-ENC-001]") {
     ItemCatalog catalog;
     catalog.addPack(OrderedJson::parse(testsupport::readFixture("packs/grimoire.srd.5.1.json")));

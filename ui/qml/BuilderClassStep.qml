@@ -55,6 +55,24 @@ ColumnLayout {
             }
         }
         FilterRow {
+            title: "Armor"
+            Chips {
+                Layout.fillWidth: true; pills: true; multi: true
+                options: builder.valuesOf(builder.options.classes, "armor").map(a => ({ id: a, label: builder.capitalized(a) }))
+                value: builder.armorFilter
+                onPicked: (id) => { builder.armorFilter = builder.toggled(builder.armorFilter, id) }
+            }
+        }
+        FilterRow {
+            title: "Weapons"
+            Chips {
+                Layout.fillWidth: true; pills: true; multi: true
+                options: builder.valuesOf(builder.options.classes, "weapons").map(w => ({ id: w, label: builder.capitalized(w) }))
+                value: builder.weaponFilter
+                onPicked: (id) => { builder.weaponFilter = builder.toggled(builder.weaponFilter, id) }
+            }
+        }
+        FilterRow {
             title: "Source"
             Chips {
                 Layout.fillWidth: true; pills: true
@@ -65,35 +83,18 @@ ColumnLayout {
         }
     }
     ActiveFilters { builder: classStep.builder }
-    Flow {
-        id: classFlow
+    ChoiceCards {
         Layout.fillWidth: true
-        spacing: Theme.space6
-        readonly property int columns: Math.max(1, Math.floor((width + spacing) / (220 + spacing)))
-        readonly property real cardWidth: (width - (columns - 1) * spacing) / columns
-        Repeater {
-            model: builder.view(builder.options.classes)
-            delegate: ChoiceCard {
-                required property var modelData
-                width: classFlow.cardWidth
-                iconUri: modelData.imageUri || ""
-                title: modelData.name
-                detail: modelData.summary || ""
-                badge: modelData.hitDie > 0 ? "d" + modelData.hitDie : ""
-                badgeTint: Theme.hitDieColor(modelData.hitDie)
-                source: modelData.source || ""
-                tint: Theme.classColor(modelData.id)
-                on: builder.classId === modelData.id
-                hasDetails: true
-                onPicked: builder.pickClass(modelData.id)
-                onDetailsRequested: detailDialog.openFor("class", modelData.id, Theme.classColor(modelData.id), builder.classId === modelData.id)
-            }
-        }
+        builder: classStep.builder
+        detailDialog: classStep.detailDialog
+        step: "class"
+        options: builder.options.classes
+        pickedId: builder.classId
+        minimumWidth: 220
+        tintOf: Theme.classColor
+        onPicked: id => builder.pickClass(id)
     }
-    PushButton {
-        text: "+ Create a new homebrew class"
-        onClicked: builder.requestHomebrewCreate("class", { rulesetId: builder.rulesetId })
-    }
+    NewHomebrewButtons { builder: classStep.builder; type: "class"; noun: "class" }
     RowLayout {
         spacing: Theme.space5
         Label { text: "Starting level"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }

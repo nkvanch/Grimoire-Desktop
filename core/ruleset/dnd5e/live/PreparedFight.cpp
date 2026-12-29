@@ -1,6 +1,5 @@
 #include "core/ruleset/dnd5e/live/PreparedFight.h"
 #include "core/io/JsonMembers.h"
-#include "core/ruleset/dnd5e/Dnd5eFacts.h"
 
 #include <algorithm>
 
@@ -18,16 +17,8 @@ Encounter prepareFight(const std::string& name, const std::vector<FightMonster>&
         wave.triggerNote = w.triggerNote;
         fight.waves.push_back(std::move(wave));
     }
-    const auto library =
-        catalog.monstersFor(dnd5e::editionRuleText(dnd5e::defaultRulesetId(), "fightMonstersRuleset"));   // the list the tracker's own Add uses
     for (const auto& m : monsters) {
-        const OrderedJson* record = nullptr;
-        for (const OrderedJson* r : library) {
-            if (textMember(*r, "id") == m.monsterId) {
-                record = r;
-                break;
-            }
-        }
+        const OrderedJson* record = catalog.findRecord("monster", m.monsterId);
         Wave* wave = nullptr;
         for (auto& w : fight.waves)
             if (!m.wave.empty() && w.id == m.wave) wave = &w;

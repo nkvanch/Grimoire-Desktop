@@ -53,7 +53,7 @@ public:
     grimoire::OrderedJson bookJson() const;
     grimoire::OrderedJson bookJsonWithPictures() const;
     // prepared fights (D6): built from the monster library ahead of time; monsters are [{monsterId, count}]
-    Q_INVOKABLE QVariantList findMonsters(const QString& query) const;
+    Q_INVOKABLE QVariantList findMonsters(const QString& query, const QString& rulesetId) const;
     // `monsters`: [{monsterId, count, wave}] (wave: the id of one of `waves`, or empty for the start); `waves`: [{id, name, trigger, round, note}] (phone features, Task 5)
     Q_INVOKABLE QString prepareEncounter(const QString& campaignId, const QString& name, const QString& notes, const QVariantList& monsters,
                                          const QVariantList& waves = QVariantList());   // the id, or ""

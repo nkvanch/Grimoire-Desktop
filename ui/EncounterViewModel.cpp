@@ -21,6 +21,7 @@
 #include <QStandardPaths>
 
 #include <algorithm>
+#include <climits>
 #include <random>
 #include <regex>
 
@@ -157,9 +158,8 @@ void EncounterViewModel::refresh() {
         row["imageUri"] = monster ? pictureIn(*monster, "imageUri") : QString();
         // abilities a stat block says recharge (a dragon's breath), with whether each is spent
         QVariantList abilities;
-        const OrderedJson* statBlock = c.kind == "monster" ? (monster ? monster : libraryMonster(c.refId)) : nullptr;
-        if (statBlock) {
-            for (const auto& a : rechargeAbilitiesOf(*statBlock)) {
+        if (monster) {
+            for (const auto& a : rechargeAbilitiesOf(*monster)) {
                 const bool spent = std::find(c.spent.begin(), c.spent.end(), a.name) != c.spent.end();
                 abilities << QVariantMap{{"name", qs(a.name)}, {"tag", qs(a.tag)}, {"threshold", a.threshold}, {"spent", spent}};
             }
@@ -234,15 +234,6 @@ void EncounterViewModel::refresh() {
 // ── who joins ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 namespace {
-
-// a monster of the library by id (the list the tracker's Add and attacks use; findRecord is for the person's own records)
-const OrderedJson* libraryMonster(const std::string& id) {
-    if (id.empty()) return nullptr;
-    for (const OrderedJson* m : ContentService::instance().catalog().monstersFor("dnd5e-2014")) {
-        if (textMember(*m, "id") == id) return m;
-    }
-    return nullptr;
-}
 
 std::optional<CharacterDocument> storedCharacter(const CharacterStore* store, const std::string& id) {
     if (!store) return std::nullopt;
@@ -359,8 +350,7 @@ QString EncounterViewModel::rollRecharge(const QString& combatantId, const QStri
     if (!c || c->kind != "monster") return {};
     const std::string name = ability.toStdString();
     if (std::find(c->spent.begin(), c->spent.end(), name) == c->spent.end()) return QStringLiteral("%1 is ready.").arg(ability);
-    const OrderedJson* monster = libraryMonster(c->refId);
-    if (!monster) monster = ContentService::instance().catalog().findRecord("monster", c->refId);
+    const OrderedJson* monster = ContentService::instance().catalog().findRecord("monster", c->refId);
     int threshold = 0;
     if (monster)
         for (const auto& a : rechargeAbilitiesOf(*monster))
@@ -379,7 +369,7 @@ QString EncounterViewModel::rollRecharge(const QString& combatantId, const QStri
     return text;
 }
 
-QVariantList EncounterViewModel::findMonsters(const QString& query) const { return ContentService::monsterSearch(query); }
+QVariantList EncounterViewModel::findMonsters(const QString& query, const QString& rulesetId) const { return ContentService::monsterSearch(query, rulesetId); }
 
 QVariantList EncounterViewModel::keptCharacters() const {
     QVariantList out;
@@ -399,14 +389,12 @@ QVariantList EncounterViewModel::keptCharacters() const {
 
 void EncounterViewModel::addMonster(const QString& monsterId, int count) {
     const std::string id = monsterId.toStdString();
-    for (const OrderedJson* m : ContentService::instance().catalog().monstersFor("dnd5e-2014")) {
-        if (textMember(*m, "id") != id) continue;
-        for (int i = 0; i < std::max(1, std::min(count, 20)); ++i) impl_->encounter.add(monsterCombatant(*m));
-        impl_->encounter.note("Added " + std::to_string(std::max(1, std::min(count, 20))) + " " + textMember(*m, "name", id) + ".");
-        save();
-        refresh();
-        return;
-    }
+    const OrderedJson* m = ContentService::instance().catalog().findRecord("monster", id);
+    if (!m) return;
+    for (int i = 0; i < std::max(1, std::min(count, 20)); ++i) impl_->encounter.add(monsterCombatant(*m));
+    impl_->encounter.note("Added " + std::to_string(std::max(1, std::min(count, 20))) + " " + textMember(*m, "name", id) + ".");
+    save();
+    refresh();
 }
 
 void EncounterViewModel::addCharacter(const QString& characterId) {
@@ -522,7 +510,13 @@ void EncounterViewModel::heal(const QString& id, int amount) {
 }
 
 void EncounterViewModel::setHp(const QString& id, int hp) {
-    impl_->encounter.setHp(id.toStdString(), hp);
+    const Combatant* c = impl_->encounter.find(id.toStdString());
+    int delta = c ? hp - c->hp : 0;
+    if (delta < 0) {   // temporary hit points take damage first. Their number is from the player's device, so it is held to what a hit can carry
+        const int temp = std::max(0, SessionService::instance().vitalsFor(qs(c->refId)).value("tempHp").toInt());
+        delta = std::max(delta, temp - INT_MAX) - temp;
+    }
+    if (!c || !askPlayer(impl_->encounter, id, delta, QStringLiteral("Hit points set to %1").arg(hp), message_)) impl_->encounter.setHp(id.toStdString(), hp);
     save();
     refresh();
 }
@@ -571,25 +565,22 @@ QVariantList EncounterViewModel::attacksOf(const QString& id) const {
     QVariantList out;
     const Combatant* c = impl_->encounter.find(id.toStdString());
     if (!c || c->kind != "monster") return out;
-    const std::regex hit(R"(([+-]\d+) to hit)");
+    const OrderedJson* m = ContentService::instance().catalog().findRecord("monster", c->refId);
+    if (!m) return out;
+    const std::regex hit(R"(([+-]\d+) to hit|Attack Roll: ([+-]\d+))");   // as the 2014 and the 2024 stat blocks print it
     const std::regex dice(R"(\((\d+d\d+(?:\s*[+-]\s*\d+)?)\))");
-    for (const OrderedJson* m : ContentService::instance().catalog().monstersFor("dnd5e-2014")) {
-        if (textMember(*m, "id") != c->refId) continue;
-        if (!m->contains("features") || !(*m)["features"].is_array()) break;
-        for (const auto& f : (*m)["features"]) {
-            const std::string description = textMember(f, "description");
-            std::smatch h, d;
-            const bool hasHit = std::regex_search(description, h, hit);
-            const bool hasDice = std::regex_search(description, d, dice);
-            if (!hasHit && !hasDice) continue;
-            QVariantMap row;
-            row["name"] = qs(textMember(f, "name"));
-            row["note"] = qs(description);
-            row["hit"] = hasHit ? qs(h[1].str()) : QString();
-            row["damage"] = hasDice ? qs(withoutSpaces(d[1].str())) : QString();
-            out << row;
-        }
-        break;
+    for (const auto& f : arrayOrEmpty(*m, "features")) {
+        const std::string description = textMember(f, "description");
+        std::smatch h, d;
+        const bool hasHit = std::regex_search(description, h, hit);
+        const bool hasDice = std::regex_search(description, d, dice);
+        if (!hasHit && !hasDice) continue;
+        QVariantMap row;
+        row["name"] = qs(textMember(f, "name"));
+        row["note"] = qs(description);
+        row["hit"] = hasHit ? qs(h[h[1].matched ? 1 : 2].str()) : QString();
+        row["damage"] = hasDice ? qs(withoutSpaces(d[1].str())) : QString();
+        out << row;
     }
     return out;
 }
@@ -653,7 +644,13 @@ QVariantList EncounterViewModel::previewArea(int amount, bool halfOnSave, const 
 }
 
 void EncounterViewModel::applyArea(int amount, bool halfOnSave, const QVariantList& targets, const QString& damageType, const QString& what) {
-    impl_->encounter.applyArea(amount, halfOnSave, targetsOf(targets), damageType.toStdString(), what.toStdString());
+    QStringList asked;
+    impl_->encounter.applyArea(amount, halfOnSave, targetsOf(targets), damageType.toStdString(), what.toStdString(), [&](const AreaPreviewRow& row) {
+        if (!askPlayer(impl_->encounter, qs(row.id), -row.takes, what.isEmpty() ? QStringLiteral("Damage") : what, message_)) return false;
+        asked << message_;
+        return true;
+    });
+    if (!asked.isEmpty()) message_ = asked.join(QLatin1Char(' '));
     save();
     refresh();
 }

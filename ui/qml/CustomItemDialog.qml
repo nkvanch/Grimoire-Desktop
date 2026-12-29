@@ -4,8 +4,9 @@ import QtQuick.Controls.Basic as C
 import Grimoire
 
 // "+ Make a simple custom item" (CRE-10): a name, properties and a description; made once in the person's library and taken as extra gear.
-C.Popup {
+WorkPopup {
     id: customItemDialog
+    typed: JSON.stringify([itemName, itemProperties, itemDescription])
     // what it uses from the page it sits in
     property var builder
     property string itemName: ""
@@ -19,6 +20,7 @@ C.Popup {
         itemName = ""
         itemProperties = ""
         itemDescription = ""
+        workStarts()
         open()
     }
     modal: true
@@ -50,7 +52,7 @@ C.Popup {
                     const id = builder.character.bag.createSimpleItem(customItemDialog.itemName, customItemDialog.itemProperties, customItemDialog.itemDescription)
                     if (id.length > 0) {
                         builder.character.bag.addAdditionalEquipment(id)
-                        customItemDialog.close()
+                        customItemDialog.closeSaved()
                     }
                 }
             }

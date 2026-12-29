@@ -9,7 +9,7 @@ Item {
     id: page
     objectName: "campaignsPage"
     CampaignViewModel { id: campaigns; onEncounterStarted: page.fightStarted() }
-    PrepareFightDialog { id: prepareFightDialog; campaigns: page.viewModel }
+    PrepareFightDialog { id: prepareFightDialog; objectName: "prepareFightDialog"; campaigns: page.viewModel }
     // replacing a fight in progress and the deletes below cannot be taken back: asked first (audit of 2026-12-07, finding 15)
     AskDialog { id: ask }
     function runAsking(encounterId, what) {
@@ -566,7 +566,7 @@ Item {
                                 visible: (page.current.encounters || []).some(e => e.prepared)
                                 Layout.fillWidth: true
                                 Layout.leftMargin: Theme.space7; Layout.rightMargin: Theme.space7; Layout.bottomMargin: Theme.space3
-                                text: "Export writes the fight in the phone app's own format; the phone app cannot open these files yet."
+                                text: "Export writes the fight to a file that this app and the phone app can open."
                                 color: Theme.dim; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap
                             }
                             Repeater {

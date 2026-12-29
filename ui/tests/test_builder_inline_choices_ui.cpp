@@ -320,7 +320,7 @@ TEST_CASE("the skills step adds another skill and another tool, and lists them",
     Builder b;
     b.openStep("fighter", 1, "skills");
     b.app.click(b.app.wait(QStringLiteral("addExtraSkill")));
-    b.app.clickIn(QStringLiteral("extraSkillChoice"), QStringLiteral("Stealth"));
+    b.app.clickIn(QStringLiteral("extraSkillChoice"), QStringLiteral("Stealth (DEX)"));
     b.app.click(QStringLiteral("extraSkillSave"));
     pump(300);
     QQuickItem* list = b.app.wait(QStringLiteral("extraProficiencies"));

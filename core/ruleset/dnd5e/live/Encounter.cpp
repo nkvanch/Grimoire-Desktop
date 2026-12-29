@@ -288,11 +288,12 @@ std::vector<AreaPreviewRow> Encounter::previewArea(int amount, bool halfOnSave, 
     return rows;
 }
 
-void Encounter::applyArea(int amount, bool halfOnSave, const std::vector<AreaTarget>& targets, const std::string& damageType, const std::string& what) {
+void Encounter::applyArea(int amount, bool halfOnSave, const std::vector<AreaTarget>& targets, const std::string& damageType, const std::string& what,
+                          const std::function<bool(const AreaPreviewRow&)>& elsewhere) {
     const auto rows = previewArea(amount, halfOnSave, targets);
     if (!what.empty()) note(what + ": " + std::to_string(rows.size()) + (rows.size() == 1 ? " target." : " targets."));
     for (const auto& row : rows) {
-        if (row.takes > 0) damage(row.id, row.takes, damageType);
+        if (row.takes > 0 && !(elsewhere && elsewhere(row))) damage(row.id, row.takes, damageType);
     }
 }
 
@@ -433,6 +434,11 @@ Combatant monsterCombatant(const OrderedJson& monster) {
     c.hp = c.maxHp;
     if (monster.contains("ac") && monster["ac"].is_object()) c.ac = intMember(monster["ac"], "value", 10);
     if (monster.contains("stats") && monster["stats"].is_object()) c.initBonus = modifierOf(intMember(monster["stats"], "dex", 10));
+    // what its features add to that: a 2024 stat block prints an initiative of its own
+    for (const auto& f : arrayOrEmpty(monster, "features"))
+        for (const auto& e : arrayOrEmpty(f, "effects"))
+            if (textMember(e, "type") == "stat_modifier" && textMember(e, "target") == "initiative" && textMember(e, "operation") == "add")
+                c.initBonus += intMember(e, "value");
     c.hideHp = true;
     return c;
 }

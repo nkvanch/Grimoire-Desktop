@@ -37,6 +37,8 @@ OrderedJson wildShapeOptions(const std::vector<std::pair<const OrderedJson*, std
 
 // Transforms into the form. Nothing happens when the character is already transformed or the form is not in the catalog.
 bool startWildShape(CharacterDocument& character, const std::string& formId, const ItemCatalog* catalog);
+// A 2014 form has hit points of its own, and damage and healing go to them. A 2024 druid keeps its own; the state then has beastHpMax 0.
+bool formHasHitPoints(const OrderedJson& entity);
 // Back to the character's own form (their own hit points are exactly where they were).
 bool endWildShape(CharacterDocument& character, const ItemCatalog* catalog);
 

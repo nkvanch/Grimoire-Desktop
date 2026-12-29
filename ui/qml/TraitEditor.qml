@@ -20,6 +20,7 @@ ColumnLayout {
     property bool allowLeveledGrants: true         // a feat or an item keeps only the cantrip of a spell grant
     property bool showHeading: true                // false when a card already says what this is
     property bool allowOwnPool: true               // false: an option of a feature pool cannot keep a use counter of its own
+    property bool onItem: false                    // an infusion: its bonus can be the item's own
     property bool inPointBudget: false             // an entry of a point-budget choice: its formulas may say `points`
     property var searchSpells: (query, wanted) => { return [] }   // wanted: "cantrip" | "leveled"
     property string spellQuery: ""
@@ -64,6 +65,7 @@ ColumnLayout {
     }
 
     readonly property string kind: trait.effectKind || "none"
+    property string kept: ""   // what the record does already, while no other effect is picked
     property string rulesetId: ""   // the ruleset of the record being edited; empty reads the default ruleset's
     readonly property var abilities: Rulesets.abilities(rulesetId)
     readonly property var kinds: [
@@ -89,8 +91,7 @@ ColumnLayout {
         { id: "companion", label: "Summons a creature" },
         { id: "transformation", label: "Lets you change shape" }
     ]
-    readonly property var skills: ["athletics", "acrobatics", "sleight_of_hand", "stealth", "arcana", "history", "investigation", "nature", "religion",
-                                   "animal_handling", "insight", "medicine", "perception", "survival", "deception", "intimidation", "performance", "persuasion"]
+    readonly property var skills: Rulesets.skills()
     readonly property var damageTypes: GameVocab.damageTypes
     readonly property var conditions: ["blinded", "charmed", "deafened", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned",
                                        "prone", "restrained", "stunned", "unconscious"]
@@ -116,7 +117,7 @@ ColumnLayout {
         { id: "spell_save_dc", label: "Spell save DC" }, { id: "spell_attack_bonus", label: "Spell attack bonus" },
         { id: "passive_perception", label: "Passive Perception" }, { id: "passive_investigation", label: "Passive Investigation" },
         { id: "passive_insight", label: "Passive Insight" }, { id: "saving_throw", label: "Saving throws" }
-    ]
+    ].concat(onItem ? [{ id: "this_weapon", label: "This weapon's attack and damage" }] : [])
     readonly property bool ownsResource: kind === "resource_ability" || kind === "spell_grant"
 
     // the kinds, by what they are for: so a person looks for "a defense" and finds the four of them together
@@ -187,7 +188,7 @@ ColumnLayout {
     }
     Label {
         Layout.fillWidth: true
-        text: root.kindHelp[root.kind] || ""
+        text: (root.kind === "none" && root.kept) || root.kindHelp[root.kind] || ""
         color: root.kindTint
         font.pixelSize: Theme.fontBody
         wrapMode: Text.Wrap

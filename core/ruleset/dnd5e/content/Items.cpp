@@ -105,15 +105,28 @@ std::string lower(std::string s) {
     return s;
 }
 
+bool isWordChar(char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; }
+
 // Where `word` first stands in `text` as whole words (a regular expression's \bword\b), or npos. Both are lower case already.
 size_t wordAt(const std::string& text, const std::string& word) {
-    const auto wordChar = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
     for (size_t at = text.find(word); at != std::string::npos; at = text.find(word, at + 1)) {
-        const bool startsWord = at == 0 || !wordChar(text[at - 1]);
-        const bool endsWord = at + word.size() >= text.size() || !wordChar(text[at + word.size()]);
+        const bool startsWord = at == 0 || !isWordChar(text[at - 1]);
+        const bool endsWord = at + word.size() >= text.size() || !isWordChar(text[at + word.size()]);
         if (startsWord && endsWord) return at;
     }
     return std::string::npos;
+}
+
+// Whether `name` has `word` as words of its own, a plural counted ("longsword +1", "daggers"), never inside another word: a coronet is no net. With
+// `tail` also at the end of a longer word ("thornblade", "thornlance"). Both are lower case already. The phone app's `says`.
+bool says(const std::string& name, const std::string& word, bool tail = false) {
+    const auto ends = [&](size_t at) { return at >= name.size() || !isWordChar(name[at]); };
+    for (size_t at = name.find(word); at != std::string::npos; at = name.find(word, at + 1)) {
+        if (!tail && at > 0 && isWordChar(name[at - 1])) continue;
+        const size_t end = at + word.size();
+        if (ends(end) || (name[end] == 's' && ends(end + 1)) || (name.compare(end, 2, "es") == 0 && ends(end + 2))) return true;
+    }
+    return false;
 }
 
 bool saysArmorWord(const std::string& text) { return wordAt(text, "armor") != std::string::npos || wordAt(text, "armour") != std::string::npos; }
@@ -147,24 +160,37 @@ bool hasProperty(const ItemEntry& e, const std::string& keyword) {
     return false;
 }
 
+// What a record says it is wins over what its name sounds like: a Feather Token (Whip) is no whip, a Signet Ring no weapon (the phone's OTHER_KINDS).
+bool isOtherKind(const ItemEntry& e) {
+    static const std::set<std::string> kinds = {"adventuring gear", "gear",   "wondrous item",  "ring",     "potion",     "wand",  "rod",
+                                                "scroll",           "poison", "equipment pack", "clothing", "gaming set", "mount", "tack and vehicles",
+                                                "vehicle",          "ship"};
+    return std::any_of(e.properties.begin(), e.properties.end(), [](const std::string& p) { return kinds.count(lower(p)) > 0; });
+}
+
 std::optional<WeaponClass> classifyWeaponByName(const ItemEntry& e, const dnd5e::Vocabulary* vocabulary) {
     const std::string name = lower(e.name);
     static const std::regex ammoContainer(R"(\b(case|quiver|bolts?|bullets?|needles?)\b)");
     if (std::regex_search(name, ammoContainer) && !e.hasDamageEffect) return std::nullopt;
+    const bool isOne = e.hasDamageEffect || hasProperty(e, "weapon");   // else only its name can say so
+    if (!isOne && (hasProperty(e, "shield") || isOtherKind(e))) return std::nullopt;
     for (const auto& [base, cls] : weaponsByLength()) {
-        if (contains(name, base)) return cls;
+        if (says(name, base)) return cls;
     }
     // a weapon type a pack adds: an item named for it is that kind of weapon
     if (vocabulary) {
         const dnd5e::VocabularyEntry* named = nullptr;
         for (const auto& w : vocabulary->weaponTypes) {
             const std::string typeName = lower(w.name);
-            if (!typeName.empty() && contains(name, typeName) && (!named || typeName.size() > named->name.size())) named = &w;
+            if (!typeName.empty() && says(name, typeName) && (!named || typeName.size() > named->name.size())) named = &w;
         }
         if (named) return WeaponClass{named->martial, named->ranged};
     }
     for (const auto& [word, cls] : fallbacksByLength()) {
-        if (contains(name, word)) return cls;
+        if (says(name, word, true)) return cls;
+    }
+    for (const auto& [base, cls] : weaponsByLength()) {
+        if (isOne && !dnd5e::isWeaponOnlyAsWord(base) && says(name, base, true)) return cls;
     }
     return std::nullopt;
 }
@@ -182,6 +208,26 @@ const OrderedJson* homebrewRecord(const std::map<std::string, std::map<std::stri
 
 } // namespace
 
+void ItemCatalog::RuleRecords::add(const OrderedJson& pack, const char* table) {
+    for (const auto& r : arrayOrEmpty(objectOrEmpty(objectOrEmpty(pack, "rules"), table), "records")) {
+        const std::string id = textMember(r, "id");
+        if (id.empty()) continue;
+        if (!byId.count(id)) order.push_back(id);
+        byId[id] = r;
+    }
+}
+
+const OrderedJson* ItemCatalog::RuleRecords::find(const std::string& id) const {
+    const auto it = byId.find(id);
+    return it == byId.end() ? nullptr : &it->second;
+}
+
+std::vector<const OrderedJson*> ItemCatalog::RuleRecords::all() const {
+    std::vector<const OrderedJson*> out;
+    for (const auto& id : order) out.push_back(&byId.at(id));
+    return out;
+}
+
 void ItemCatalog::addPack(const OrderedJson& pack) {
     {
         PackInfo info;
@@ -192,17 +238,8 @@ void ItemCatalog::addPack(const OrderedJson& pack) {
         info.ruleset = textMember(manifest, "ruleset");
         if (!info.id.empty()) packs_.push_back(std::move(info));
     }
-    if (pack.contains("rules") && pack["rules"].is_object() && pack["rules"].contains("beastForms") && pack["rules"]["beastForms"].is_object()) {
-        const OrderedJson& forms = pack["rules"]["beastForms"];
-        if (forms.contains("records") && forms["records"].is_array()) {
-            for (const auto& f : forms["records"]) {
-                if (!f.is_object() || !f.contains("id") || !f["id"].is_string()) continue;
-                const std::string id = f["id"].get<std::string>();
-                if (!beastForms_.count(id)) beastFormOrder_.push_back(id);
-                beastForms_[id] = f;
-            }
-        }
-    }
+    beastForms_.add(pack, "beastForms");
+    infusions_.add(pack, "infusions");
     auto hb = pack.find("homebrew");
     if (hb == pack.end() || !hb->is_object()) return;
     if (!packs_.empty() &&
@@ -528,6 +565,10 @@ void ItemCatalog::setHomebrew(const std::string& type, const OrderedJson& record
 bool ItemCatalog::pinRecord(const std::string& type, const std::string& rulesetId, const std::string& id, const OrderedJson& record) {
     static const std::set<std::string> kinds = {"item", "spell", "feat", "class", "subclass", "race", "subrace", "background"};
     if (!kinds.count(type) || id.empty() || !record.is_object()) return false;
+    if (type == "class" || type == "subclass") {
+        if (const OrderedJson* installed = type == "class" ? findClass(id) : findSubclass(std::string(), id))
+            behindPinned_.emplace(type + ":" + id, *installed);
+    }
     bool placed = false;
     auto replaceIn = [&](std::vector<OrderedJson>& list) {
         for (auto& existing : list) {
@@ -579,6 +620,13 @@ bool ItemCatalog::pinRecord(const std::string& type, const std::string& rulesetI
     if (!placed) homebrew_[type][id] = record;   // not in the catalog now: it comes back as the person's own
     pinned_.insert(type + ":" + id);
     return true;
+}
+
+std::vector<const OrderedJson*> ItemCatalog::classRecords(const std::string& type, const std::string& id) const {
+    std::vector<const OrderedJson*> out;
+    if (const OrderedJson* found = type == "class" ? findClass(id) : findSubclass(std::string(), id)) out.push_back(found);
+    if (const auto it = behindPinned_.find(type + ":" + id); it != behindPinned_.end()) out.push_back(&it->second);
+    return out;
 }
 
 bool ItemCatalog::removeHomebrew(const std::string& type, const std::string& id) {
@@ -668,14 +716,19 @@ std::vector<const OrderedJson*> ItemCatalog::masteryFor(const std::string& rules
     return out;
 }
 
-const OrderedJson* ItemCatalog::findBeastForm(const std::string& id) const {
-    const auto it = beastForms_.find(id);
-    return it == beastForms_.end() ? nullptr : &it->second;
+const OrderedJson* ItemCatalog::findBeastForm(const std::string& id) const { return beastForms_.find(id); }
+std::vector<const OrderedJson*> ItemCatalog::beastForms() const { return beastForms_.all(); }
+const OrderedJson* ItemCatalog::findInfusion(const std::string& id) const {
+    const OrderedJson* own = homebrewRecord(homebrew_, kInfusionRecord, id);
+    return own ? own : infusions_.find(id);
 }
-
-std::vector<const OrderedJson*> ItemCatalog::beastForms() const {
+std::vector<const OrderedJson*> ItemCatalog::infusions() const {
     std::vector<const OrderedJson*> out;
-    for (const auto& id : beastFormOrder_) out.push_back(&beastForms_.at(id));
+    for (const OrderedJson* record : infusions_.all())
+        if (!homebrewRecord(homebrew_, kInfusionRecord, textMember(*record, "id"))) out.push_back(record);
+    if (const auto own = homebrew_.find(kInfusionRecord); own != homebrew_.end())
+        for (const auto& [id, record] : own->second)
+            if (!textMember(record, "name").empty()) out.push_back(&record);
     return out;
 }
 
@@ -689,6 +742,11 @@ const OrderedJson* ItemCatalog::findRecord(const std::string& type, const std::s
     if (pack != packRecords_.end()) {
         const auto record = pack->second.find(id);
         if (record != pack->second.end()) return &record->second;
+    }
+    if (type == "monster") {
+        for (const auto& [ruleset, monsters] : monstersByRuleset_)   // the editions share no id
+            for (const auto& m : monsters)
+                if (textMember(m, "id") == id) return &m;
     }
     return nullptr;
 }
@@ -761,18 +819,18 @@ const OrderedJson* ItemCatalog::findBrowsable(const std::string& type, const std
     if (type == "class") return findClass(id);
     // findSubclass's own empty-classId means "any class" (see its declaration)
     if (type == "subclass") return findSubclass(std::string(), id);
-    if (type == "race" || type == "background" || type == "subrace") return findRecord(type, id);
-    // item and monster have no by-id accessor at all -- only a ruleset-scoped list -- so this is the one place
+    if (type == "race" || type == "background" || type == "monster") return findRecord(type, id);
+    if (type == "subrace") {   // most are part of their species' own record
+        for (const OrderedJson* race : recordsFor("race", rulesetId))
+            for (const OrderedJson* subrace : subracesOf(textMember(*race, "id")))
+                if (textMember(*subrace, "id") == id) return subrace;
+        return nullptr;
+    }
+    // an item has no by-id accessor at all -- only a ruleset-scoped list -- so this is the one place
     // that scans one, same as findFeat/findSpell already do internally for their own ruleset-keyed storage
     if (type == "item") {
         for (const OrderedJson* item : itemsFor(rulesetId)) {
             if (textMember(*item, "id") == id) return item;
-        }
-        return nullptr;
-    }
-    if (type == "monster") {
-        for (const OrderedJson* monster : monstersFor(rulesetId)) {
-            if (textMember(*monster, "id") == id) return monster;
         }
         return nullptr;
     }
@@ -807,7 +865,7 @@ ArmorWeight armorWeightOf(const ItemEntry& e, const dnd5e::Vocabulary* vocabular
     if (hasProperty(e, "light armor")) return ArmorWeight::Light;
     // by name only for armor the name really names: whole words, never a tool or kit, and the words that also name other things (leather, hide,
     // padded) only with "armor" in the name or the properties (a Dragonhide Belt and Leatherworker's Tools are not armor)
-    if (isToolOrKit(e)) return ArmorWeight::None;
+    if (isToolOrKit(e) || isOtherKind(e)) return ArmorWeight::None;
     const std::string name = lower(e.name);
     for (const auto& [base, armor] : armorTable(vocabulary)) {
         if (wordAt(name, base) == std::string::npos) continue;
@@ -831,13 +889,13 @@ bool isToolOrKit(const ItemEntry& e) {
 }
 
 std::optional<OrderedJson> statedArmorAc(const OrderedJson& item, const std::string& chosenBase, std::optional<int> chosenBonus,
-                                         const dnd5e::Vocabulary* vocabulary) {
+                                         const dnd5e::Vocabulary* vocabulary, bool plain) {
     std::string description;
     if (item.contains("features") && item["features"].is_array()) {
         for (const auto& f : item["features"]) {
             if (f.contains("effects") && f["effects"].is_array()) {
                 for (const auto& effect : f["effects"]) {
-                    if (textMember(effect, "target") == "ac") return std::nullopt;   // it says its own: never counted twice
+                    if (!plain && textMember(effect, "target") == "ac") return std::nullopt;   // it says its own: never counted twice
                 }
             }
             if (!description.empty()) description += ' ';
@@ -851,7 +909,7 @@ std::optional<OrderedJson> statedArmorAc(const OrderedJson& item, const std::str
         if (isToolOrKit(entry)) return std::nullopt;
         // armor only when something says so
         bool saysArmor = armorWeightOf(entry, vocabulary) != ArmorWeight::None;
-        for (const auto& word : dnd5e::declaredArmorNameWords()) saysArmor = saysArmor || contains(name, word);
+        for (const auto& word : dnd5e::declaredArmorNameWords()) saysArmor = saysArmor || (!isOtherKind(entry) && says(name, word, true));
         for (const auto& p : entry.properties) saysArmor = saysArmor || contains(lower(p), "armor");
         if (!saysArmor) return std::nullopt;
     }
@@ -865,6 +923,7 @@ std::optional<OrderedJson> statedArmorAc(const OrderedJson& item, const std::str
     std::smatch found;
     if (std::regex_search(entry.name, found, plusInName) || std::regex_search(description, found, plusInText)) bonus = found[1].str()[0] - '0';
     if (chosenBonus) bonus = *chosenBonus;
+    if (plain) bonus = 0;
     if (shield) {
         return OrderedJson{{"type", "stat_modifier"}, {"target", "ac"}, {"operation", "add"}, {"value", kShieldAcBonus + bonus}, {"condition", nullptr}};
     }
@@ -1016,7 +1075,7 @@ std::optional<PackWeapon> packWeaponInName(const std::string& name, const ItemCa
     size_t book = 0;
     for (const auto& [base, cls] : weaponsByLength()) {
         (void)cls;
-        if (contains(n, base)) {
+        if (says(n, base)) {
             book = base.size();
             break;
         }
@@ -1024,7 +1083,7 @@ std::optional<PackWeapon> packWeaponInName(const std::string& name, const ItemCa
     std::optional<PackWeapon> best;
     for (auto& pack : packWeapons(catalog, rulesetId)) {
         const std::string packName = lower(pack.type.name);
-        if (!packName.empty() && contains(n, packName) && packName.size() > book && (!best || packName.size() > best->type.name.size())) best = pack;
+        if (!packName.empty() && says(n, packName) && packName.size() > book && (!best || packName.size() > best->type.name.size())) best = pack;
     }
     return best;
 }
@@ -1037,9 +1096,10 @@ std::vector<std::string> baseWeaponChoices(const OrderedJson& item, const ItemCa
             if (f.contains("abilityEffects") && f["abilityEffects"].is_array())
                 for (const auto& e : f["abilityEffects"])
                     if (textMember(e, "type") == "damage") return {};   // it attacks on its own
-    const std::string name = lower(textMember(item, "name"));
+    const std::string name = textMember(item, "name");
+    const std::string nameBase = baseWeaponIdFromName(name);
     for (const auto& [key, cls] : baseWeapons())
-        if (!dnd5e::isWeaponWithoutBase(key) && contains(name, key)) return {};   // it names its base
+        if (!dnd5e::isWeaponWithoutBase(key) && toId(key) == nameBase) return {};   // it names its base
     if (catalog && packWeaponInName(name, *catalog, rulesetId)) return {};   // a pack's ("Katana +1")
     static const std::regex simpleOnly(R"(^simple\b(?! or))");
     auto fits = [&](const std::string& key, const WeaponClass& cls) {
@@ -1085,6 +1145,9 @@ bool isShield(const ItemEntry& e) {
 bool isWeapon(const ItemEntry& e, const dnd5e::Vocabulary* vocabulary) {
     if (e.hasDamageEffect) return true;
     if (hasProperty(e, "magic weapon")) return true;
+    static const std::regex ammunitionName(R"(\b(ammunition|arrows?|bolts?|bullets?|sling stones?|needles?)\b)");
+    const bool typed = std::any_of(e.properties.begin(), e.properties.end(), [](const std::string& p) { return lower(p) == "weapon"; });
+    if (typed && !hasProperty(e, "ammunition") && !std::regex_search(lower(e.name), ammunitionName)) return true;   // SRD 5.2.1 types its ammunition so too
     return classifyWeaponByName(e, vocabulary).has_value();
 }
 
@@ -1106,8 +1169,17 @@ bool isRangedWeapon(const ItemEntry& e, const dnd5e::Vocabulary* vocabulary) {
     return e.hasDamageEffect && !e.weaponRange.empty() && e.weaponRange != "5 feet" && e.weaponRange != "touch" && e.weaponRange != "10 feet";
 }
 
+bool isOpenWeapon(const ItemEntry& e, const dnd5e::Vocabulary* vocabulary) {
+    if (!isWeapon(e, vocabulary) || e.hasDamageEffect || classifyWeaponByName(e, vocabulary)) return false;
+    for (const char* said : {"martial", "simple", "heavy", "reach", "two-handed", "special", "ranged", "melee", "ammunition", "thrown"}) {
+        if (hasProperty(e, said)) return false;
+    }
+    return true;
+}
+
 bool itemMatchesConstraint(const ItemEntry& e, const ItemConstraint& constraint, const dnd5e::Vocabulary* vocabulary) {
     if (constraint.category == "weapon" && !isWeapon(e, vocabulary)) return false;
+    if ((!constraint.weaponClass.empty() || !constraint.weaponRange.empty()) && isOpenWeapon(e, vocabulary)) return false;
     if (!constraint.weaponClass.empty() && isMartialWeapon(e, vocabulary) != (constraint.weaponClass == "martial")) return false;
     if (!constraint.weaponRange.empty() && isRangedWeapon(e, vocabulary) != (constraint.weaponRange == "ranged")) return false;
     return true;
@@ -1115,25 +1187,13 @@ bool itemMatchesConstraint(const ItemEntry& e, const ItemConstraint& constraint,
 
 std::string baseWeaponIdFromName(const std::string& name) {
     const std::string n = lower(name);
-    std::string key;
-    for (const auto& [base, cls] : weaponsByLength()) {
-        (void)cls;
-        if (contains(n, base)) {
-            key = base;
-            break;
-        }
-    }
-    if (key.empty()) {
-        for (const auto& [word, cls] : fallbacksByLength()) {
-            (void)cls;
-            if (contains(n, word)) {
-                key = word;
-                break;
-            }
-        }
-    }
-    if (key.empty()) return {};
-    return toId(key);
+    for (const auto& [base, cls] : weaponsByLength())
+        if (says(n, base)) return toId(base);
+    for (const auto& [word, cls] : fallbacksByLength())
+        if (says(n, word, true)) return toId(word);
+    for (const auto& [base, cls] : weaponsByLength())
+        if (!dnd5e::isWeaponOnlyAsWord(base) && says(n, base, true)) return toId(base);
+    return {};
 }
 
 bool itemRequiresAttunement(const OrderedJson& item) {

@@ -250,6 +250,7 @@ C.Popup {
                         text: root.detail.description || ""
                         color: Theme.text; font.pixelSize: Theme.fontEmphasis; wrapMode: Text.Wrap; elide: Text.ElideNone
                     }
+                    SourceLine { Layout.fillWidth: true; origin: root.detail.origin }
 
                     // key mechanics (a class) or key traits (a species, a background)
                     ColumnLayout {
@@ -263,7 +264,7 @@ C.Popup {
                             Repeater {
                                 id: chips
                                 model: root.kind === "class" ? (root.detail.meta ? root.detail.meta.keyMechanics : [])
-                                                             : (root.detail.traits || []).slice(0, 6).map(t => t.name)
+                                                             : (root.detail.traits || []).filter(t => !t.onlyAbilities).slice(0, 6).map(t => t.name)
                                 delegate: Rectangle {
                                     required property string modelData
                                     width: chipLabel.implicitWidth + 22; height: 28; radius: Theme.radiusMd

@@ -1,0 +1,602 @@
+{
+  "formatVersion": 1,
+  "schemaVersion": 1,
+  "packType": "content-pack",
+  "createdAt": 0,
+  "modifiedAt": 0,
+  "appVersion": "test",
+  "deviceId": null,
+  "characters": [],
+  "homebrew": {
+    "races": [],
+    "subraces": [],
+    "classes": [],
+    "subclasses": [],
+    "items": [],
+    "spells": [],
+    "backgrounds": [],
+    "feats": [],
+    "features": [],
+    "monsters": []
+  },
+  "packageId": "pkg_own_options",
+  "name": "Made at the table",
+  "compatibleRulesets": [],
+  "contents": [],
+  "media": [],
+  "genericDefinitions": [
+    {
+      "type": "dnd5e.infusion",
+      "id": "biting_haft",
+      "name": "Biting Haft",
+      "rulesetId": "dnd5e",
+      "record": {
+        "id": "biting_haft",
+        "name": "Biting Haft",
+        "description": "Biting Haft, in words.",
+        "minLevel": 2,
+        "itemType": "weapon",
+        "feature": {
+          "id": "infusion_biting_haft",
+          "name": "Biting Haft",
+          "description": "Biting Haft, in words.",
+          "source": {
+            "kind": "item",
+            "refId": "infusion_biting_haft"
+          },
+          "level": null,
+          "actions": [],
+          "choices": [],
+          "passive": true,
+          "effects": [
+            {
+              "type": "stat_modifier",
+              "target": "this_weapon",
+              "operation": "add",
+              "value": 1,
+              "condition": null
+            }
+          ]
+        },
+        "homebrewDraft": {
+          "trait": {
+            "localId": "t_36",
+            "name": "Effect",
+            "description": "",
+            "effectKind": "stat_bonus",
+            "abilityTarget": "str",
+            "abilityAmount": "1",
+            "unarmoredBase": "10",
+            "unarmoredAbilities": [
+              "dex"
+            ],
+            "unarmoredCaps": {},
+            "acBonusAmount": "1",
+            "skillTarget": "history",
+            "skillExpertise": false,
+            "toolName": "",
+            "advDirection": "advantage",
+            "advTarget": "",
+            "senseType": "darkvision",
+            "senseRange": "60",
+            "moveType": "fly",
+            "moveRange": "30",
+            "moveCondTargets": [],
+            "moveCondFlavor": "",
+            "damageType": "fire",
+            "spellGrantCantripId": "",
+            "spellGrantAbility": "cha",
+            "spellGrants": [],
+            "actionType": "bonus_action",
+            "actionTypeOther": "",
+            "recharge": "short_rest",
+            "rechargeOther": "",
+            "uses": "1",
+            "healDice": "1d8",
+            "limitedUse": false,
+            "statTarget": "this_weapon",
+            "statSaveAbility": "all",
+            "statOperation": "add",
+            "statAmount": "1",
+            "gearKind": "armor",
+            "gearName": "heavy",
+            "conditionImmunityTarget": "poisoned",
+            "saveEnabled": false,
+            "saveAbility": "wis",
+            "saveDcMode": "ability",
+            "saveDcAbility": "cha",
+            "saveDcFixed": "13"
+          }
+        }
+      }
+    },
+    {
+      "type": "dnd5e.infusion",
+      "id": "humming_shell",
+      "name": "Humming Shell",
+      "rulesetId": "dnd5e",
+      "record": {
+        "id": "humming_shell",
+        "name": "Humming Shell",
+        "description": "Humming Shell, in words.",
+        "minLevel": 6,
+        "itemType": "armor",
+        "feature": {
+          "id": "infusion_humming_shell",
+          "name": "Humming Shell",
+          "description": "Humming Shell, in words.",
+          "source": {
+            "kind": "item",
+            "refId": "infusion_humming_shell"
+          },
+          "level": null,
+          "actions": [],
+          "choices": [],
+          "passive": true,
+          "effects": [
+            {
+              "type": "stat_modifier",
+              "target": "ac",
+              "operation": "add",
+              "value": 1,
+              "condition": null
+            }
+          ]
+        },
+        "homebrewDraft": {
+          "trait": {
+            "localId": "t_37",
+            "name": "Effect",
+            "description": "",
+            "effectKind": "ac_bonus",
+            "abilityTarget": "str",
+            "abilityAmount": "1",
+            "unarmoredBase": "10",
+            "unarmoredAbilities": [
+              "dex"
+            ],
+            "unarmoredCaps": {},
+            "acBonusAmount": "1",
+            "skillTarget": "history",
+            "skillExpertise": false,
+            "toolName": "",
+            "advDirection": "advantage",
+            "advTarget": "",
+            "senseType": "darkvision",
+            "senseRange": "60",
+            "moveType": "fly",
+            "moveRange": "30",
+            "moveCondTargets": [],
+            "moveCondFlavor": "",
+            "damageType": "fire",
+            "spellGrantCantripId": "",
+            "spellGrantAbility": "cha",
+            "spellGrants": [],
+            "actionType": "bonus_action",
+            "actionTypeOther": "",
+            "recharge": "short_rest",
+            "rechargeOther": "",
+            "uses": "1",
+            "healDice": "1d8",
+            "limitedUse": false,
+            "statTarget": "speed",
+            "statSaveAbility": "all",
+            "statOperation": "add",
+            "statAmount": "10",
+            "gearKind": "armor",
+            "gearName": "heavy",
+            "conditionImmunityTarget": "poisoned",
+            "saveEnabled": false,
+            "saveAbility": "wis",
+            "saveDcMode": "ability",
+            "saveDcAbility": "cha",
+            "saveDcFixed": "13"
+          }
+        }
+      }
+    },
+    {
+      "type": "dnd5e.infusion",
+      "id": "whispering_steel",
+      "name": "Whispering Steel",
+      "rulesetId": "dnd5e",
+      "record": {
+        "id": "whispering_steel",
+        "name": "Whispering Steel",
+        "description": "Whispering Steel, in words.",
+        "minLevel": 1,
+        "itemType": "any item",
+        "feature": null,
+        "homebrewDraft": {
+          "trait": {
+            "localId": "t_38",
+            "name": "Effect",
+            "description": "",
+            "effectKind": "none",
+            "abilityTarget": "str",
+            "abilityAmount": "1",
+            "unarmoredBase": "10",
+            "unarmoredAbilities": [
+              "dex"
+            ],
+            "unarmoredCaps": {},
+            "acBonusAmount": "1",
+            "skillTarget": "history",
+            "skillExpertise": false,
+            "toolName": "",
+            "advDirection": "advantage",
+            "advTarget": "",
+            "senseType": "darkvision",
+            "senseRange": "60",
+            "moveType": "fly",
+            "moveRange": "30",
+            "moveCondTargets": [],
+            "moveCondFlavor": "",
+            "damageType": "fire",
+            "spellGrantCantripId": "",
+            "spellGrantAbility": "cha",
+            "spellGrants": [],
+            "actionType": "bonus_action",
+            "actionTypeOther": "",
+            "recharge": "short_rest",
+            "rechargeOther": "",
+            "uses": "1",
+            "healDice": "1d8",
+            "limitedUse": false,
+            "statTarget": "speed",
+            "statSaveAbility": "all",
+            "statOperation": "add",
+            "statAmount": "10",
+            "gearKind": "armor",
+            "gearName": "heavy",
+            "conditionImmunityTarget": "poisoned",
+            "saveEnabled": false,
+            "saveAbility": "wis",
+            "saveDcMode": "ability",
+            "saveDcAbility": "cha",
+            "saveDcFixed": "13"
+          }
+        }
+      }
+    },
+    {
+      "type": "dnd5e.infusion",
+      "id": "waking_lamp",
+      "name": "Waking Lamp",
+      "rulesetId": "dnd5e",
+      "record": {
+        "id": "waking_lamp",
+        "name": "Waking Lamp",
+        "description": "Waking Lamp, in words.",
+        "minLevel": 1,
+        "itemType": "",
+        "feature": {
+          "id": "infusion_waking_lamp",
+          "name": "Waking Lamp",
+          "description": "Waking Lamp, in words.",
+          "source": {
+            "kind": "item",
+            "refId": "infusion_waking_lamp"
+          },
+          "level": null,
+          "actions": [],
+          "choices": [],
+          "passive": false,
+          "effects": [],
+          "activation": {
+            "actionType": "bonus_action",
+            "resourceCost": null,
+            "range": "self",
+            "target": "self",
+            "requiresSave": null
+          }
+        },
+        "homebrewDraft": {
+          "trait": {
+            "localId": "t_39",
+            "name": "Effect",
+            "description": "",
+            "effectKind": "none",
+            "abilityTarget": "str",
+            "abilityAmount": "1",
+            "unarmoredBase": "10",
+            "unarmoredAbilities": [
+              "dex"
+            ],
+            "unarmoredCaps": {},
+            "acBonusAmount": "1",
+            "skillTarget": "history",
+            "skillExpertise": false,
+            "toolName": "",
+            "advDirection": "advantage",
+            "advTarget": "",
+            "senseType": "darkvision",
+            "senseRange": "60",
+            "moveType": "fly",
+            "moveRange": "30",
+            "moveCondTargets": [],
+            "moveCondFlavor": "",
+            "damageType": "fire",
+            "spellGrantCantripId": "",
+            "spellGrantAbility": "cha",
+            "spellGrants": [],
+            "actionType": "bonus_action",
+            "actionTypeOther": "",
+            "recharge": "short_rest",
+            "rechargeOther": "",
+            "uses": "1",
+            "healDice": "1d8",
+            "limitedUse": false,
+            "statTarget": "speed",
+            "statSaveAbility": "all",
+            "statOperation": "add",
+            "statAmount": "10",
+            "gearKind": "armor",
+            "gearName": "heavy",
+            "conditionImmunityTarget": "poisoned",
+            "saveEnabled": false,
+            "saveAbility": "wis",
+            "saveDcMode": "ability",
+            "saveDcAbility": "cha",
+            "saveDcFixed": "13",
+            "atWill": true
+          }
+        }
+      }
+    },
+    {
+      "type": "dnd5e.option",
+      "id": "low_guard",
+      "name": "Low Guard",
+      "rulesetId": "dnd5e",
+      "record": {
+        "id": "low_guard",
+        "name": "Low Guard",
+        "description": "Low Guard, in words.",
+        "minLevel": 1,
+        "lists": [
+          "fighter_fighting_style"
+        ],
+        "feature": {
+          "id": "option_low_guard",
+          "name": "Low Guard",
+          "description": "Low Guard, in words.",
+          "source": {
+            "kind": "manual",
+            "refId": "option_low_guard"
+          },
+          "level": null,
+          "actions": [],
+          "choices": [],
+          "passive": true,
+          "effects": [
+            {
+              "type": "stat_modifier",
+              "target": "ac",
+              "operation": "add",
+              "value": 1,
+              "condition": null
+            }
+          ]
+        },
+        "homebrewDraft": {
+          "trait": {
+            "localId": "t_41",
+            "name": "Effect",
+            "description": "",
+            "effectKind": "ac_bonus",
+            "abilityTarget": "str",
+            "abilityAmount": "1",
+            "unarmoredBase": "10",
+            "unarmoredAbilities": [
+              "dex"
+            ],
+            "unarmoredCaps": {},
+            "acBonusAmount": "1",
+            "skillTarget": "history",
+            "skillExpertise": false,
+            "toolName": "",
+            "advDirection": "advantage",
+            "advTarget": "",
+            "senseType": "darkvision",
+            "senseRange": "60",
+            "moveType": "fly",
+            "moveRange": "30",
+            "moveCondTargets": [],
+            "moveCondFlavor": "",
+            "damageType": "fire",
+            "spellGrantCantripId": "",
+            "spellGrantAbility": "cha",
+            "spellGrants": [],
+            "actionType": "bonus_action",
+            "actionTypeOther": "",
+            "recharge": "short_rest",
+            "rechargeOther": "",
+            "uses": "1",
+            "healDice": "1d8",
+            "limitedUse": false,
+            "statTarget": "speed",
+            "statSaveAbility": "all",
+            "statOperation": "add",
+            "statAmount": "10",
+            "gearKind": "armor",
+            "gearName": "heavy",
+            "conditionImmunityTarget": "poisoned",
+            "saveEnabled": false,
+            "saveAbility": "wis",
+            "saveDcMode": "ability",
+            "saveDcAbility": "cha",
+            "saveDcFixed": "13"
+          }
+        }
+      }
+    },
+    {
+      "type": "dnd5e.option",
+      "id": "late_lesson",
+      "name": "Late Lesson",
+      "rulesetId": "dnd5e",
+      "record": {
+        "id": "late_lesson",
+        "name": "Late Lesson",
+        "description": "Late Lesson, in words.",
+        "minLevel": 5,
+        "lists": [
+          "fighter_fighting_style",
+          "other_list"
+        ],
+        "feature": {
+          "id": "option_late_lesson",
+          "name": "Late Lesson",
+          "description": "Late Lesson, in words.",
+          "source": {
+            "kind": "manual",
+            "refId": "option_late_lesson"
+          },
+          "level": null,
+          "actions": [],
+          "choices": [],
+          "passive": true,
+          "effects": [
+            {
+              "type": "stat_modifier",
+              "target": "speed",
+              "operation": "add",
+              "value": 5,
+              "condition": null
+            }
+          ]
+        },
+        "homebrewDraft": {
+          "trait": {
+            "localId": "t_42",
+            "name": "Effect",
+            "description": "",
+            "effectKind": "stat_bonus",
+            "abilityTarget": "str",
+            "abilityAmount": "1",
+            "unarmoredBase": "10",
+            "unarmoredAbilities": [
+              "dex"
+            ],
+            "unarmoredCaps": {},
+            "acBonusAmount": "1",
+            "skillTarget": "history",
+            "skillExpertise": false,
+            "toolName": "",
+            "advDirection": "advantage",
+            "advTarget": "",
+            "senseType": "darkvision",
+            "senseRange": "60",
+            "moveType": "fly",
+            "moveRange": "30",
+            "moveCondTargets": [],
+            "moveCondFlavor": "",
+            "damageType": "fire",
+            "spellGrantCantripId": "",
+            "spellGrantAbility": "cha",
+            "spellGrants": [],
+            "actionType": "bonus_action",
+            "actionTypeOther": "",
+            "recharge": "short_rest",
+            "rechargeOther": "",
+            "uses": "1",
+            "healDice": "1d8",
+            "limitedUse": false,
+            "statTarget": "speed",
+            "statSaveAbility": "all",
+            "statOperation": "add",
+            "statAmount": "5",
+            "gearKind": "armor",
+            "gearName": "heavy",
+            "conditionImmunityTarget": "poisoned",
+            "saveEnabled": false,
+            "saveAbility": "wis",
+            "saveDcMode": "ability",
+            "saveDcAbility": "cha",
+            "saveDcFixed": "13"
+          }
+        }
+      }
+    },
+    {
+      "type": "dnd5e.option",
+      "id": "plain_words",
+      "name": "Plain Words",
+      "rulesetId": "dnd5e",
+      "record": {
+        "id": "plain_words",
+        "name": "Plain Words",
+        "description": "Plain Words, in words.",
+        "minLevel": 1,
+        "lists": [
+          "fighter_fighting_style"
+        ],
+        "feature": {
+          "id": "option_plain_words",
+          "name": "Plain Words",
+          "description": "Plain Words, in words.",
+          "source": {
+            "kind": "manual",
+            "refId": "option_plain_words"
+          },
+          "level": null,
+          "actions": [],
+          "choices": [],
+          "passive": true,
+          "effects": []
+        },
+        "homebrewDraft": {
+          "trait": {
+            "localId": "t_43",
+            "name": "Effect",
+            "description": "",
+            "effectKind": "none",
+            "abilityTarget": "str",
+            "abilityAmount": "1",
+            "unarmoredBase": "10",
+            "unarmoredAbilities": [
+              "dex"
+            ],
+            "unarmoredCaps": {},
+            "acBonusAmount": "1",
+            "skillTarget": "history",
+            "skillExpertise": false,
+            "toolName": "",
+            "advDirection": "advantage",
+            "advTarget": "",
+            "senseType": "darkvision",
+            "senseRange": "60",
+            "moveType": "fly",
+            "moveRange": "30",
+            "moveCondTargets": [],
+            "moveCondFlavor": "",
+            "damageType": "fire",
+            "spellGrantCantripId": "",
+            "spellGrantAbility": "cha",
+            "spellGrants": [],
+            "actionType": "bonus_action",
+            "actionTypeOther": "",
+            "recharge": "short_rest",
+            "rechargeOther": "",
+            "uses": "1",
+            "healDice": "1d8",
+            "limitedUse": false,
+            "statTarget": "speed",
+            "statSaveAbility": "all",
+            "statOperation": "add",
+            "statAmount": "10",
+            "gearKind": "armor",
+            "gearName": "heavy",
+            "conditionImmunityTarget": "poisoned",
+            "saveEnabled": false,
+            "saveAbility": "wis",
+            "saveDcMode": "ability",
+            "saveDcAbility": "cha",
+            "saveDcFixed": "13"
+          }
+        }
+      }
+    }
+  ]
+}

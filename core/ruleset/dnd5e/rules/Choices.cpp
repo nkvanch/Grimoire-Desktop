@@ -5,7 +5,10 @@
 #include "core/mechanics/PointAllocation.h"
 #include "core/ruleset/dnd5e/Restrictions.h"
 #include "core/ruleset/dnd5e/rules/ChoiceChains.h"
+#include "core/ruleset/dnd5e/rules/DependencyLockRules.h"
 #include "core/ruleset/dnd5e/rules/EffectPipeline.h"
+#include "core/ruleset/dnd5e/rules/Infusions.h"
+#include "core/ruleset/dnd5e/rules/OptionLists.h"
 #include "core/ruleset/dnd5e/rules/Leveling.h"
 #include "core/ruleset/dnd5e/rules/PreparedSpells.h"
 #include "core/ruleset/dnd5e/rules/Rest.h"
@@ -299,6 +302,9 @@ bool canAutoResolve(const OrderedJson& choice) {
     const std::string kind = textMember(choice, "kind");
     if (kind == "asi" || kind == "feat" || kind == "spell") return false;
     if (isArray(choice, "pool") && choice.contains("count") && choice["count"].is_number()) {
+        for (const auto& option : choice["pool"]) {
+            if (isObject(option, "itemFilter")) return false;   // the only option still leaves an item to choose ("a simple weapon")
+        }
         return static_cast<int>(choice["pool"].size()) == intMember(choice, "count");
     }
     return false;
@@ -628,6 +634,7 @@ ChoiceResult applyPoolChoice(CharacterDocument& character, const std::string& ch
     const OrderedJson& def = pending["definition"];
     if (!isArray(def, "pool")) return refuse("This choice has no fixed list of options.");
     if (textMember(def, "kind") == "allocate") return refuse("This choice is spent in points, not picked.");
+    const OrderedJson pool = optionsOf(def, catalog);
     if (const int count = intMember(def, "count"); count > 0 && static_cast<int>(selections.size()) > count) {
         return refuse("Choose at most " + std::to_string(count) + " of these, not " + std::to_string(selections.size()) + ".");
     }
@@ -648,7 +655,7 @@ ChoiceResult applyPoolChoice(CharacterDocument& character, const std::string& ch
     for (const auto& sel : selections) {
         const auto [optId, target] = splitSelection(sel);
         const OrderedJson* option = nullptr;
-        for (const auto& o : def["pool"]) {
+        for (const auto& o : pool) {
             if (textMember(o, "id") == optId) {
                 option = &o;
                 break;
@@ -708,7 +715,7 @@ ChoiceResult applyPoolChoice(CharacterDocument& character, const std::string& ch
     const int grantedAt = intMember(pending, "grantedAt");
     for (const auto& sel : selections) {
         const auto [optId, target] = splitSelection(sel);
-        for (const auto& o : def["pool"]) {
+        for (const auto& o : pool) {
             if (textMember(o, "id") != optId) continue;
             if (!(o.contains("value") && o["value"].is_object() && truthyMember(o, "value"))) break;
             OrderedJson feature = o["value"];
@@ -761,6 +768,7 @@ ChoiceResult applyPoolChoice(CharacterDocument& character, const std::string& ch
         }
     }
     markResolved(entity, choiceId, stringsJson(selections));
+    (*findChoice(entity, choiceId))["definition"] = listWithPicks(def, optionIdsOnly, catalog);
     ChoiceResult done = finish(character, work, catalog);
     done.overruled = gate.overruled();
     return done;
@@ -929,8 +937,9 @@ ChoiceResult replacePoolOption(CharacterDocument& character, const std::string& 
         return refuse("That option was taken for a target; the native app does not swap those yet.");
     }
 
+    const OrderedJson pool = optionsOf(def, catalog);
     const OrderedJson* newOption = nullptr;
-    for (const auto& o : def["pool"]) {
+    for (const auto& o : pool) {
         if (textMember(o, "id") == newOptionId) {
             newOption = &o;
             break;
@@ -948,7 +957,7 @@ ChoiceResult replacePoolOption(CharacterDocument& character, const std::string& 
     }
 
     const OrderedJson* oldOption = nullptr;
-    for (const auto& o : def["pool"]) {
+    for (const auto& o : pool) {
         if (textMember(o, "id") == oldOptionId) {
             oldOption = &o;
             break;
@@ -962,6 +971,7 @@ ChoiceResult replacePoolOption(CharacterDocument& character, const std::string& 
     // Safe either way: `work` is a scratch copy, discarded untouched-on-`character` if anything below still refuses.
     *oldIt = newOptionId;
     markResolved(entity, choiceId, stringsJson(selections));
+    (*findChoice(entity, choiceId))["definition"] = listWithPicks(def, selections, catalog);
     if (!oldFeatureId.empty()) removeFeature(entity, oldFeatureId);
 
     const std::string classContext = !textMember(def, "forClassId").empty() ? textMember(def, "forClassId") : textMember(entity["identity"], "classId");
@@ -1009,7 +1019,7 @@ OrderedJson poolOptionCandidates(const CharacterDocument& character, const std::
     const std::string classContext = !textMember(def, "forClassId").empty() ? textMember(def, "forClassId") : textMember(entity["identity"], "classId");
     const std::set<std::string> held = heldOptionIds(entity);
 
-    for (const auto& o : def["pool"]) {
+    for (const auto& o : optionsOf(def, catalog)) {
         const std::string id = textMember(o, "id");
         if (id.empty() || id == oldOptionId || held.count(id)) continue;
         const OrderedJson* needs = isArray(o, "requires") ? &o["requires"] : nullptr;
@@ -1019,6 +1029,7 @@ OrderedJson poolOptionCandidates(const CharacterDocument& character, const std::
         row["label"] = !textMember(o, "label").empty() ? textMember(o, "label") : id;
         row["unmet"] = stringsJson(check.unmet);
         if (!check.unmet.empty()) row["blockedBy"] = unmetRestrictions(check.unmet);
+        if (flagMember(o, "homebrew", false)) row["homebrew"] = true;
         out.push_back(row);
     }
     return out;
@@ -1261,6 +1272,8 @@ ChoiceResult applySubclass(CharacterDocument& character, IdSource& ids, const st
             }
         }
     }
+    // a subclass that casts gave its own slots alone above; the character has what all its classes give together
+    (void)settleSpellSlots(entity, character.entity(), catalog, levelRulesFor(entity, EffectiveRules{}));
     markResolved(entity, choiceId, OrderedJson::array({subclassId}));
     return finish(character, work, catalog);
 }
@@ -2035,7 +2048,7 @@ void addToolOrLanguageOptions(OrderedJson& options, const OrderedJson& def, cons
 // a feature pool's options: a repeatable one once per target left, the others unless already held, each with what it lacks
 void addFeaturePoolOptions(OrderedJson& options, const OrderedJson& def, const OrderedJson& entity, const std::string& owner, const ItemCatalog& catalog,
                            const std::set<std::string>& knownFeatureIds, const std::set<std::string>& takenSelections) {
-    for (const auto& o : def["pool"]) {
+    for (const auto& o : optionsOf(def, catalog)) {
         const std::string id = textMember(o, "id");
         const OrderedJson feature = o.contains("value") && o["value"].is_object() ? o["value"] : OrderedJson::object();
         const bool repeatable = isObject(o, "repeatable");
@@ -2062,13 +2075,21 @@ void addFeaturePoolOptions(OrderedJson& options, const OrderedJson& def, const O
         const OrderedJson* needs = isArray(o, "requires") ? &o["requires"] : nullptr;
         const std::vector<std::string> unmet = checkPrerequisites(entity, needs, {}, owner, catalog).unmet;
         options.push_back(option(id, textMember(o, "label"), textMember(feature, "description"), unmet));
+        if (flagMember(o, "homebrew", false)) options.back()["homebrew"] = true;
         if (!unmet.empty()) options.back()["blockedBy"] = unmetRestrictions(unmet);   // what a person may overrule to take it anyway
     }
 }
 
+// the ability a skill is based on ("dex"), a pack's skills included; empty for a skill nobody described
+std::string abilityOfSkill(const dnd5e::Vocabulary& vocabulary, const std::string& skill) {
+    for (const auto& entry : vocabulary.skills)
+        if (entry.id == skill) return entry.ability;
+    return {};
+}
+
 // a pick from a fixed list (skills, equipment, a casting ability): its options and, for skills, how many picks those already held leave
 void addPickOptions(OrderedJson& options, OrderedJson& row, const OrderedJson& def, const OrderedJson& entity, const std::string& kind,
-                    const ItemCatalog& catalog, const std::string& skillOverlapMode) {
+                    const ItemCatalog& catalog, const std::string& skillOverlapMode, const dnd5e::Vocabulary& vocabulary) {
     const OrderedJson pool = literalPoolOf(def, entity);
     for (const auto& o : pool) {
         std::string detail;
@@ -2107,6 +2128,7 @@ void addPickOptions(OrderedJson& options, OrderedJson& row, const OrderedJson& d
         if (kind == "skill") {
             const std::string skill = o.contains("value") && o["value"].is_string() ? o["value"].get<std::string>() : std::string();
             entry["alreadyTrained"] = skillTrained(entity, skill);
+            entry["ability"] = abilityOfSkill(vocabulary, skill);
         }
         options.push_back(entry);
     }
@@ -2129,6 +2151,7 @@ void addPickOptions(OrderedJson& options, OrderedJson& row, const OrderedJson& d
                 if (listed.count(name) || truthyMember(skill, "trained")) continue;
                 OrderedJson entry = option("repl_" + name, prettify(name), "Replacement");
                 entry["alreadyTrained"] = false;
+                entry["ability"] = abilityOfSkill(vocabulary, name);
                 entry["replacement"] = true;
                 options.push_back(entry);
                 ++replacementsOpened;
@@ -2146,7 +2169,7 @@ OrderedJson describePendingChoices(const CharacterDocument& character, const Ite
     if (!isArray(entity, "choices")) return out;
     std::string ruleset = textMember(entity, "rulesetId");
     if (ruleset.empty()) ruleset = dnd5e::defaultRulesetId();
-    const dnd5e::Vocabulary vocabulary = dnd5e::dnd5eVocabulary(catalog);   // once for every tool and language choice below
+    const dnd5e::Vocabulary vocabulary = dnd5e::dnd5eVocabulary(catalog);   // once for every skill, tool and language choice below
 
     std::set<std::string> knownFeatureIds;
     if (isArray(entity, "features")) {
@@ -2210,8 +2233,9 @@ OrderedJson describePendingChoices(const CharacterDocument& character, const Ite
             }
             if (isObject(entity["skills"], "skills")) {
                 for (const auto& [name, skill] : entity["skills"]["skills"].items()) {
-                    if (truthyMember(skill, "trained") && !truthyMember(skill, "expertise") && (!literal || restrict.count(name)))
-                        options.push_back(option(name, prettify(name)));
+                    if (!truthyMember(skill, "trained") || truthyMember(skill, "expertise") || (literal && !restrict.count(name))) continue;
+                    options.push_back(option(name, prettify(name)));
+                    options.back()["ability"] = abilityOfSkill(vocabulary, name);
                 }
             }
         } else if (kind == "tool" || kind == "language") {
@@ -2240,11 +2264,22 @@ OrderedJson describePendingChoices(const CharacterDocument& character, const Ite
             } else {
                 mode = "pool";
                 addFeaturePoolOptions(options, def, entity, owner, catalog, knownFeatureIds, takenSelections);
+                row["takesOwnOptions"] = takesOwnOptions(def);
+                row["listId"] = textMember(def, "id");
             }
+        } else if (kind == "infusion") {
+            for (const KnownInfusion& i : learnableInfusions(entity, catalog)) {
+                OrderedJson o = option(i.id, i.name, "Level " + std::to_string(i.minLevel) + (i.itemType.empty() ? std::string() : " · " + i.itemType));
+                o["description"] = i.description;
+                if (i.homebrew) o["homebrew"] = true;
+                options.push_back(std::move(o));
+            }
+            if (options.empty()) reason = "The installed content has no infusion this character can learn now.";
+            else mode = "infusion";
         } else if ((literal || (kind == "skill" && !literalPoolOf(def, entity).empty())) &&
                    (kind == "skill" || kind == "equipment" || kind == "spellcasting_ability")) {
             mode = "pick";
-            addPickOptions(options, row, def, entity, kind, catalog, skillOverlapMode);
+            addPickOptions(options, row, def, entity, kind, catalog, skillOverlapMode, vocabulary);
         } else {
             reason = "The native app cannot take this kind of choice yet (" + kind + ").";
         }

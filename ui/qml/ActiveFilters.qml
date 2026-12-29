@@ -11,18 +11,30 @@ Flow {
     spacing: Theme.space3
     Repeater {
         model: {
+            // `clear` names the builder's property; a list has the one value to take out of it
             const out = []
-            if (builder.sourceFilter.length > 0) out.push({ label: builder.sourceFilter, clear: "source" })
+            const each = (list, key, label) => { for (const v of list) out.push({ label: label(v), clear: key, value: v }) }
+            const one = (on, key, label) => { if (on) out.push({ label: label, clear: key }) }
+            one(builder.sourceFilter.length > 0, "sourceFilter", builder.sourceFilter)
             if (builder.stepId === "species") {
-                for (const a of builder.abilityFilter) out.push({ label: "+" + a.toUpperCase(), clear: "ability:" + a })
-                if (builder.subracesOnly) out.push({ label: "Has subraces", clear: "subraces" })
-                if (builder.darkvisionOnly) out.push({ label: "Darkvision", clear: "darkvision" })
+                each(builder.abilityFilter, "abilityFilter", a => "+" + a.toUpperCase())
+                one(builder.subracesOnly, "subracesOnly", "Has subraces")
+                one(builder.darkvisionOnly, "darkvisionOnly", "Darkvision")
+                one(builder.sizeFilter.length > 0, "sizeFilter", builder.sizeFilter)
+                each(builder.movementFilter, "movementFilter", m => builder.capitalized(m))
+                each(builder.givesFilter, "givesFilter", g => builder.capitalized(g))
             } else if (builder.stepId === "class") {
-                if (builder.casterFilter.length > 0) out.push({ label: builder.casterFilter, clear: "caster" })
-                if (builder.dieFilter > 0) out.push({ label: "d" + builder.dieFilter, clear: "die" })
-                for (const s of builder.saveFilter) out.push({ label: "Save " + s.toUpperCase(), clear: "save:" + s })
+                one(builder.casterFilter.length > 0, "casterFilter", builder.casterFilter)
+                one(builder.dieFilter > 0, "dieFilter", "d" + builder.dieFilter)
+                each(builder.saveFilter, "saveFilter", s => "Save " + s.toUpperCase())
+                each(builder.armorFilter, "armorFilter", a => builder.capitalized(a) + (a === "shield" ? "" : " armor"))
+                each(builder.weaponFilter, "weaponFilter", w => builder.capitalized(w) + (w === "simple" || w === "martial" ? " weapons" : ""))
             } else if (builder.stepId === "background") {
-                for (const k of builder.skillFilter) out.push({ label: k, clear: "skill:" + k })
+                each(builder.skillFilter, "skillFilter", k => Rulesets.skillLabel(k))
+                each(builder.toolFilter, "toolFilter", t => t)
+                each(builder.raisesFilter, "raisesFilter", a => "+" + a.toUpperCase())
+            } else if (builder.stepId === "subclass") {
+                each(builder.addsFilter, "addsFilter", a => builder.addWords[a])
             }
             return out
         }
@@ -37,15 +49,9 @@ Flow {
                 anchors.fill: parent
                 name: "Clear the filter " + parent.modelData.label
                 onClicked: {
-                    const c = parent.modelData.clear
-                    if (c === "source") builder.sourceFilter = ""
-                    else if (c === "subraces") builder.subracesOnly = false
-                    else if (c === "darkvision") builder.darkvisionOnly = false
-                    else if (c === "caster") builder.casterFilter = ""
-                    else if (c === "die") builder.dieFilter = 0
-                    else if (c.indexOf("ability:") === 0) builder.abilityFilter = builder.toggled(builder.abilityFilter, c.substring(8))
-                    else if (c.indexOf("save:") === 0) builder.saveFilter = builder.toggled(builder.saveFilter, c.substring(5))
-                    else if (c.indexOf("skill:") === 0) builder.skillFilter = builder.toggled(builder.skillFilter, c.substring(6))
+                    const key = parent.modelData.clear
+                    if (parent.modelData.value !== undefined) builder[key] = builder.toggled(builder[key], parent.modelData.value)
+                    else builder[key] = typeof builder[key] === "boolean" ? false : typeof builder[key] === "number" ? 0 : ""
                 }
             }
         }

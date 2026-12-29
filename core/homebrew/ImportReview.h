@@ -48,7 +48,9 @@ public:
         return {};
     }
     // Tracks that these records arrived together as one package (G17), so they can be listed/removed as a group
-    // later. A default no-op: a fake registry in a test, or an import that isn't a real content-pack, needs nothing.
+    // later. One marked `shared` was here already, unchanged: it is this package's too only when another package lists it (which brought it, so an
+    // update of this one leaves it alone unless both are by one author), else the person's own.
+    // A default no-op: a fake registry in a test, or an import that isn't a real content-pack, needs nothing.
     virtual void recordPackage(const std::string& id, const std::string& name, const OrderedJson& itemRefs, const std::string& packageVersion,
                                const std::string& author) {
         (void)id;

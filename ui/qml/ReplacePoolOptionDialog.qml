@@ -113,6 +113,7 @@ C.Popup {
                     anchors.leftMargin: Theme.space5
                     anchors.rightMargin: Theme.space5
                     Label { text: candidateRow.modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Label { visible: candidateRow.modelData.homebrew === true; text: "Homebrew"; color: Theme.homebrew; font.pixelSize: Theme.fontBody }
                     Label {
                         visible: candidateRow.locked
                         text: candidateRow.locked ? candidateRow.modelData.unmet.join(", ") : ""

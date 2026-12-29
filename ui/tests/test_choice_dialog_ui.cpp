@@ -3,6 +3,7 @@
 // program as a person would open it; the choice is then taken by clicking its "Choose..." button on the sheet.
 #include "ui/tests/UiSupport.h"
 #include "ui/tests/AppHarness.h"
+#include "ui/tests/BrowserStandIn.h"
 
 #include "ui/CharacterViewModel.h"
 
@@ -111,6 +112,31 @@ TEST_CASE("the choice dialog offers only the paths the table's asiMode allows", 
         CHECK(app.findText(kTwo) == nullptr);
         CHECK(app.findText(kSplit) == nullptr);
     }
+}
+
+// The document packs of 2026-12-27: the list gave a feat's name and what it requires, and nothing of what it does.
+TEST_CASE("a feat that is picked says what it does and links to its page", "[app][feats][homebrew]") {
+    library().save("feat", OrderedJson{{"id", "hb_linked_feat"},
+                                       {"name", "Linked Feat"},
+                                       {"description", "Told in a line."},
+                                       {"origin", {{"name", "A wiki"}, {"link", "https://example.org/feat"}}}});
+    ContentService::instance().reloadHomebrew();
+    {
+        BrowserStandIn browser;
+        QTemporaryDir dir;
+        App app(fighterAtFour("asi_or_feat", dir));
+        app.click(chooseButtonFor(app, QStringLiteral("Choose an Ability Score Increase")));
+        app.clickText(kFeat);
+        app.type(QStringLiteral("choiceSearch"), QStringLiteral("Linked"));
+        CHECK(app.findText(QStringLiteral("Told in a line.")) == nullptr);
+        app.clickText(QStringLiteral("Linked Feat"));
+        CHECK(app.findText(QStringLiteral("Told in a line.")) != nullptr);
+        app.click(app.wait(QStringLiteral("sourceLink")));
+        CHECK(browser.opened == QList<QUrl>{QUrl(QStringLiteral("https://example.org/feat"))});
+        CHECK(app.findText(QStringLiteral("Told in a line.")) != nullptr);   // still picked: a click on the link is not one on the row
+    }
+    library().remove("feat", "hb_linked_feat");
+    ContentService::instance().reloadHomebrew();
 }
 
 TEST_CASE("the choice dialog offers no feat at a table that does not use feats", "[app][effectiverules][feats]") {

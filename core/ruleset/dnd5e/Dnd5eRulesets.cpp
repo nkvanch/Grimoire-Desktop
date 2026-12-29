@@ -96,8 +96,9 @@ OrderedJson bookNameWords() {
     {"id": "bow", "martial": true, "ranged": true}
   ],
   "weaponsWithoutBase": ["net", "yklwa"],
+  "weaponsOnlyAsWords": ["net", "pike"],
   "swordHeadingBases": ["sword", "scimitar", "rapier"],
-  "armorNameWords": ["armor", "mail", "plate", "breastplate", "chain shirt", "splint"],
+  "armorNameWords": ["armor", "mail", "plate", "cuirass", "breastplate", "chain"],
   "namedMagicArmor": [
     {"words": "adamantine armor", "bonus": 0, "anyOf": "medium heavy", "except": "hide"},
     {"words": "mithral armor", "bonus": 0, "anyOf": "medium heavy", "except": "hide"},
@@ -300,17 +301,17 @@ std::vector<OrderedJson> dnd5eRulesetDocuments() {
         edition("dnd5e-2024", "D&D 5e (2024)", "The 2024 revised rules: species, origin feats, weapon mastery.", "rules", "Species", "species");
     // What the D&D rules must know about each edition, read through Dnd5eFacts (rules A-18 and A-20): the rules name no edition themselves.
     // A document without a rulesetId is a 2014 one; the 2024 records of something both editions have carry the "_2024" suffix.
-    classic["facts"] =
-        OrderedJson{{"default", true}, {"idSuffix", ""}, {"rules", OrderedJson{{"greatWeaponFighting", "reroll_1_2"}, {"fightMonstersRuleset", "dnd5e-2014"}}}};
+    classic["facts"] = OrderedJson{{"default", true}, {"idSuffix", ""}, {"rules", OrderedJson{{"greatWeaponFighting", "reroll_1_2"}}}};
     classic["facts"].update(bookClassFacts());
     revised["facts"] = OrderedJson{{"idSuffix", "_2024"},
                                    {"rules", OrderedJson{{"concentrationDcStopsAt30", true},
+                                                         {"noOtherToolForOneHadTwice", true},   // the 2014 rules let the background's be another
                                                          {"exhaustionCostsSpeed", true},   // 5 ft of speed per level of exhaustion
                                                          {"halfCastersRoundUp", true},   // when the table's rule for it is on
                                                          {"heroicInspirationForAll", true},
                                                          {"longRestRestoresAllHitDice", true},   // SRD 5.2.1; SRD 5.1 gives back half the level
-                                                         {"greatWeaponFighting", "min_3"},
-                                                         {"fightMonstersRuleset", "dnd5e-2014"}}},
+                                                         {"wildShapeKeepsOwnHitPoints", true},   // and gives temporary ones; a 2014 form has its own
+                                                         {"greatWeaponFighting", "min_3"}}},
                                    {"martialArts", OrderedJson::parse(R"json({"monk_2024_martial_arts": {"classId": "monk",
                                         "dieByLevel": [[1, "1d6"], [5, "1d8"], [11, "1d10"], [17, "1d12"]]}})json")},
                                    {"halfProficiency", OrderedJson{{"bard_2024_jack_of_all_trades", OrderedJson::object()}}},

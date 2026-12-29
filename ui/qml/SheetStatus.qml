@@ -8,6 +8,8 @@ Card {
     id: root
     property var character
     readonly property var saves: character ? character.play.deathSaves : ({ atZero: false, successes: 0, failures: 0, stable: false, dead: false })
+    // a 2024 form has none of its own (docs/CONTRACTS.md)
+    readonly property bool formHasHitPoints: character !== null && character !== undefined && character.play.wildShape.active === true && character.play.wildShape.beastHpMax > 0
     implicitHeight: column.implicitHeight + 32
     border.color: saves.atZero ? Theme.red : (character && character.play.wildShape.active === true ? Theme.goldDim : Theme.surface)
 
@@ -37,12 +39,14 @@ Card {
                 spacing: Theme.space5
                 Text { textFormat: Text.PlainText; text: root.character.play.wildShape.formName; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold; Layout.fillWidth: true }
                 Text {
+                    visible: root.formHasHitPoints
                     textFormat: Text.PlainText
                     text: "Form " + root.character.play.wildShape.beastHp + " / " + root.character.play.wildShape.beastHpMax
                     color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis
                 }
             }
             Rectangle {
+                visible: root.formHasHitPoints
                 Layout.fillWidth: true; Layout.preferredHeight: 6; radius: Theme.radiusMd; color: Theme.surfaceHigh
                 Rectangle {
                     height: parent.height; radius: Theme.radiusSm; color: Theme.gold
@@ -51,7 +55,8 @@ Card {
             }
             Label {
                 Layout.fillWidth: true
-                text: "Damage goes to the form first; what is left over lands on you when it falls. You last about " + root.character.play.wildShape.hours + (root.character.play.wildShape.hours === 1 ? " hour" : " hours") + "."
+                text: (root.formHasHitPoints ? "Damage and healing go to the form; what is left over lands on you when it falls." : "You keep your own hit points, and the form ends if you drop to 0.")
+                      + " You last about " + root.character.play.wildShape.hours + (root.character.play.wildShape.hours === 1 ? " hour" : " hours") + "."
                 color: Theme.dim; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
             }
             Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }

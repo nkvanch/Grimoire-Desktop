@@ -23,7 +23,7 @@ C.Popup {
     readonly property int roll: parseInt(rollField.text)
     readonly property bool rollOk: !rolled || (!isNaN(roll) && roll >= 1 && roll <= hpDie)
     // what the new class asks of the abilities that the character does not have; empty for a class it has or one it meets the requirement of
-    readonly property string needs: { if (!isNew) return ""; for (const c of character.progression.addableClasses) if (c.classId === classId) return c.needs || ""; return "" }
+    readonly property string needs: isNew ? (newClasses.all.find(c => c.classId === classId) || {}).needs || "" : ""
     // why this level cannot be taken at all (the top level, the table's cap, a class it may not take), known as soon as the class is picked,
     // so no die roll is asked for a level that will be refused. A class that only asks for abilities is not this: it has Overrule.
     readonly property var firstLook: classId.length === 0 || needs.length > 0 ? ({}) : character.progression.previewLevelUp(classId, 0, false)
@@ -119,12 +119,14 @@ C.Popup {
                 }
             }
         }
-        Label { visible: character.progression.addableClasses.length > 0; text: "Or take a new class"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
+        LongList { id: newClasses; all: levelDialog.visible ? character.progression.addableClasses : []; first: 24; words: row => row.name }
+        Label { visible: newClasses.all.length > 0; text: "Or take a new class"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
+        LongListSearch { list: newClasses; what: "classes"; Layout.fillWidth: true }
         Flow {
             Layout.fillWidth: true
             spacing: Theme.space3
             Repeater {
-                model: character.progression.addableClasses
+                model: newClasses.rows
                 delegate: Rectangle {
                     id: addRow
                     required property var modelData
@@ -140,6 +142,7 @@ C.Popup {
                 }
             }
         }
+        LongListMore { list: newClasses }
         Label {
             objectName: "newClassNeeds"
             readonly property string needs: levelDialog.needs

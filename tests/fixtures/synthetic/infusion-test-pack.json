@@ -1,0 +1,217 @@
+{
+  "formatVersion": 1,
+  "packType": "content-pack",
+  "createdAt": 0,
+  "appVersion": "test",
+  "deviceId": null,
+  "characters": [],
+  "schemaVersion": 1,
+  "packageId": "test.infusions",
+  "name": "Infusions, for tests",
+  "packageVersion": "1.0.0",
+  "compatibleRulesets": [
+    "dnd5e-2014"
+  ],
+  "manifest": {
+    "manifestVersion": 1,
+    "id": "test.infusions",
+    "version": "1.0.0",
+    "name": "Infusions, for tests",
+    "ruleset": "dnd5e-2014",
+    "sourceFamily": "HOMEBREW",
+    "license": "none",
+    "attribution": "Invented for the tests.",
+    "contentHash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "dependencies": [],
+    "replaces": [],
+    "author": "Tests",
+    "officialFirstPartyPack": false,
+    "counts": {}
+  },
+  "homebrew": {
+    "classes": [
+      {
+        "id": "gearwright",
+        "name": "Gearwright",
+        "hitDie": 8,
+        "savingThrows": [
+          "con",
+          "int"
+        ],
+        "features": [],
+        "infusedItemsByLevel": [
+          0,
+          2,
+          2,
+          2,
+          2,
+          3,
+          3,
+          3,
+          3,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "rawProgression": {
+          "classId": "gearwright",
+          "entries": []
+        }
+      }
+    ]
+  },
+  "rules": {
+    "infusions": {
+      "records": [
+        {
+          "id": "keen_edge",
+          "name": "Keen Edge",
+          "description": "Keen Edge, in words.",
+          "minLevel": 2,
+          "itemType": "weapon",
+          "feature": {
+            "id": "infusion_keen_edge",
+            "name": "Keen Edge",
+            "description": "Keen Edge, in words.",
+            "source": {
+              "kind": "item",
+              "refId": "infusion_keen_edge"
+            },
+            "level": null,
+            "effects": [
+              {
+                "type": "stat_modifier",
+                "target": "this_weapon",
+                "operation": "add",
+                "value": 1,
+                "condition": null
+              },
+              {
+                "type": "stat_modifier",
+                "target": "this_weapon",
+                "operation": "add",
+                "value": 1,
+                "condition": null,
+                "minLevel": 10
+              }
+            ],
+            "actions": [],
+            "choices": [],
+            "passive": true
+          }
+        },
+        {
+          "id": "plated_seams",
+          "name": "Plated Seams",
+          "description": "Plated Seams, in words.",
+          "minLevel": 2,
+          "itemType": "armor or shield",
+          "feature": {
+            "id": "infusion_plated_seams",
+            "name": "Plated Seams",
+            "description": "Plated Seams, in words.",
+            "source": {
+              "kind": "item",
+              "refId": "infusion_plated_seams"
+            },
+            "level": null,
+            "effects": [
+              {
+                "type": "stat_modifier",
+                "target": "ac",
+                "operation": "add",
+                "value": 1,
+                "condition": null
+              },
+              {
+                "type": "stat_modifier",
+                "target": "ac",
+                "operation": "add",
+                "value": 1,
+                "condition": null,
+                "minLevel": 10
+              }
+            ],
+            "actions": [],
+            "choices": [],
+            "passive": true
+          }
+        },
+        {
+          "id": "told_only",
+          "name": "Told Only",
+          "description": "Told Only, in words.",
+          "minLevel": 2,
+          "itemType": "any item",
+          "feature": null
+        },
+        {
+          "id": "warded_lining",
+          "name": "Warded Lining",
+          "description": "Warded Lining, in words.",
+          "minLevel": 6,
+          "itemType": "armor",
+          "feature": {
+            "id": "infusion_warded_lining",
+            "name": "Warded Lining",
+            "description": "Warded Lining, in words.",
+            "source": {
+              "kind": "item",
+              "refId": "infusion_warded_lining"
+            },
+            "level": null,
+            "effects": [
+              {
+                "type": "grant_resistance",
+                "target": "__CHOOSE_DAMAGE_TYPE__",
+                "operation": "resistance",
+                "value": null,
+                "condition": null
+              }
+            ],
+            "actions": [],
+            "choices": [],
+            "passive": true
+          }
+        },
+        {
+          "id": "high_craft",
+          "name": "High Craft",
+          "description": "High Craft, in words.",
+          "minLevel": 10,
+          "itemType": "any item",
+          "feature": {
+            "id": "infusion_high_craft",
+            "name": "High Craft",
+            "description": "High Craft, in words.",
+            "source": {
+              "kind": "item",
+              "refId": "infusion_high_craft"
+            },
+            "level": null,
+            "effects": [
+              {
+                "type": "stat_modifier",
+                "target": "ac",
+                "operation": "add",
+                "value": 1,
+                "condition": null
+              }
+            ],
+            "actions": [],
+            "choices": [],
+            "passive": true
+          }
+        }
+      ]
+    }
+  }
+}

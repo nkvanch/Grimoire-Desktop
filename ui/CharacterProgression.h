@@ -9,6 +9,8 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+#include <optional>
+
 class CharacterViewModel;
 namespace grimoire {
 struct EffectiveRules;
@@ -23,13 +25,16 @@ class CharacterProgression : public QObject {
     Q_PROPERTY(QVariantList levelTargets READ levelTargets NOTIFY changed)
     Q_PROPERTY(QVariantList addableClasses READ addableClasses NOTIFY changed)
     Q_PROPERTY(QVariantList pendingChoices READ pendingChoices NOTIFY changed)
+    // what the character's background gives now and did not when they were made, one line each (core/ruleset/dnd5e/rules/Background.h)
+    Q_PROPERTY(QStringList backgroundMisses READ backgroundMisses NOTIFY changed)
 
 public:
     explicit CharacterProgression(CharacterViewModel& vm);
 
     QVariantList levelTargets() const { return levelTargets_; }
-    QVariantList addableClasses() const { return addableClasses_; }
+    QVariantList addableClasses() const;   // worked out when asked for: a library can hold thousands of classes
     QVariantList pendingChoices() const { return pendingChoices_; }
+    QStringList backgroundMisses() const { return backgroundMisses_; }
     // works the properties out again for the open character `entity` under `tableRules` (the view model's refresh())
     void refresh(const grimoire::OrderedJson& entity, const grimoire::EffectiveRules& tableRules);
 
@@ -79,8 +84,6 @@ public:
     // ── background swap (G06) ──
     // backgrounds the character's ruleset offers: [{id, name}]
     Q_INVOKABLE QVariantList changeableBackgrounds() const;
-    // {flexibleAsi: null | {prompt, count}} -- null when the background offers none (or an unrecognized mode)
-    Q_INVOKABLE QVariantMap backgroundFlexAsiFor(const QString& backgroundId) const;
     // the untrain checklist to show, defaulted: [{skill, label, suggested}]
     Q_INVOKABLE QVariantList backgroundSkillRetrainChecklist() const;
     // the diff preview rows for a prospective swap, without touching the live character: [{label, before, after}]
@@ -88,6 +91,8 @@ public:
                                                    const QVariantMap& skillRetrainOverrides) const;
     // commits it; returns why not, or "" when done
     Q_INVOKABLE QString changeBackground(const QString& newBackgroundId, const QStringList& flexAsiPicks, const QVariantMap& skillRetrainOverrides);
+    // takes what backgroundMisses lists, or says no to it for good
+    Q_INVOKABLE void answerBackgroundMisses(bool take);
 
 signals:
     void changed();   // whenever the view model's changes
@@ -97,5 +102,7 @@ private:
     void takeAsiWith(const QString& choiceId, const QStringList& abilities, bool overruleCap);
 
     CharacterViewModel& vm_;   // the open character, its steps, rules and refusals to overrule
-    QVariantList levelTargets_, addableClasses_, pendingChoices_;
+    QVariantList levelTargets_, pendingChoices_;
+    QStringList backgroundMisses_;
+    mutable std::optional<QVariantList> addableClasses_;   // empty until asked for, and again after every refresh()
 };

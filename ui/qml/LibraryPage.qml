@@ -233,7 +233,7 @@ Item {
                         Rectangle {
                             visible: list.width >= 440
                             Layout.preferredHeight: 24
-                            Layout.preferredWidth: sourceText.implicitWidth + 20
+                            Layout.preferredWidth: Math.max(78, sourceText.implicitWidth + 20)   // one width for "Homebrew" and "SRD 5.1": the columns before it line up
                             radius: Theme.radiusMd
                             color: row.modelData.homebrew ? Qt.rgba(Theme.homebrew.r, Theme.homebrew.g, Theme.homebrew.b, 0.14) : Theme.surfaceHigh
                             border.color: row.modelData.homebrew ? Theme.homebrew : Theme.border

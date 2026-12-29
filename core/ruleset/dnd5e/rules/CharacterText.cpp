@@ -3,6 +3,9 @@
 
 #include "core/ruleset/dnd5e/rules/EffectPipeline.h"
 #include "core/ruleset/dnd5e/rules/Exploration.h"
+#include "core/ruleset/dnd5e/rules/Infusions.h"
+#include "core/ruleset/dnd5e/rules/ToolsAndLanguages.h"
+#include "core/ruleset/dnd5e/rules/WeaponMastery.h"
 #include "core/ruleset/dnd5e/Dnd5eFacts.h"
 
 #include <algorithm>
@@ -67,6 +70,51 @@ bool flagOf(const OrderedJson& o, const char* key) {
     if (it->is_boolean()) return it->get<bool>();
     if (it->is_number()) return it->get<double>() != 0;
     return false;
+}
+
+struct PrintedFeature {
+    std::string name, text;
+};
+
+// The features a printed sheet and a text copy list (the phone's io/printedFeatures.ts). What a class plays from its own action card is left out; what the
+// player chose is not, whatever it does: on paper it is the only place that says which maneuvers, infusions or mastered weapons were picked.
+std::vector<PrintedFeature> printedFeatures(const CharacterDocument& character, const ItemCatalog& catalog) {
+    const OrderedJson& entity = character.entity();
+    std::set<std::string> picked;   // the features the picks brought; an option taken for one spell keeps that spell in its id
+    for (const auto& c : arrayOrEmpty(entity, "choices")) {
+        if (!truthyMember(c, "resolved")) continue;
+        const OrderedJson& pool = arrayOrEmpty(objectOrEmpty(c, "definition"), "pool");
+        for (const auto& s : arrayOrEmpty(c, "selections")) {
+            if (!s.is_string()) continue;
+            const std::string selection = s.get<std::string>();
+            const size_t target = selection.find("::");
+            for (const auto& o : pool) {
+                if (textMember(o, "id") != selection.substr(0, target)) continue;
+                const std::string id = textMember(objectOrEmpty(o, "value"), "id");
+                if (!id.empty()) picked.insert(target == std::string::npos ? id : id + selection.substr(target));
+            }
+        }
+    }
+    std::vector<PrintedFeature> out;
+    for (const auto& f : arrayOrEmpty(entity, "features")) {
+        const std::string name = textMember(f, "name");
+        if (name.empty()) continue;
+        const bool played = !flagOf(f, "passive") && f.contains("activation") && !f["activation"].is_null();
+        if (!played || picked.count(textMember(f, "id"))) out.push_back({name, textMember(f, "description")});
+    }
+    for (const auto& i : knownInfusions(entity, &catalog))
+        out.push_back({"Infusion: " + i.name + (i.itemId.empty() ? std::string() : " (on " + nameOr(catalog.find(i.itemId), i.itemId) + ")"), i.description});
+    std::string mastered;
+    for (const auto& id : masteredWeaponIds(character, &catalog)) {
+        const WeaponMasteryEntry* weapon = weaponMasteryEntryFor(id);
+        if (!weapon) continue;
+        const auto rule = masteryRuleText().find(weapon->mastery);
+        std::string text = rule == masteryRuleText().end() ? std::string() : rule->second;
+        if (!text.empty() && text.back() == '.') text.pop_back();
+        mastered += (mastered.empty() ? "" : " ") + weapon->name + " (" + words(weapon->mastery) + ": " + text + ").";
+    }
+    if (!mastered.empty()) out.push_back({"Mastered weapons", mastered});
+    return out;
 }
 
 std::string upperOf(std::string t) {
@@ -186,15 +234,9 @@ std::string characterMarkdown(const CharacterDocument& character, const ItemCata
     line();
     line("## Features & Traits");
     line();
-    any = false;
-    for (const auto& f : memberOrNull(entity, "features")) {
-        if (!f.is_object()) continue;
-        const bool passive = flagOf(f, "passive");
-        if (!passive && f.contains("activation") && !f["activation"].is_null()) continue;
-        line("- **" + textMember(f, "name") + ".** " + textMember(f, "description"));
-        any = true;
-    }
-    if (!any) line("_None._");
+    const auto printed = printedFeatures(character, catalog);
+    for (const auto& f : printed) line("- **" + f.name + ".** " + f.text);
+    if (printed.empty()) line("_None._");
     const OrderedJson& spellcasting = memberOrNull(entity, "spellcasting");
     if (spellcasting.is_object() && !spellcasting.empty()) {
         line();
@@ -458,11 +500,7 @@ OrderedJson characterSheetModel(const CharacterDocument& character, const ItemCa
     model["attacks"] = attacks;
     addCastingModel(model, entity, nd, catalog, ruleset);
     OrderedJson features = OrderedJson::array();
-    for (const auto& f : memberOrNull(entity, "features")) {
-        if (!f.is_object() || textMember(f, "name").empty()) continue;
-        if (!flagOf(f, "passive") && f.contains("activation") && !f["activation"].is_null()) continue;   // played from the app, not read off the sheet
-        features.push_back(OrderedJson{{"name", textMember(f, "name")}, {"text", textMember(f, "description")}});
-    }
+    for (const auto& f : printedFeatures(character, catalog)) features.push_back(OrderedJson{{"name", f.name}, {"text", f.text}});
     model["features"] = features;
     OrderedJson items = OrderedJson::array();
     const OrderedJson& inventory = memberOrNull(entity, "inventory");
@@ -481,11 +519,15 @@ OrderedJson characterSheetModel(const CharacterDocument& character, const ItemCa
                                  {"cp", intMember(currency, "cp")}};
     OrderedJson profs = OrderedJson::array();
     const OrderedJson& proficiencies = memberOrNull(entity, "proficiencies");
+    const dnd5e::Vocabulary vocabulary = vocabularyFor(&catalog);
+    const auto nameOf = [&](const std::string& list, const std::string& id) {
+        return list == "tools" ? toolName(id, vocabulary) : list == "languages" ? languageName(id, vocabulary) : words(id);
+    };
     for (const auto& [label, key] :
          std::vector<std::pair<const char*, const char*>>{{"Armor", "armor"}, {"Weapons", "weapons"}, {"Tools", "tools"}, {"Languages", "languages"}}) {
         std::string text;
         for (const auto& v : memberOrNull(proficiencies, key))
-            if (v.is_string()) text += (text.empty() ? "" : ", ") + words(v.get<std::string>());
+            if (v.is_string()) text += (text.empty() ? "" : ", ") + nameOf(key, v.get<std::string>());
         if (!text.empty()) profs.push_back(OrderedJson{{"label", label}, {"text", text}});
     }
     model["profs"] = profs;

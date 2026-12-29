@@ -574,6 +574,22 @@ TEST_CASE("replacement mode opens extra skills when the background leaves the cl
     }
 }
 
+TEST_CASE("every skill offered names the ability it is based on", "[effectiverules][skills]") {
+    SkillChoiceSetup s = shortfallCharacter();
+    const auto abilityOf = [](const OrderedJson& row, const std::string& id) {
+        for (const auto& o : row["options"])
+            if (o.value("id", std::string()) == id) return o.value("ability", std::string());
+        return std::string("not offered");
+    };
+    const OrderedJson row = skillRow(s.doc, s.choiceId, "replacement");
+    CHECK(abilityOf(row, "history") == "int");
+    CHECK(abilityOf(row, "insight") == "wis");
+    CHECK(abilityOf(row, "repl_stealth") == "dex");   // a replacement from outside the list
+    for (auto& c : s.doc.entity()["choices"])
+        if (c.value("id", std::string()) == s.choiceId) c["definition"]["kind"] = "expertise";
+    CHECK(abilityOf(skillRow(s.doc, s.choiceId, "replacement"), "religion") == "int");
+}
+
 TEST_CASE("warn mode keeps the class list and says how many picks the overlap costs", "[effectiverules][skills]") {
     const SkillChoiceSetup s = shortfallCharacter();
     const OrderedJson row = skillRow(s.doc, s.choiceId, "warn");

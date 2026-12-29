@@ -48,6 +48,10 @@ PackEffect effectOf(const std::vector<InstalledPackage>& installed, const PackCh
 // Does it, in one step, and returns the effect it had. A package that is not installed changes nothing.
 PackEffect applyChange(HomebrewStore& store, const PackChange& change);
 
+// Of what `pkg` lists, the records its update by `author` replaces unless the person says otherwise: those it brought itself, and those it shares only
+// with packages by the same author. What somebody else's package lists too stays as it is.
+std::set<RecordRef> replacedByUpdate(const InstalledPackage& pkg, const std::string& author, const std::vector<InstalledPackage>& installed);
+
 // Something that holds references to content: a character (its sheet) or a campaign (the content its saved fights mention, and the packages it requires).
 struct Holder {
     std::string kind;       // "character" | "campaign"

@@ -33,7 +33,7 @@ ColumnLayout {
     // match how every official SRD race's own "size" field is actually cased (the monster
     // builder's size picker below uses lowercase instead, matching ITS own records' casing --
     // these are two genuinely different, already-established conventions, not one bug to unify)
-    Chips { options: ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"]; value: page.draft.size || "Medium"; onPicked: id => page.setField("size", id) }
+    Chips { options: ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"]; value: page.draft.size || ""; onPicked: id => page.setField("size", id) }
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.space6
@@ -112,6 +112,12 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.space6
     Label { id: raceTraits; text: "Traits"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
+    Label {
+        visible: text.length > 0
+        Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
+        text: page.keptNote(page.draft.keptNames)
+        color: Theme.dim; font.pixelSize: Theme.fontBody
+    }
     LevelFeatures {
         maxLevel: page.maxLevel
         Layout.fillWidth: true
@@ -127,6 +133,12 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.space6
     Label { id: raceSubraces; text: "Subraces"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
+    Label {
+        visible: text.length > 0
+        Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
+        text: page.keptNote(page.draft.keptSubraces)
+        color: Theme.dim; font.pixelSize: Theme.fontBody
+    }
     Repeater {
         model: page.currentField("subraces") || []
         delegate: Rectangle {

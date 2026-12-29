@@ -314,12 +314,17 @@ SheetResult renameCharacter(CharacterDocument& character, const std::string& nam
     return finish(character, catalog, true);
 }
 
-int attunementCap(const OrderedJson& entity) {
-    std::set<std::string> ids;
-    if (entity.contains("features") && entity["features"].is_array()) {
-        for (const auto& f : entity["features"]) ids.insert(textMember(f, "id"));
+int attunementCap(const OrderedJson& entity, const ItemCatalog* catalog) {
+    int cap = std::max(3, catalog ? classTableNumber(entity, "attunedItemsByLevel", *catalog).value_or(0) : 0);
+    if (!entity.contains("features") || !entity["features"].is_array()) return cap;
+    for (const auto& f : entity["features"]) {
+        if (const OrderedJson* effects = arrayMember(f, "effects")) {
+            for (const auto& e : *effects) {
+                if (textMember(e, "target") != "attunement_slots" || textMember(e, "operation") != "add") continue;
+                if (truthyOf(f, "isActive")) cap += intMember(e, "value");
+            }
+        }
     }
-    int cap = 3;
     return cap;
 }
 
@@ -348,8 +353,9 @@ SheetResult toggleAttunement(CharacterDocument& character, const std::string& it
     OrderedJson& instance = (*list)[index];
     const bool attuned = truthyOf(instance, "attuned");
     mechanics::Gate gate(overrule);
-    if (!attuned && countAttuned(entity) >= attunementCap(entity)) {
-        gate.pass({restriction::kAttunementFull, "Attunement is full: a character is attuned to at most " + std::to_string(attunementCap(entity)) + " items."});
+    if (!attuned && countAttuned(entity) >= attunementCap(entity, catalog)) {
+        gate.pass({restriction::kAttunementFull,
+                   "Attunement is full: a character is attuned to at most " + std::to_string(attunementCap(entity, catalog)) + " items."});
     }
     if (!gate.open()) {
         SheetResult refused = finish(character, catalog, false, gate.reasons());

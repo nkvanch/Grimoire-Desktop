@@ -252,6 +252,7 @@ void SessionService::stop() {
     roomCode_.clear();
     address_.clear();
     participants_.clear();
+    reportedRevision_.clear();   // the next room counts its reports from the start
     needsAttention_ = 0;
     emit changed();
 }

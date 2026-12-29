@@ -31,6 +31,33 @@ ColumnLayout {
                 onPicked: (id) => { builder.abilityFilter = builder.toggled(builder.abilityFilter, id) }
             }
         }
+        FilterRow {
+            title: "Size"
+            Chips {
+                Layout.fillWidth: true; pills: true
+                options: builder.valuesOf(builder.options.species, "size")
+                value: builder.sizeFilter
+                onPicked: (id) => { builder.sizeFilter = builder.sizeFilter === id ? "" : id }
+            }
+        }
+        FilterRow {
+            title: "Movement"
+            Chips {
+                Layout.fillWidth: true; pills: true; multi: true
+                options: builder.valuesOf(builder.options.species, "movement").map(m => ({ id: m, label: builder.capitalized(m) }))
+                value: builder.movementFilter
+                onPicked: (id) => { builder.movementFilter = builder.toggled(builder.movementFilter, id) }
+            }
+        }
+        FilterRow {
+            title: "Gives"
+            Chips {
+                Layout.fillWidth: true; pills: true; multi: true
+                options: ["resistances", "proficiencies", "spells"].map(g => ({ id: g, label: builder.capitalized(g) }))
+                value: builder.givesFilter
+                onPicked: (id) => { builder.givesFilter = builder.toggled(builder.givesFilter, id) }
+            }
+        }
         RowLayout {
             spacing: Theme.space4
             Chips {
@@ -42,45 +69,46 @@ ColumnLayout {
         }
     }
     ActiveFilters { builder: speciesStep.builder }
-    Label { visible: speciesFlow.visible && builder.view(builder.options.species).length === 0; text: "Nothing matches."; color: Theme.dim; font.pixelSize: Theme.fontBodyLarge }
-    Flow {
-        id: speciesFlow
+    ChoiceCards {
         Layout.fillWidth: true
-        spacing: Theme.space6
-        readonly property int columns: Math.max(1, Math.floor((width + spacing) / (240 + spacing)))
-        readonly property real cardWidth: (width - (columns - 1) * spacing) / columns
-        Repeater {
-            model: builder.view(builder.options.species)
-            delegate: ChoiceCard {
-                required property var modelData
-                objectName: "speciesCard"
-                width: speciesFlow.cardWidth
-                iconUri: modelData.imageUri || ""
-                title: modelData.name
-                detail: modelData.summary || ""
-                note: modelData.bonus || ""
-                source: modelData.source || ""
-                tint: Theme.speciesColor(modelData.id)
-                on: builder.raceId === modelData.id
-                hasDetails: true
-                onPicked: builder.pickRace(modelData.id)
-                onDetailsRequested: detailDialog.openFor("species", modelData.id, Theme.speciesColor(modelData.id), builder.raceId === modelData.id)
-            }
-        }
+        builder: speciesStep.builder
+        detailDialog: speciesStep.detailDialog
+        step: "species"
+        options: builder.options.species
+        pickedId: builder.raceId
+        tintOf: Theme.speciesColor
+        onPicked: id => builder.pickRace(id)
     }
-    PushButton {
-        text: "+ Create a new homebrew " + builder.speciesWord.toLowerCase()
-        onClicked: builder.requestHomebrewCreate("race", { rulesetId: builder.rulesetId })
-    }
+    NewHomebrewButtons { builder: speciesStep.builder; type: "race"; noun: builder.speciesWord.toLowerCase() }
     ColumnLayout {
         visible: builder.subraces.length > 0
         Layout.fillWidth: true
         spacing: Theme.space3
         Label { text: "Subrace"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
+        // the filters of the subraces, where there is more than one source or gift to tell them apart by
+        Chips {
+            objectName: "subraceSources"
+            readonly property var sources: builder.valuesOf(builder.subraces, "source").map(s => s.indexOf("SRD ") === 0 ? "SRD" : s)
+            visible: sources.length > 1
+            Layout.fillWidth: true; pills: true
+            label: "Subraces from"
+            options: sources
+            value: builder.subraceSource
+            onPicked: (id) => { builder.subraceSource = builder.subraceSource === id ? "" : id }
+        }
+        Chips {
+            objectName: "subraceTraits"
+            visible: builder.subraces.length > 1 && options.length > 1
+            Layout.fillWidth: true; pills: true; multi: true
+            label: "Subraces that change"
+            options: builder.valuesOf(builder.subraces, "gives").map(t => ({ id: t, label: builder.traitWords[t] }))
+            value: builder.subraceTraits
+            onPicked: (id) => { builder.subraceTraits = builder.toggled(builder.subraceTraits, id) }
+        }
         Chips {
             Layout.fillWidth: true
             pills: true
-            options: [{ id: "", label: "None" }].concat(builder.subraces.map(s => ({ id: s.id, label: s.name, color: Theme.typeColor("subrace") })))
+            options: [{ id: "", label: "None" }].concat(builder.shownSubraces.map(s => ({ id: s.id, label: s.name, color: Theme.typeColor("subrace") })))
             value: builder.subraceId
             onPicked: (id) => { builder.subraceId = id }
         }
@@ -111,9 +139,42 @@ ColumnLayout {
             }
         }
     }
-    PushButton {
+    // what the species, or the subrace in its place, asks: an ancestry (a dragonborn's dragon, an elf's lineage) and the abilities raised
+    ColumnLayout {
+        id: ancestryPicks
+        readonly property var asked: builder.speciesAsks.ancestry || null
+        readonly property var picked: asked ? asked.options.find(o => o.id === builder.ancestryId) : undefined
+        visible: !!asked
+        Layout.fillWidth: true
+        spacing: Theme.space3
+        Label {
+            Layout.fillWidth: true
+            text: ancestryPicks.asked ? ancestryPicks.asked.prompt : ""
+            color: Theme.muted; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
+        }
+        Chips {
+            objectName: "ancestryChips"
+            Layout.fillWidth: true; pills: true
+            label: "Ancestry"
+            options: ancestryPicks.asked ? ancestryPicks.asked.options.map(o => ({ id: o.id, label: o.name })) : []
+            value: builder.ancestryId
+            onPicked: id => { builder.ancestryId = id }
+        }
+        Label {
+            visible: text.length > 0
+            Layout.fillWidth: true
+            text: ancestryPicks.picked ? ancestryPicks.picked.text : ""
+            color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone
+        }
+    }
+    AbilityPicks {
+        objectName: "speciesRaise"
+        asked: builder.speciesAsks.raises || null
+        answer: builder.speciesRaise
+        onAnswered: answer => { builder.speciesRaise = answer }
+    }
+    NewHomebrewButtons {
         visible: builder.raceId.length > 0
-        text: "+ Create a new homebrew subrace"
-        onClicked: builder.requestHomebrewCreate("subrace", { parentId: builder.raceId, rulesetId: builder.rulesetId })
+        builder: speciesStep.builder; type: "subrace"; noun: "subrace"; prefill: ({ parentId: builder.raceId }); offersImport: false
     }
 }

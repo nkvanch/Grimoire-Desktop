@@ -21,8 +21,7 @@ ColumnLayout {
     Chips {
         Layout.fillWidth: true
         multi: true
-        options: ["athletics", "acrobatics", "sleight_of_hand", "stealth", "arcana", "history", "investigation", "nature", "religion",
-                  "animal_handling", "insight", "medicine", "perception", "survival", "deception", "intimidation", "performance", "persuasion"]
+        options: Rulesets.skills()
         value: page.draft.skills || []
         onPicked: id => page.toggleIn("skills", id)
     }
@@ -79,6 +78,12 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.space6
     Label { id: bgFeatures; text: "Features"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
+    Label {
+        visible: text.length > 0
+        Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
+        text: page.keptNote(page.draft.keptNames)
+        color: Theme.dim; font.pixelSize: Theme.fontBody
+    }
     Repeater {
         model: page.currentField("features") || []
         delegate: ColumnLayout {

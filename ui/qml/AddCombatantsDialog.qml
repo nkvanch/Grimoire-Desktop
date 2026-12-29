@@ -8,6 +8,7 @@ C.Popup {
     id: addDialog
     // what it uses from the page it sits in
     property var enc
+    property string rulesetId: ""         // whose monsters it starts on
     modal: true
     focus: true
     anchors.centerIn: C.Overlay.overlay
@@ -16,11 +17,10 @@ C.Popup {
     padding: Theme.space11
     closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutside
     property var kept: []
-    property var monsters: []
+    readonly property var monsters: visible ? enc.findMonsters(searchField.text, editions.value) : []
     function openDialog() {
         searchField.text = ""
         kept = enc.keptCharacters()
-        monsters = enc.findMonsters("")
         open()
     }
     background: Rectangle { color: Theme.surfaceHigh; radius: Theme.radius3xl; border.color: Theme.borderStrong; border.width: 1 }
@@ -69,16 +69,18 @@ C.Popup {
             Layout.fillHeight: true
             spacing: Theme.space5
             Text { textFormat: Text.PlainText; text: "Monsters"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge; font.weight: Font.DemiBold }
+            MonsterEditions { id: editions; rulesetId: addDialog.rulesetId }
             FieldInput {
                 id: searchField
+                objectName: "monsterSearch"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 38
                 placeholderText: "Search the library"; placeholderTextColor: Theme.dim
                 color: Theme.text; font.pixelSize: Theme.fontEmphasis; font.family: Theme.fontUi
                 leftPadding: Theme.space6
                 background: Rectangle { color: Theme.field; radius: Theme.radiusLg; border.color: searchField.activeFocus ? Theme.gold : Theme.border }
-                onTextEdited: addDialog.monsters = enc.findMonsters(text)
             }
+            Label { objectName: "noMonsters"; visible: addDialog.monsters.length === 0; text: "No monsters found: search for another name, or pick the other edition."; color: Theme.dim; font.pixelSize: Theme.fontBodyLarge; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
             ListView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -105,7 +107,7 @@ C.Popup {
                             Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: monsterRow.modelData.name; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; font.weight: Font.Medium; elide: Text.ElideRight }
                             Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: monsterRow.modelData.stats; color: Theme.dim; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel; elide: Text.ElideRight }
                         }
-                        PushButton { text: "Add"; implicitHeight: 30; onClicked: enc.addMonster(monsterRow.modelData.id, 1) }
+                        PushButton { objectName: "addMonster"; text: "Add"; implicitHeight: 30; onClicked: enc.addMonster(monsterRow.modelData.id, 1) }
                         PushButton { text: "×4"; implicitHeight: 30; onClicked: enc.addMonster(monsterRow.modelData.id, 4) }
                     }
                 }

@@ -3,10 +3,11 @@ import QtQuick.Layouts
 
 // A row of chips to pick from: one value, or several (`multi`). Options are strings, or {id, label}.
 // A short list of one-of-N choices is drawn as one segmented control; anything longer, or any multi-select, as pills. A row that changes what the
-// page shows (`tabs`) is words, the picked one underlined.
+// page shows (`tabs`) is words, the picked one underlined. Of a very long list the first ones are drawn, with a search and "Show more" (LongList).
 Flow {
     id: root
     property var options: []
+    property int first: 60              // how many of a very long list
     property var value: ""
     property bool multi: false
     property bool pills: false          // always draw pills, however short the list
@@ -15,15 +16,19 @@ Flow {
     property string label: ""           // what a screen reader calls the row (optional)
     spacing: tabs ? Theme.space6 : Theme.space3
 
+    LongList { id: longList; all: root.options; first: root.first; words: root.labelOf; isPicked: root.isOn }
+    readonly property var shown: longList.rows
+
     // the keyboard: the row is one tab stop; Left and Right move between the options (picking at once in a one-of-N row), Space and Enter pick
     activeFocusOnTab: enabled && visible && options.length > 0
+    Keys.enabled: activeFocus           // not the keys of the search inside it
     property int cursor: 0
     // the arrow keys start from what is picked, however it was picked (the mouse, the program, the keys)
-    function syncCursor() { cursor = Math.max(0, options.findIndex(o => isOn(o))) }
+    function syncCursor() { cursor = Math.max(0, shown.findIndex(o => isOn(o))) }
     onValueChanged: syncCursor()
-    onOptionsChanged: syncCursor()
+    onShownChanged: syncCursor()
     Component.onCompleted: syncCursor()
-    readonly property var cursorOption: options.length > 0 ? options[Math.min(cursor, options.length - 1)] : undefined
+    readonly property var cursorOption: shown.length > 0 ? shown[Math.min(cursor, shown.length - 1)] : undefined
     // a click never gives this row the focus (its chips' MouseAreas do not take it), so having the focus means the keyboard brought it here, unless
     // the window's dialog rule put it here for a dialog opened with the mouse (quietFocus). Qt 6.8 has no focusReason on a plain Item.
     property bool quietFocus: false
@@ -31,11 +36,11 @@ Flow {
     property bool cursorMoved: false
     onActiveFocusChanged: if (!activeFocus) { cursorMoved = false; quietFocus = false }
     function step(by) {
-        if (options.length === 0) return
+        if (shown.length === 0) return
         // nothing picked yet: the first press picks the first option rather than skipping it
-        if (multi || options.some(o => isOn(o))) cursor = (cursor + by + options.length) % options.length
+        if (multi || shown.some(o => isOn(o))) cursor = (cursor + by + shown.length) % shown.length
         cursorMoved = true
-        if (!multi) picked(idOf(options[cursor]))
+        if (!multi) picked(idOf(shown[cursor]))
     }
     Keys.onLeftPressed: step(-1)
     Keys.onRightPressed: step(1)
@@ -61,7 +66,7 @@ Flow {
     FontMetrics { id: metrics; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.DemiBold }   // as the picked one is drawn
     readonly property real widestLabel: {
         let widest = 0
-        for (const o of options) widest = Math.max(widest, Math.ceil(metrics.advanceWidth(labelOf(o))))
+        for (const o of shown) widest = Math.max(widest, Math.ceil(metrics.advanceWidth(labelOf(o))))
         return widest
     }
     readonly property real segmentWidth: widestLabel + 32
@@ -130,8 +135,9 @@ Flow {
     }
 
     // pills
+    Loader { active: longList.isLong; visible: active; sourceComponent: LongListSearch { list: longList; implicitHeight: 28 } }
     Repeater {
-        model: root.segmented ? [] : root.options
+        model: root.segmented ? [] : root.shown
         delegate: Rectangle {
             id: chip
             required property var modelData
@@ -181,4 +187,5 @@ Flow {
             MouseArea { id: chipArea; anchors.fill: parent; hoverEnabled: true; onClicked: root.picked(root.idOf(chip.modelData)) }
         }
     }
+    Loader { active: longList.hasMore; visible: active; sourceComponent: LongListMore { list: longList; implicitHeight: 28 } }
 }

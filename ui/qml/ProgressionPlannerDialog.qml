@@ -26,7 +26,7 @@ C.Popup {
     // every class a level could be taken in: the character's own, then the ones it could add
     readonly property var allClasses: {
         const out = classes.map(c => ({ id: c.classId, label: c.name }))
-        for (const c of (character ? character.progression.addableClasses : [])) if (!out.some(o => o.id === c.classId)) out.push({ id: c.classId, label: c.name })
+        for (const c of (character && visible ? character.progression.addableClasses : [])) out.push({ id: c.classId, label: c.name })
         return out
     }
 
@@ -90,6 +90,7 @@ C.Popup {
                 objectName: "plannerAddStep"
                 Layout.fillWidth: true; pills: true
                 options: planner.allClasses
+                first: 24
                 value: ""
                 onPicked: id => planner.addStep(id)
             }

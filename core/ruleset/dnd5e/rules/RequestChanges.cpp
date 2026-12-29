@@ -1,6 +1,7 @@
 #include "core/ruleset/dnd5e/rules/RequestChanges.h"
 
 #include "core/ruleset/dnd5e/rules/Cards.h"
+#include "core/ruleset/dnd5e/rules/Hitpoints.h"
 #include "core/ruleset/dnd5e/rules/Rest.h"
 #include "core/ruleset/dnd5e/rules/Sheet.h"
 
@@ -16,7 +17,7 @@ int sum(int a, int b) { return static_cast<int>(std::clamp<long long>(static_cas
 
 } // namespace
 
-void applyRequestedChanges(CharacterDocument& character, const OrderedJson& changes, const ItemCatalog* items) {
+void applyRequestedChanges(CharacterDocument& character, const OrderedJson& changes, const ItemCatalog* items, bool deathSavesPersist) {
     if (!changes.is_array()) return;
     OrderedJson& entity = character.entity();
 
@@ -25,9 +26,15 @@ void applyRequestedChanges(CharacterDocument& character, const OrderedJson& chan
         const std::string kind = textMember(change, "kind");
 
         if (kind == "hp") {
-            OrderedJson& hp = entity["resources"]["hp"];
-            const int maximum = std::max(0, intMember(hp, "maximum", 1));
-            hp["current"] = std::clamp(sum(intMember(hp, "current"), intMember(change, "delta")), 0, maximum);
+            const int delta = intMember(change, "delta");
+            if (delta > 0) {
+                applyHealing(character, delta, deathSavesPersist);
+            } else if (delta < 0) {
+                const int damage = delta == INT_MIN ? INT_MAX : -delta;
+                const OrderedJson& form = memberOrNull(entity, "wildShapeState");
+                if (form.is_object() && flagMember(form, "active", false)) applyWildShapeDamage(character, damage, {}, false, items, deathSavesPersist);
+                else applyDamage(character, damage, {}, items, deathSavesPersist);
+            }
         } else if (kind == "max_hp") {
             OrderedJson& hp = entity["resources"]["hp"];
             const int maximum = std::max(1, sum(intMember(hp, "maximum"), intMember(change, "delta")));

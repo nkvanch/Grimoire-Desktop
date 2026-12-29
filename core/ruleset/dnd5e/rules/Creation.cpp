@@ -5,7 +5,9 @@
 #include "core/ruleset/dnd5e/homebrew/Homebrew.h"
 #include "core/ruleset/dnd5e/rules/Background.h"
 #include "core/ruleset/dnd5e/rules/Choices.h"
+#include "core/ruleset/dnd5e/rules/OriginPicks.h"
 #include "core/ruleset/dnd5e/rules/Rest.h"
+#include "core/ruleset/dnd5e/rules/ToolsAndLanguages.h"
 
 #include <algorithm>
 #include <cctype>
@@ -137,6 +139,21 @@ CreationResult build(const CharacterSpec& spec, IdSource& ids, const ItemCatalog
         }
         if (!subrace) return fail("The subrace \"" + spec.subraceId + "\" is not offered by that species.");
     }
+    const OrderedJson* ancestry = nullptr;
+    if (!spec.ancestryId.empty()) {
+        if (const OrderedJson* asked = objectMember(speciesAsking(*race, subrace, "ancestryChoice"), "ancestryChoice")) {
+            for (const auto& option : arrayOrEmpty(*asked, "options")) {
+                if (textMember(option, "id") == spec.ancestryId) ancestry = &option;
+            }
+        }
+        if (!ancestry) return fail("The ancestry \"" + spec.ancestryId + "\" is not offered by that species.");
+    }
+    const auto speciesRaises = flexibleBonusOf(speciesAsking(*race, subrace, "flexibleAsi")), backgroundRaises = flexibleBonusOf(*background);
+    const auto fits = [](const std::optional<FlexibleBonus>& asked, const std::vector<std::string>& picks) {
+        return picks.empty() || (asked && isWholeAnswer(*asked, picks));
+    };
+    if (!fits(speciesRaises, spec.speciesAbilities)) return fail("The abilities picked are not ones that species raises.");
+    if (!fits(backgroundRaises, spec.backgroundAbilities)) return fail("The abilities picked are not ones that background raises.");
     const OrderedJson* subclass = nullptr;
     if (!spec.subclassId.empty()) {
         subclass = catalog.findSubclass(spec.classId, spec.subclassId);
@@ -186,36 +203,26 @@ CreationResult build(const CharacterSpec& spec, IdSource& ids, const ItemCatalog
             applyGrant(entity, OrderedJson{{"kind", "resource"}, {"value", resource}}, 0, "", &source, &catalog);
         }
     }
-    // the languages every member of the species speaks: the record names them, and the registry knows them by that name whatever the case (as the
-    // phone app's species screen grants them). A name that is no language ("One extra language of your choice") is a pick the record queues itself.
-    {
-        const auto lowered = [](std::string s) {
-            std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-            return s;
-        };
-        OrderedJson spoken = OrderedJson::array();
-        const dnd5e::Vocabulary vocabulary = dnd5e::dnd5eVocabulary(catalog);
-        for (const auto& name : arrayOrEmpty(*race, "languages")) {
-            if (!name.is_string()) continue;
-            for (const auto& entry : vocabulary.languages) {
-                if (lowered(entry.name) == lowered(name.get<std::string>())) spoken.push_back(entry.id);
-            }
-        }
-        if (!spoken.empty()) {
-            const GrantSource source{"race", spec.raceId, ""};
-            applyGrant(entity, OrderedJson{{"kind", "proficiency"}, {"value", OrderedJson{{"languages", spoken}}}}, 0, "", &source, &catalog);
-        }
+    // the ancestry picked, with its feature or a question of its own, and the abilities the player raises
+    if (ancestry) {
+        const OrderedJson feature = objectOrEmpty(*ancestry, "feature"), question = objectOrEmpty(*ancestry, "pendingChoice");
+        if (!feature.empty()) applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", active(feature)}}, levelOf(feature), "", nullptr, &catalog);
+        if (!question.empty()) queue(entity, question, 0, nullptr);
     }
-    for (const auto& choice : arrayOrEmpty(*race, "pendingChoices")) queue(entity, choice, 0, nullptr);
-    if (subrace) {
-        for (const auto& choice : arrayOrEmpty(*subrace, "pendingChoices")) queue(entity, choice, 0, nullptr);
+    if (!spec.speciesAbilities.empty()) {
+        const OrderedJson raised = flexibleBonusFeature(entity, "race", spec.raceId, *speciesRaises, spec.speciesAbilities, rules.maxAbilityScore);
+        applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", raised}}, 0, "", nullptr, &catalog);
     }
+    // the languages the species speaks, or its subrace when that names its own, and the picks both ask for
+    const SpokenLanguages speaks = spokenLanguagesOf(*race, subrace);
+    if (const auto spoken = spokenLanguageIds(speaks.names, vocabularyFor(&catalog)); !spoken.empty()) {
+        const GrantSource source{"race", spec.raceId, ""};
+        applyGrant(entity, OrderedJson{{"kind", "proficiency"}, {"value", OrderedJson{{"languages", spoken}}}}, 0, "", &source, &catalog);
+    }
+    for (const auto& choice : speaks.pendingChoices) queue(entity, choice, 0, nullptr);
 
-    // background: its picks, features, Origin feat, and the skills it trains. Flexible ability-score picks are not
-    // threaded through CharacterSpec yet (G06's background-swap phase added the compile logic for the live-swap
-    // path; wiring a creation-time picker is a separate, smaller follow-up) -- a background offering one silently
-    // grants nothing for it here, same as before this phase, not a regression.
-    applyBackgroundGrants(entity, *background, originFeat, {}, std::nullopt, catalog);
+    // background: its picks, features, Origin feat, the abilities the player raises, and the skills it trains
+    applyBackgroundGrants(entity, *background, originFeat, spec.backgroundAbilities, rules.maxAbilityScore, catalog);
 
     CharacterDocument doc = *CharacterDocument::parse(envelope.dump()).document;
     reconcileEntity(doc, &catalog);
@@ -400,6 +407,14 @@ CreationResult setDraftScores(CharacterDocument& draft, const CharacterSpec& spe
         }
     }
     for (const auto& [ability, score] : next) draft.entity()["stats"][ability] = score;
+    // what the species and the background raise is held to the cap from the new scores
+    for (auto& feature : draft.entity()["features"]) {
+        for (const auto& now : check.character->entity()["features"]) {
+            const std::string id = textMember(now, "id");
+            if (id == textMember(feature, "id") && (id == spec.raceId + "_flexible_asi" || id == spec.backgroundId + "_flexible_asi"))
+                feature["effects"] = now["effects"];
+        }
+    }
     reconcileEntity(draft, &catalog);
     return out;
 }

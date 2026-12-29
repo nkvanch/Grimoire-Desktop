@@ -164,11 +164,21 @@ bool startWildShape(CharacterDocument& character, const std::string& formId, con
     int level = druidLevelOf(entity, true);
     if (level < 0) level = static_cast<int>(numberMember(entity["identity"], "level"));
     const int hours = std::max(1, level / 2);
-    const int hp = static_cast<int>(numberMember(*form, "hp"));
+    const bool ownHitPoints = dnd5e::editionRule(textMember(entity, "rulesetId"), "wildShapeKeepsOwnHitPoints");
+    const int hp = ownHitPoints ? 0 : static_cast<int>(numberMember(*form, "hp"));   // 0: the form has none (docs/CONTRACTS.md)
+    if (ownHitPoints) {
+        OrderedJson& pool = entity["resources"]["hp"];
+        pool["temp"] = std::max(intMember(pool, "temp"), level);
+    }
     entity["wildShapeState"] = OrderedJson{
         {"active", true}, {"formId", formId}, {"beastHp", hp}, {"beastHpMax", hp}, {"expiresAt", OrderedJson{{"unit", "hours"}, {"remaining", hours}}}};
     reconcileEntity(character, catalog);
     return true;
+}
+
+bool formHasHitPoints(const OrderedJson& entity) {
+    const auto ws = entity.find("wildShapeState");
+    return ws != entity.end() && ws->is_object() && flagMember(*ws, "active", false) && intMember(*ws, "beastHpMax", intMember(*ws, "beastHp")) > 0;
 }
 
 bool endWildShape(CharacterDocument& character, const ItemCatalog* catalog) {

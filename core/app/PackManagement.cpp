@@ -120,6 +120,19 @@ PackEffect applyChange(HomebrewStore& store, const PackChange& change) {
     return effect;
 }
 
+std::set<RecordRef> replacedByUpdate(const InstalledPackage& pkg, const std::string& author, const std::vector<InstalledPackage>& installed) {
+    std::set<RecordRef> elsewhere;   // what somebody else's packages list; an author nobody named is somebody else
+    for (const auto& p : installed) {
+        if (p.id != pkg.id && (author.empty() || p.author != author)) elsewhere.merge(carriedBy(p));
+    }
+    std::set<RecordRef> out = carriedBy(pkg);
+    for (const auto& ref : pkg.itemRefs) {
+        const RecordRef r{textMember(ref, "type"), textMember(ref, "id")};
+        if (flagMember(ref, "shared", false) && elsewhere.count(r)) out.erase(r);
+    }
+    return out;
+}
+
 std::vector<Affected> affectedBy(const std::vector<RecordRef>& unoffered, const std::string& packageId, const ItemCatalog& before, const ItemCatalog& after,
                                  const std::vector<Holder>& holders, const ResolveFn& resolve) {
     std::vector<Affected> out;

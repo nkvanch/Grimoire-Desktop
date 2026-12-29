@@ -36,6 +36,11 @@ struct CharacterSpec {
     int level = 1;                           // 1..20
     std::string subclassId;                  // taken as soon as the class offers one
     std::string subraceId;                   // one the species offers (its own, or one attached to it)
+    // What was picked where the species (or its subrace) and the background ask for it (OriginPicks.h): an ancestry, and the abilities raised in the
+    // order picked. Left empty, nothing is given for that question; an answer that does not fit it is refused.
+    std::string ancestryId;
+    std::vector<std::string> speciesAbilities;
+    std::vector<std::string> backgroundAbilities;
     // Further classes, taken in this order after every level of the first: the character's levels are `level` plus theirs, at most 20 in all, and no class twice.
     std::vector<ExtraClass> extraClasses;
     // A table that rolls its hit points: the die result of each level after the very first, in the order the levels are taken (the first class's, then each

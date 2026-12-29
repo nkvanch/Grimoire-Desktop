@@ -65,17 +65,14 @@ OrderedJson beastFormFromMonster(const OrderedJson& monster) {
     form["stats"] = monster.contains("stats") && monster["stats"].is_object() ? monster["stats"] : OrderedJson::object();
     form["ac"] = numberIn(monster, "ac", "value");
     form["hp"] = std::max(1.0, numberIn(monster, "hp", "average"));
-    const auto speed = monster.find("speed");
-    if (speed != monster.end() && speed->is_object()) {
-        form["speed"] = numberIn(monster, "speed", "walk");
-        for (const auto& [key, out] : std::vector<std::pair<const char*, const char*>>{{"climb", "climbSpeed"}, {"swim", "swimSpeed"}, {"fly", "flySpeed"}}) {
-            if (speed->contains(key) && (*speed)[key].is_number()) form[out] = (*speed)[key];
-        }
-    } else {
-        form["speed"] = numberIn(monster, "speed", "walk");
-    }
-    for (const char* key : {"climbSpeed", "swimSpeed", "flySpeed"}) {
-        if (monster.contains(key) && monster[key].is_number()) form[key] = monster[key];
+    form["speed"] = numberIn(monster, "speed", "walk");
+    for (const auto& [key, out] : std::vector<std::pair<const char*, const char*>>{{"climb", "climbSpeed"}, {"swim", "swimSpeed"}, {"fly", "flySpeed"}}) {
+        if (const OrderedJson& speed = objectOrEmpty(monster, "speed"); speed.contains(key) && speed[key].is_number()) form[out] = speed[key];
+        // a 2024 record gives one speed, the walking one, and the others as what a feature grants
+        for (const auto& f : arrayOrEmpty(monster, "features"))
+            for (const auto& e : arrayOrEmpty(f, "effects"))
+                if (textMember(e, "type") == "grant_movement" && textMember(e, "movementType") == key) form[out] = intMember(e, "movementRange");
+        if (monster.contains(out) && monster[out].is_number()) form[out] = monster[out];
     }
     OrderedJson attacks = OrderedJson::array();
     if (monster.contains("attacks") && monster["attacks"].is_array()) {

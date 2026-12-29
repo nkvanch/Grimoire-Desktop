@@ -5,11 +5,12 @@ import QtQuick.Controls.Basic as C
 // Defines a kind of content as data: a schema written as JSON (its fields, their kinds and limits). It is checked the same way an
 // imported one is, and is refused while it cannot be used or would stop another category working. Once defined, the category
 // appears on the Homebrew page with its own "New ..." card and form; no program change is involved.
-C.Popup {
+WorkPopup {
     id: dialog
     property var homebrew
     property var errors: []
     property string text: ""
+    typed: text
     signal defined(string id)
 
     objectName: "categoryDialog"
@@ -33,8 +34,8 @@ C.Popup {
         ]
     }, null, 2)
 
-    function openNew() { errors = []; text = ""; open() }
-    function openFor(id) { errors = []; text = homebrew.categoryJson(id); open() }
+    function openNew() { errors = []; text = ""; workStarts(); open() }
+    function openFor(id) { errors = []; text = homebrew.categoryJson(id); workStarts(); open() }
 
     contentItem: ColumnLayout {
         spacing: Theme.space5
@@ -93,7 +94,7 @@ C.Popup {
                 enabled: dialog.text.trim().length > 0
                 onClicked: {
                     const result = dialog.homebrew.defineCategory(dialog.text)
-                    if (result.ok) { dialog.close(); dialog.defined(result.id) }
+                    if (result.ok) { dialog.closeSaved(); dialog.defined(result.id) }
                     else dialog.errors = result.errors
                 }
             }

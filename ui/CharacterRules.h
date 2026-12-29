@@ -54,11 +54,11 @@ public:
     // creates (blank id) or edits a saved profile; refuses editing a preset: {ok, id, error}
     Q_INVOKABLE QVariantMap saveRuleProfile(const QString& id, const QVariantMap& draft);
     // refuses a preset, or one the open character is currently using
-    Q_INVOKABLE void deleteRuleProfile(const QString& id);
+    Q_INVOKABLE QString deleteRuleProfile(const QString& id);   // "" or why not
     // "" clears the open character's selection, falling back to the device-wide hpMode default
     Q_INVOKABLE void selectRuleProfile(const QString& id);
-    // the full HOUSE_RULES catalog, for the editor's generic (not-yet-enforced) section:
-    // [{key, label, section, kind, options: [{value, label}], default, reminderOnly}]
+    // the full HOUSE_RULES catalog, for the editor's generic section:
+    // [{key, label, section, kind, options: [{id, label}], default, reminderOnly}]
     Q_INVOKABLE QVariantList houseRuleCatalog() const;
     // changing the character's ruleset (phone features, Task 6): the other rulesets of its own game [{id, label}], what switching to one would leave unresolved
     // (the preview), and the switch itself ("" or why not)
@@ -68,7 +68,8 @@ public:
 
     // keeps a profile: its first creation time, a record of the edit (ADR-001), now as its last change; an error in words, or empty
     QString storeRuleProfile(grimoire::RuleProfile& profile);
-    bool profileUsedByOthers(const std::string& profileId) const;   // a kept character other than the open one names it
+    // the names of the kept characters that follow the profile, without the open one
+    QStringList otherProfileUsers(const std::string& profileId) const;
 
 signals:
     void changed();   // whenever the view model's changes

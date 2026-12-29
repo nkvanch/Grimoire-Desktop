@@ -25,7 +25,7 @@ ColumnLayout {
             ColumnLayout {
                 spacing: 0
                 Text { textFormat: Text.PlainText; text: "Import homebrew"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineLarge; font.weight: Font.DemiBold }
-                Label { textFormat: Text.PlainText; text: "Nothing is saved until you confirm. " + (page.review.fileName || ""); color: Theme.dim; font.pixelSize: Theme.fontBody }
+                Label { textFormat: Text.PlainText; text: "Nothing is saved until you confirm. " + (page.importReturns ? "Then you are back at your new character. " : "") + (page.review.fileName || ""); color: Theme.dim; font.pixelSize: Theme.fontBody }
             }
             Item { Layout.fillWidth: true }
             PushButton { objectName: "importCancel"; text: "Cancel"; onClicked: homebrew.cancelImport() }
@@ -167,8 +167,9 @@ ColumnLayout {
                 Layout.rightMargin: Theme.space14
                 spacing: Theme.space3
                 Label { text: "Worth knowing"; color: Theme.gold; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
+                LongList { id: issues; all: page.review.issues || [] }
                 Repeater {
-                    model: page.review.issues || []
+                    model: issues.rows
                     delegate: Label {
                         required property string modelData
                         Layout.fillWidth: true
@@ -176,6 +177,7 @@ ColumnLayout {
                         color: Theme.text; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
                     }
                 }
+                LongListMore { list: issues }
             }
 
             // what is in it
@@ -192,12 +194,14 @@ ColumnLayout {
                         required property var modelData
                         Layout.fillWidth: true
                         spacing: Theme.space1
+                        LongList { id: names; all: modelData.names }
                         Label { text: modelData.label; font.weight: Font.Medium }
                         Label {
                             Layout.fillWidth: true
-                            textFormat: Text.PlainText; text: modelData.names.join(", ")
+                            textFormat: Text.PlainText; text: names.rows.join(", ")
                             color: Theme.dim; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
                         }
+                        LongListMore { list: names }
                     }
                 }
                 Label { visible: (page.review.dependencies || []).length > 0; text: "Included automatically, because something above needs it"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; Layout.topMargin: Theme.space3 }
@@ -207,12 +211,14 @@ ColumnLayout {
                         required property var modelData
                         Layout.fillWidth: true
                         spacing: Theme.space1
+                        LongList { id: names; all: modelData.names }
                         Label { text: modelData.label; font.weight: Font.Medium }
                         Label {
                             Layout.fillWidth: true
-                            textFormat: Text.PlainText; text: modelData.names.join(", ")
+                            textFormat: Text.PlainText; text: names.rows.join(", ")
                             color: Theme.dim; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
                         }
+                        LongListMore { list: names }
                     }
                 }
             }
@@ -230,10 +236,12 @@ ColumnLayout {
                     text: "These are on this computer with no differences, so they are skipped. No choice needed."
                     color: Theme.dim; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
                 }
+                LongList { id: identical; all: page.review.identical || [] }
                 Repeater {
-                    model: page.review.identical || []
+                    model: identical.rows
                     delegate: Label { required property var modelData; textFormat: Text.PlainText; text: modelData.name + "  \u00b7  " + modelData.typeLabel; font.pixelSize: Theme.fontBodyLarge }
                 }
+                LongListMore { list: identical }
             }
 
             // already here, and different: the person decides
@@ -256,8 +264,10 @@ ColumnLayout {
                     PushButton { text: "Replace"; implicitHeight: 28; onClicked: homebrew.setImportChoiceForAll("replace") }
                     PushButton { text: "Import as copies"; implicitHeight: 28; onClicked: homebrew.setImportChoiceForAll("copy") }
                 }
+                LongList { id: conflicts; all: page.review.conflicts || []; words: row => row.id + " " + row.localName + " " + row.incomingName }
+                LongListSearch { list: conflicts; Layout.fillWidth: true; Layout.maximumWidth: 360 }
                 Repeater {
-                    model: page.review.conflicts || []
+                    model: conflicts.rows
                     delegate: Rectangle {
                         id: conflictCard
                         required property var modelData
@@ -303,6 +313,7 @@ ColumnLayout {
                         }
                     }
                 }
+                LongListMore { list: conflicts }
             }
 
             Item { Layout.preferredHeight: 24 }

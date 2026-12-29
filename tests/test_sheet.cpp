@@ -13,11 +13,12 @@ using namespace grimoire;
 
 namespace {
 
-CharacterDocument wizard() {
-    const auto parsed = CharacterDocument::parse(testsupport::readFixture("characters/TEST-Wizard-2014-L5.json"));
+CharacterDocument fixture(const char* file) {
+    const auto parsed = CharacterDocument::parse(testsupport::readFixture(file));
     REQUIRE(parsed.document.has_value());
     return *parsed.document;
 }
+CharacterDocument wizard() { return fixture("characters/TEST-Wizard-2014-L5.json"); }
 
 const ItemCatalog& packs() {
     static const ItemCatalog catalog = [] {
@@ -91,6 +92,41 @@ TEST_CASE("a form's own defenses halve the damage it takes", "[sheet][wildshape]
     const HpChange change = applyWildShapeDamage(druid, 10, "lightning", false, &packs());
     INFO(change.note);
     CHECK(druid.entity()["wildShapeState"]["beastHp"] == 85);
+}
+
+TEST_CASE("healing in a 2014 form heals the form, not the druid beneath it", "[sheet][wildshape][req-PARITY-006]") {
+    CharacterDocument druid = fixture("characters/TEST-Druid-4.json");
+    const int own = druid.entity()["resources"]["hp"]["current"].get<int>();
+    REQUIRE(startWildShape(druid, "air_elemental", &packs()));
+    applyWildShapeDamage(druid, 30, "", false, &packs());
+    REQUIRE(druid.entity()["wildShapeState"]["beastHp"] == 60);
+    CHECK(applyHealing(druid, 7).applied == 7);
+    CHECK(druid.entity()["wildShapeState"]["beastHp"] == 67);
+    CHECK(applyHealing(druid, 500).applied == 23);
+    CHECK(druid.entity()["wildShapeState"]["beastHp"] == 90);
+    CHECK(druid.entity()["resources"]["hp"]["current"] == own);
+}
+
+TEST_CASE("a 2024 druid keeps its own hit points in a form", "[sheet][wildshape][req-PARITY-006]") {
+    CharacterDocument druid = fixture("synthetic/choices-5e24-druid_2024-L8.json");
+    OrderedJson& hp = druid.entity()["resources"]["hp"];
+    hp["current"] = 40;
+    hp["maximum"] = 50;
+    hp["temp"] = 3;
+    REQUIRE(startWildShape(druid, "brown_bear_2024", &packs()));
+    CHECK(druid.entity()["wildShapeState"]["beastHpMax"] == 0);
+    CHECK(druid.entity()["resources"]["hp"]["temp"] == 8);   // the druid level
+
+    applyWildShapeDamage(druid, 10, "", false, &packs());
+    CHECK(druid.entity()["resources"]["hp"]["current"] == 38);
+    CHECK(druid.entity()["wildShapeState"]["active"] == true);
+    CHECK(applyHealing(druid, 5).applied == 5);
+    CHECK(druid.entity()["resources"]["hp"]["current"] == 43);
+
+    const HpChange fell = applyWildShapeDamage(druid, 60, "", false, &packs());   // nobody holds a form while unconscious
+    INFO(fell.note);
+    CHECK(druid.entity()["resources"]["hp"]["current"] == 0);
+    CHECK(druid.entity()["wildShapeState"].is_null());
 }
 
 TEST_CASE("a homebrew condition can be put on a character and takes its effects with it", "[sheet][homebrew][req-PARITY-006]") {

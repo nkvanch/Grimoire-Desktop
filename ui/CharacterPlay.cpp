@@ -355,6 +355,17 @@ void CharacterPlay::damageForm(int amount, const QString& damageType, bool nonma
     if (!vm_.document_) return;
     const std::string type = damageType.trimmed().toLower().toStdString();
     const bool deathSavesPersist = vm_.effectiveRules().deathSavesPersist;
+    // a character who is concentrating is reminded of the check, as the phone app prompts for it
+    const auto tell = [&](const HpChange& change) {
+        vm_.message_ = QString::fromStdString(change.note.empty() ? "No damage" : change.note);
+        const OrderedJson& entity = vm_.document_->entity();
+        if (change.changed && change.applied > 0 && entity.contains("spellcasting") && entity["spellcasting"].is_object() &&
+            entity["spellcasting"].contains("concentrating") && !entity["spellcasting"]["concentrating"].is_null()) {
+            vm_.message_ +=
+                QStringLiteral(". Concentration: Constitution save, DC %1").arg(concentrationSaveDc(change.applied, textMember(entity, "rulesetId")));
+        }
+        vm_.refresh();
+    };
     // in a beast form the damage goes to the form first
     const OrderedJson& state = vm_.document_->entity()["wildShapeState"];
     if (state.is_object() && flagMember(state, "active", false)) {
@@ -364,8 +375,7 @@ void CharacterPlay::damageForm(int amount, const QString& damageType, bool nonma
                                           damageReductionFirst(working.entity(), "dnd5e.wild_shape_damage"));
             return grimoire::state::OperationResult{true, std::string()};
         });
-        vm_.message_ = QString::fromStdString(change.note.empty() ? "No damage" : change.note);
-        vm_.refresh();
+        tell(change);
         return;
     }
     HpChange change;
@@ -374,25 +384,11 @@ void CharacterPlay::damageForm(int amount, const QString& damageType, bool nonma
         if (change.changed) reconcileEntity(working, &vm_.content());
         return grimoire::state::OperationResult{true, std::string()};
     });
-    vm_.message_ = QString::fromStdString(change.note.empty() ? "No damage" : change.note);
-    // a character who is concentrating is reminded of the check, as the phone app prompts for it
-    const OrderedJson& entity = vm_.document_->entity();
-    if (change.changed && change.applied > 0 && entity.contains("spellcasting") && entity["spellcasting"].is_object() &&
-        entity["spellcasting"].contains("concentrating") && !entity["spellcasting"]["concentrating"].is_null()) {
-        vm_.message_ += QStringLiteral(". Concentration: Constitution save, DC %1").arg(concentrationSaveDc(change.applied, textMember(entity, "rulesetId")));
-    }
-    vm_.refresh();
+    tell(change);
 }
 
 void CharacterPlay::heal(int amount) {
     if (!vm_.document_) return;
-    // healing has no effect on a beast form's hit points
-    const OrderedJson& state = vm_.document_->entity()["wildShapeState"];
-    if (state.is_object() && flagMember(state, "active", false)) {
-        vm_.message_ = QStringLiteral("Healing does not restore a beast form's hit points. Leave the form to heal yourself.");
-        vm_.refresh();
-        return;
-    }
     const bool deathSavesPersist = vm_.effectiveRules().deathSavesPersist;
     HpChange change;
     vm_.step("Healing", "combat", {"dnd5e.apply_healing"}, [&](CharacterDocument& working) {
@@ -568,8 +564,9 @@ QVariantMap CharacterPlay::applyRequestedChanges(const QVariantList& changes) {
         out["error"] = QStringLiteral("That change could not be understood.");
         return out;
     }
+    const bool deathSavesPersist = vm_.effectiveRules().deathSavesPersist;
     vm_.step("Change accepted from the DM", "other", {}, [&](CharacterDocument& working) {
-        grimoire::applyRequestedChanges(working, json, &vm_.content());
+        grimoire::applyRequestedChanges(working, json, &vm_.content(), deathSavesPersist);
         return grimoire::state::OperationResult{true, std::string()};
     });
     vm_.refresh();

@@ -41,6 +41,9 @@ public:
     Q_INVOKABLE QStringList abilities(const QString& rulesetId) const;
     Q_INVOKABLE QVariantList standardArray(const QString& rulesetId) const;
     Q_INVOKABLE int maxLevel(const QString& rulesetId) const;
+    // [{id, label}]: every skill the library knows, a pack's included, as it is shown where one is picked: with the ability it is based on, "Stealth (DEX)"
+    Q_INVOKABLE QVariantList skills() const;
+    Q_INVOKABLE QString skillLabel(const QString& skillId) const;
     // the name to show for a ruleset id, which is the id itself when nothing declares it
     Q_INVOKABLE QString labelOf(const QString& rulesetId) const;
 

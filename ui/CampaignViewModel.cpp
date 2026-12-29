@@ -147,7 +147,7 @@ const SavedEncounter* fightIn(const Campaign* c, const QString& encounterId) {
 }
 }   // namespace
 
-QVariantList CampaignViewModel::findMonsters(const QString& query) const { return ContentService::monsterSearch(query); }
+QVariantList CampaignViewModel::findMonsters(const QString& query, const QString& rulesetId) const { return ContentService::monsterSearch(query, rulesetId); }
 
 QString CampaignViewModel::prepareEncounter(const QString& campaignId, const QString& name, const QString& notes, const QVariantList& monsters,
                                             const QVariantList& waves) {
@@ -190,14 +190,8 @@ QVariantList CampaignViewModel::encounterMonsters(const QString& campaignId, con
     QVariantList out;
     const SavedEncounter* fight = fightIn(book_.find(campaignId.toStdString()), encounterId);
     if (!fight) return out;
-    const auto library = ContentService::instance().catalog().monstersFor("dnd5e-2014");
     for (const auto& m : fightMonsters(fight->data)) {
-        const OrderedJson* record = nullptr;
-        for (const OrderedJson* r : library)
-            if (textMember(*r, "id") == m.monsterId) {
-                record = r;
-                break;
-            }
+        const OrderedJson* record = ContentService::instance().catalog().findRecord("monster", m.monsterId);
         out << QVariantMap{{"monsterId", qs(m.monsterId)},
                            {"name", record ? qs(textMember(*record, "name", m.monsterId)) : qs(m.monsterId)},
                            {"count", m.count},
@@ -231,7 +225,7 @@ QString CampaignViewModel::exportEncounter(const QString& campaignId, const QStr
     if (!out.open(QIODevice::WriteOnly)) return refuse(QStringLiteral("Could not write %1").arg(path));
     out.write(QByteArray::fromStdString(exportPreparedEncounter(*fight, campaignId.toStdString(), QDateTime::currentMSecsSinceEpoch())));
     if (!out.commit()) return refuse(QStringLiteral("Could not write %1: %2").arg(path, out.errorString()));
-    message_ = QStringLiteral("Exported %1. The phone app cannot open prepared fights from a file yet.").arg(qs(fight->name));
+    message_ = QStringLiteral("Exported %1. The phone app can open it too.").arg(qs(fight->name));
     emit changed();
     return {};
 }

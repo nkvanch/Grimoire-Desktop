@@ -46,7 +46,7 @@ public:
     QString message() const { return message_; }
 
     // who can join: the monsters of a ruleset's library matching a search, and the characters kept on this computer
-    Q_INVOKABLE QVariantList findMonsters(const QString& query) const;
+    Q_INVOKABLE QVariantList findMonsters(const QString& query, const QString& rulesetId) const;
     Q_INVOKABLE QVariantList keptCharacters() const;
     Q_INVOKABLE void addMonster(const QString& monsterId, int count);
     Q_INVOKABLE void addCharacter(const QString& characterId);

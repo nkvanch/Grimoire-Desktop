@@ -16,12 +16,10 @@ namespace {
 using testsupport::srdItems;
 
 const OrderedJson& monster(const char* id) {
-    for (const OrderedJson* m : srdItems().monstersFor("dnd5e-2014")) {
-        if (m->value("id", std::string()) == id) return *m;
-    }
-    FAIL("no such monster: " << id);
-    static const OrderedJson none;
-    return none;
+    INFO(id);
+    const OrderedJson* found = srdItems().findRecord("monster", id);
+    REQUIRE(found != nullptr);
+    return *found;
 }
 
 } // namespace
@@ -55,9 +53,13 @@ TEST_CASE("a feature's tag comes from its name suffix, else the start of its des
 
 TEST_CASE("a monster's rechargeable abilities are the ones with a real tag", "[recharge]") {
     const auto abilities = rechargeAbilitiesOf(monster("adult_red_dragon"));
-    REQUIRE(abilities.size() == 1);   // its Fire Breath is "Recharge 5-6" in its description
-    CHECK(abilities[0].name == "Fire Breath");
+    REQUIRE(abilities.size() == 1);
+    CHECK(abilities[0].name == "Fire Breath (Recharge 5-6)");
     CHECK(abilities[0].threshold == 5);
+    const auto revised = rechargeAbilitiesOf(monster("adult_red_dragon_2024"));
+    REQUIRE(revised.size() == 1);
+    CHECK(revised[0].name == "Fire Breath (Recharge 5-6)");   // as printed: the mark that it is spent is kept under it
+    CHECK(revised[0].threshold == 5);
     CHECK(rechargeAbilitiesOf(monster("ghost")).at(0).threshold == 6);          // the tag is in the name: "Possession (Recharge 6)"
     CHECK(rechargeAbilitiesOf(monster("water_elemental")).at(0).threshold == 4);
     CHECK(rechargeAbilitiesOf(monster("knight")).empty());                       // "Recharges After a Short/Long Rest" is not one

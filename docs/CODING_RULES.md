@@ -87,6 +87,7 @@ How it looks is decided by [redesign/DESIGN.md](redesign/DESIGN.md).
 | W-04 | Colours come from `Theme.qml`. Controls are the house ones (`PushButton`, `Tappable`, `Toggle`, `FieldText`, `FieldInput`, `FieldArea`, `Label`, `Chips`, `Card`), which carry the accessibility. | test (contrast, accessibility audit), check (a colour outside the theme, a raw text field), review |
 | W-05 | A control or text a test finds has an `objectName` (a test finds by visible text only where the text is what it tests). What a screen reader says comes from `Accessible.name` or the text, which the house controls set; a control nothing looks for needs no `objectName`. | test (a test that cannot find its control fails) |
 | W-06 | Text that can be long wraps or is cut short with `elide`; it never decides the width of its panel. | test (layout cases) |
+| W-07 | A list that can hold a homebrew library's records (thousands) is a `ListView`, or goes through `LongList` with its search and "Show more". A `Repeater` makes every row at once, also on a page or in a dialog nobody has opened. | test (`[long-lists]`: a big library makes no more rows than a small one) |
 
 ## T. Tests
 
@@ -94,7 +95,7 @@ How it looks is decided by [redesign/DESIGN.md](redesign/DESIGN.md).
 |---|---|---|
 | T-01 | A bug fix comes with a test that fails without the fix. New logic with a branch comes with a test of each side. | review |
 | T-02 | A test's name is a whole sentence in lower case that says what holds. It carries a tag for its area and, where there is one, its requirement (`[req-LIVE-SEC-003]`). No two tests share a name. Under `ui/tests/`, a file of window tests ends in `_ui` and one of view-model tests in `_vm`. | review (the compliance report lists a repeated name) |
-| T-03 | Helpers shared by tests are in `tests/TestSupport.h`, `ui/tests/AppHarness.h`, `ui/tests/UiSupport.h` (what the view-model tests share with the window tests), `ui/tests/EnvFor.h` or `ui/tests/TestRoom.h`. A test file does not carry its own copy. | review |
+| T-03 | Helpers shared by tests are in `tests/TestSupport.h`, `ui/tests/AppHarness.h`, `ui/tests/UiSupport.h` (what the view-model tests share with the window tests), `ui/tests/EnvFor.h`, `ui/tests/BrowserStandIn.h` (in place of the web browser) or `ui/tests/TestRoom.h`. A test file does not carry its own copy. | review |
 | T-04 | A test touches nothing of the person's own: every store is a throwaway set up by the test program's `main`. A test that changes the environment uses `EnvFor`, so the change is undone however the test ends. | review |
 | T-05 | A test does not skip what it can arrange for itself. A skipped case is counted and shown, and is not evidence. | review |
 | T-06 | A positive check waits for its condition (`waitFor`), not for a number of milliseconds. | review |

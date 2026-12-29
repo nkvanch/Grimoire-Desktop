@@ -110,7 +110,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
                         Label { text: row.modelData.name; font.weight: Font.Medium; Layout.fillWidth: true }
-                        Label { text: root.kindLabel(row.modelData.effectKind || "none"); color: Theme.dim; font.pixelSize: Theme.fontBody }
+                        Label { text: (row.modelData.effectKind || "none") === "none" && row.modelData.mechanicsSummary ? row.modelData.mechanicsSummary : root.kindLabel(row.modelData.effectKind || "none"); Layout.fillWidth: true; color: Theme.dim; font.pixelSize: Theme.fontBody }
                     }
                     PushButton { objectName: "traitEdit_" + row.index; text: row.open ? "Done" : "Edit"; implicitHeight: 28; onClicked: root.openIndex = row.open ? -1 : row.index }
                     PushButton {
@@ -153,6 +153,7 @@ ColumnLayout {
                             TraitEditor {
                                 Layout.fillWidth: true
                                 trait: row.modelData
+                                kept: row.modelData.mechanicsSummary || ""
                                 allowRaise: root.allowRaise
                                 excludeKinds: root.excludeKinds
                                 searchSpells: root.searchSpells

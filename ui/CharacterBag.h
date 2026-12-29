@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/io/JsonMembers.h"
+#include "core/ruleset/dnd5e/rules/Sheet.h"
 
 #include <QObject>
 #include <QString>
@@ -9,6 +10,8 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+#include <functional>
+
 class CharacterViewModel;
 
 // The open character's bag: what it owns and wears, attunement, coins, loadouts, an item made the person's own or with its choices picked, the items of
@@ -16,11 +19,14 @@ class CharacterViewModel;
 class CharacterBag : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
-    // every owned copy, worn first: {instanceId, itemId, name, kind, quantity, worn, attuned, needsAttunement, stackable}
+    // every owned copy, worn first: {instanceId, itemId, name, kind, quantity, worn, attuned, needsAttunement, stackable, infusion}
     Q_PROPERTY(QVariantList inventory READ inventory NOTIFY changed)
     Q_PROPERTY(QVariantMap coins READ coins NOTIFY changed)
     Q_PROPERTY(int attunedCount READ attunedCount NOTIFY changed)
     Q_PROPERTY(int attunementLimit READ attunementLimit NOTIFY changed)
+    // what a class that infuses items knows: {shown, infused, capacity, limit, choosing, known: [{id, name, description, level, itemType, applied,
+    // asksDamageType, instanceId, place, ready}], learnable: [{id, name, description, level, itemType, applied}]}
+    Q_PROPERTY(QVariantMap infusions READ infusions NOTIFY changed)
     // the saved loadouts, so the bag's list follows saving and deleting (it was a method, which a list cannot bind to)
     Q_PROPERTY(QVariantList loadouts READ loadouts NOTIFY changed)
 
@@ -31,6 +37,7 @@ public:
     QVariantMap coins() const { return coins_; }
     int attunedCount() const { return attunedCount_; }
     int attunementLimit() const { return attunementLimit_; }
+    QVariantMap infusions() const { return infusions_; }
     // works the properties out again for the open character `entity` (the view model's refresh())
     void refresh(const grimoire::OrderedJson& entity);
 
@@ -40,6 +47,12 @@ public:
     Q_INVOKABLE void addItem(const QString& itemId);
     Q_INVOKABLE void removeItem(const QString& itemId, const QString& instanceId);
     Q_INVOKABLE void changeQuantity(const QString& itemId, int delta, const QString& instanceId);
+    // learning an infusion, giving it up, taking another in its place, and putting it on an owned item (core rules/Infusions.h)
+    Q_INVOKABLE void learnInfusion(const QString& infusionId);
+    Q_INVOKABLE void forgetInfusion(const QString& infusionId);
+    Q_INVOKABLE void swapInfusion(const QString& infusionId, const QString& otherId);
+    Q_INVOKABLE void infuseItem(const QString& instanceId, const QString& infusionId, const QString& damageType);
+    Q_INVOKABLE void takeInfusionOff(const QString& instanceId);
     // sets one kind of coin ("pp", "gp", "ep", "sp", "cp")
     Q_INVOKABLE void setCoin(const QString& kind, int amount);
 
@@ -87,10 +100,11 @@ signals:
     void changed();   // whenever the view model's changes
 
 private:
+    void infusionStep(const char* label, const std::function<grimoire::SheetResult(grimoire::CharacterDocument&, const grimoire::ItemCatalog*)>& change);
     void toggleAttunementWith(const QString& itemId, const QString& instanceId, bool overrule);
 
     CharacterViewModel& vm_;   // the open character and its steps
     QVariantList inventory_;
-    QVariantMap coins_;
+    QVariantMap coins_, infusions_;
     int attunedCount_ = 0, attunementLimit_ = 3;
 };

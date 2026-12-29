@@ -325,20 +325,68 @@ TEST_CASE("a file that claims an installed pack's id under another author is kep
     vm.cancelImport();
 }
 
+// Security review of 2026-12-27: a package lists what it shares with another one too, so its update replaced those records unasked, also when the other
+// package, which brought them, is somebody else's.
+TEST_CASE("an update leaves alone what the package only shares with another author's", "[ui][pack-download][update][req-PACK-MGMT-001]") {
+    clearLibrary();
+    HomebrewViewModel vm;
+    const auto pack = [](const char* id, const char* author, const char* spell) {
+        nlohmann::json p = freshPack();
+        p["packageId"] = id;
+        p["author"] = author;
+        p["homebrew"]["spells"][0]["name"] = spell;
+        return QString::fromUtf8(text(p));
+    };
+    const auto install = [&](const QString& file) {
+        vm.reviewPackageText(file, QStringLiteral("pack"));
+        REQUIRE(vm.confirmImport().value("ok").toBool());
+    };
+    const auto chosen = [&](const QString& file) {   // what "Update it" does with the one record that differs
+        vm.reviewPackageText(file, QStringLiteral("pack"));
+        vm.chooseUpdate(QStringLiteral("update"));
+        const QVariantList conflicts = vm.importReview().value("conflicts").toList();
+        vm.cancelImport();
+        return conflicts.size() == 1 ? conflicts.at(0).toMap().value("choice").toString() : QStringLiteral("not one conflict");
+    };
+    install(pack("alice.ash", "Alice", "Ember"));
+    install(pack("alice.all", "Alice", "Ember"));   // the same records, one author
+    CHECK(chosen(pack("alice.all", "Alice", "Ember II")) == QStringLiteral("replace"));
+
+    install(pack("bob.ash", "Bob", "Ember"));   // and in somebody else's package
+    CHECK(chosen(pack("bob.ash", "Bob", "Ember II")) == QStringLiteral("keep_local"));
+    install(pack("alice.ash", "Alice", "Ember"));   // coming again unchanged, it is still the one that brought them
+    CHECK(chosen(pack("alice.ash", "Alice", "Ember II")) == QStringLiteral("replace"));
+}
+
 // Audit of 2026-12-07, finding 19: the review shows a record with an official content's id as a conflict, and keeps the official one unless chosen
-TEST_CASE("a pack's spell with the id of an official one is shown as a conflict with the official content", "[ui][pack-download][import]") {
+TEST_CASE("a pack's record with the id of an official one is shown as a conflict with the official content", "[ui][pack-download][import]") {
     clearLibrary();
     HomebrewViewModel vm;
     nlohmann::json pack = freshPack();
     pack["homebrew"]["spells"][0]["id"] = "fireball";
+    for (const char* id : {"goblin", "aboleth_2024"})   // either edition's
+        pack["homebrew"]["monsters"].push_back({{"id", id},
+                                                {"name", "Mine"},
+                                                {"cr", 1},
+                                                {"size", "small"},
+                                                {"type", "beast"},
+                                                {"alignment", "unaligned"},
+                                                {"stats", {{"str", 9}, {"dex", 9}, {"con", 9}, {"int", 9}, {"wis", 9}, {"cha", 9}}},
+                                                {"hp", {{"dice", "2d6"}, {"average", 7}}},
+                                                {"ac", {{"value", 12}, {"source", ""}}},
+                                                {"speed", 30},
+                                                {"features", nlohmann::json::array()}});
     vm.reviewPackageText(QString::fromUtf8(text(pack)), QStringLiteral("official id"));
     REQUIRE(vm.importReview().value("open").toBool());
-    bool shown = false;
-    for (const QVariant& c : vm.importReview().value("conflicts").toList()) {
-        const QVariantMap row = c.toMap();
-        if (row.value("key").toString() == QStringLiteral("spell:fireball"))
-            shown = row.value("official").toBool() && row.value("choice").toString() == QStringLiteral("keep_local");
+    for (const char* key : {"spell:fireball", "monster:goblin", "monster:aboleth_2024"}) {
+        INFO(key);
+        bool shown = false;
+        for (const QVariant& c : vm.importReview().value("conflicts").toList()) {
+            const QVariantMap row = c.toMap();
+            if (row.value("key").toString() == QLatin1String(key))
+                shown = row.value("official").toBool() && row.value("choice").toString() == QStringLiteral("keep_local");
+        }
+        CHECK(shown);
     }
-    CHECK(shown);
     vm.cancelImport();
 }

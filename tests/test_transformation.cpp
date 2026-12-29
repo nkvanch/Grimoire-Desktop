@@ -158,6 +158,22 @@ TEST_CASE("a monster record reads as a form", "[transform]") {
     CHECK(form["attacks"][0]["effect"].value("dice", std::string()) == "1d6");
 }
 
+// The 2024 records give one walking speed and the other speeds as a feature's effects.
+TEST_CASE("a form swims, climbs and flies as its record's features say", "[transform][editions]") {
+    const auto form = [](const char* id) {
+        const OrderedJson* found = srdItems().findRecord("monster", id);
+        REQUIRE(found != nullptr);
+        return beastFormFromMonster(*found);
+    };
+    const OrderedJson aboleth = form("aboleth_2024");
+    CHECK(aboleth.value("speed", 0) == 10);
+    CHECK(aboleth.value("swimSpeed", 0) == 40);
+    CHECK_FALSE(aboleth.contains("flySpeed"));
+    const OrderedJson dragon = form("adult_red_dragon_2024");
+    CHECK(dragon.value("climbSpeed", 0) == 40);
+    CHECK(dragon.value("flySpeed", 0) == 80);
+}
+
 TEST_CASE("a form that is not a Wild Shape beast is read from the state, not the beast list", "[transform]") {
     CharacterDocument doc = shifter();
     const std::string id = addCustomFeature(doc, shiftTrait("Goblin"), "player", 1, &srdItems());

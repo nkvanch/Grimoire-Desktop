@@ -136,6 +136,14 @@ ColumnLayout {
         onPreviewRequested: (label, rows, confirmFn) => previewDialog.openFor(label, rows, confirmFn)
     }
 
+    InfusionList {
+        objectName: "infusionList"
+        Layout.fillWidth: true
+        Layout.preferredHeight: implicitHeight
+        character: sideColumn.character
+        onCreateRequested: sideColumn.root.requestHomebrewCreate("dnd5e.infusion", { rulesetId: sideColumn.character.rulesetId })
+    }
+
     // the features added by hand (D9): marked as such, each removable on its own
     Card {
         objectName: "customFeaturesCard"

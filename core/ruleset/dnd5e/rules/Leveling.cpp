@@ -5,6 +5,7 @@
 #include "core/mechanics/ChoiceLedger.h"
 #include "core/ruleset/dnd5e/Restrictions.h"
 #include "core/ruleset/dnd5e/SpellProgression.h"
+#include "core/ruleset/dnd5e/rules/Background.h"
 #include "core/ruleset/dnd5e/rules/ChoiceChains.h"
 #include "core/ruleset/dnd5e/rules/Choices.h"
 #include "core/ruleset/dnd5e/rules/EffectPipeline.h"
@@ -101,8 +102,11 @@ const Table* tableForStyle(const std::string& style) {
 
 // the casting style a class's record states; "" when no catalog or record is at hand, or the record does not say
 std::string recordedStyle(const std::string& classId, const ItemCatalog* catalog) {
-    const OrderedJson* def = catalog ? catalog->findClass(classId) : nullptr;
-    return def ? textMember(*def, "spellcastingStyle") : std::string();
+    if (!catalog) return std::string();
+    for (const OrderedJson* def : catalog->classRecords("class", classId)) {
+        if (const std::string style = textMember(*def, "spellcastingStyle"); !style.empty()) return style;
+    }
+    return std::string();
 }
 
 // the slot table a declared table name stands for (Dnd5eFacts ClassCasting); none for "" or a name this build has no table for
@@ -116,6 +120,55 @@ const Table* tableNamed(const std::string& name) {
     return nullptr;
 }
 
+// The slots a progression's own spell_slots grants give at a level, read from the rows they carry (progressionSlots): none before the first;
+// nothing when the progression carries no table.
+std::optional<Row> grantedRow(const OrderedJson& entries, int level) {
+    std::optional<Row> out;
+    for (const auto& entry : entries) {
+        if (!isArray(entry, "grants")) continue;
+        for (const auto& grant : entry["grants"]) {
+            if (textMember(grant, "kind") != "spell_slots" || !isObject(grant, "value") || !isArray(grant["value"], "slotsTable")) continue;
+            if (intMember(entry, "level") > level) {
+                if (!out) out = Row{};
+                continue;
+            }
+            const OrderedJson& rows = grant["value"]["slotsTable"];
+            const OrderedJson* row = nullptr;
+            for (const int wanted : {level, intMember(grant["value"], "level")}) {
+                for (const auto& r : rows) {
+                    if (!row && intMember(r, "level") == wanted && isArray(r, "slots")) row = &r;
+                }
+            }
+            if (!row) continue;
+            out = Row{};
+            for (size_t i = 0; i < out->size() && i < (*row)["slots"].size(); ++i) {
+                if ((*row)["slots"][i].is_number()) (*out)[i] = (*row)["slots"][i].get<int>();
+            }
+        }
+    }
+    return out;
+}
+
+// the same for the record of a class (its progression, or the one its builder's fields make) or of a subclass (its entries)
+std::optional<Row> recordedRow(const std::vector<const OrderedJson*>& records, int level) {
+    for (const OrderedJson* record : records) {
+        const OrderedJson* entries = arrayMember(*record, "entries");
+        if (!entries && isObject(*record, "rawProgression")) entries = arrayMember((*record)["rawProgression"], "entries");
+        OrderedJson built;
+        if (!entries) {
+            built = classProgression(*record);
+            entries = arrayMember(built, "entries");
+        }
+        if (!entries) continue;
+        if (const auto row = grantedRow(*entries, level)) return row;
+    }
+    return std::nullopt;
+}
+
+bool anySlot(const std::optional<Row>& row) {
+    return row && std::any_of(row->begin(), row->end(), [](int n) { return n > 0; });
+}
+
 // getSpellSlotsForClassLevel: the table a class's declared casting names (none for a class without one, including every 2024 class)
 const Table* slotTableOfClass(const std::string& classId) {
     const auto casting = dnd5e::declaredCasting(classId);
@@ -123,6 +176,9 @@ const Table* slotTableOfClass(const std::string& classId) {
 }
 
 std::vector<int> classSpellSlotsAtLevelImpl(const std::string& classId, int level, const ItemCatalog* catalog) {
+    if (catalog && level >= 1 && level <= 20) {
+        if (const auto row = recordedRow(catalog->classRecords("class", classId), level)) return std::vector<int>(row->begin(), row->end());
+    }
     if (const Table* recorded = tableForStyle(recordedStyle(classId, catalog))) {
         if (level < 1 || level > 20) return {};
         const Row& row = (*recorded)[static_cast<size_t>(level - 1)];
@@ -163,6 +219,15 @@ OrderedJson preserveUsedSlots(const OrderedJson* previous, const std::array<int,
         if (!out.contains(kTiers[i]) || !out[kTiers[i]].is_object()) out[kTiers[i]] = OrderedJson::object();
         out[kTiers[i]]["total"] = totals[i];
         out[kTiers[i]]["used"] = used;
+    }
+    return out;
+}
+
+// the totals a pool of slots has now, tier by tier
+Row totalsOf(const OrderedJson& slots) {
+    Row out{};
+    for (int i = 0; i < 9; ++i) {
+        if (isObject(slots, kTiers[i])) out[i] = intMember(slots[kTiers[i]], "total");
     }
     return out;
 }
@@ -1049,22 +1114,44 @@ void advanceClassList(OrderedJson& entity, const OrderedJson& before, const std:
     syncLegacyIdentity(entity);
 }
 
-// spell slots for the new class mix, keeping what was used; a refusal when a class of the mix is not installed
-std::optional<std::string> settleSpellSlots(OrderedJson& entity, const OrderedJson& before, const ItemCatalog& catalog, const LevelRules& rules,
-                                            const std::string& classId, int newClassLevel) {
+}   // namespace
+
+std::optional<std::string> settleSpellSlots(OrderedJson& entity, const OrderedJson& before, const ItemCatalog& catalog, const LevelRules& rules) {
     if (!hasSpellcasting(entity)) return std::nullopt;
-    const std::vector<ClassLevel> finalClasses = classLevelsOf(entity);
+    std::vector<ClassLevel> finalClasses;
+    for (const auto& c : classLevelsOf(entity)) {
+        if (c.level > 0) finalClasses.push_back(c);
+    }
+    if (finalClasses.empty()) return std::nullopt;
+    // each class as a caster, by what its record says, or its subclass's when that is what casts (casterOf)
     struct Def {
         ClassLevel cl;
-        std::string style;
+        std::string style;   // the one a record states; "" for a class only the books' lists name
+        std::optional<Row> slots;   // its own progression's at its level
         bool halfRoundsUp = false;
+        bool subclassMissing = false;
     };
     std::vector<Def> definitions;
     for (const auto& c : finalClasses) {
         const OrderedJson* def = catalog.findClass(c.classId);
         if (!def && finalClasses.size() > 1) return "The class \"" + c.classId + "\" is not in the installed content packs.";
-        definitions.push_back({c, def ? textMember(*def, "spellcastingStyle") : std::string(),
-                               rules.halfCastersRoundUp && def && dnd5e::editionRule(textMember(*def, "rulesetId"), "halfCastersRoundUp")});
+        Def d{c, recordedStyle(c.classId, &catalog), std::nullopt};
+        auto records = catalog.classRecords("class", c.classId);
+        if (d.style.empty() && !c.subclassId.empty()) {
+            const auto ofSubclass = catalog.classRecords("subclass", c.subclassId);
+            d.subclassMissing = ofSubclass.empty();
+            for (const OrderedJson* sub : ofSubclass) {
+                if (d.style.empty()) d.style = textMember(*sub, "spellcastingStyle");
+            }
+            if (!d.style.empty()) records = ofSubclass;
+        }
+        d.slots = recordedRow(records, c.level);
+        // SRD 5.2.1 counts every half caster's levels rounded up; before it, only a class that casts from its first level does
+        const Table* own = slotTableOfClass(c.classId);
+        d.halfRoundsUp = def && dnd5e::editionRule(textMember(*def, "rulesetId"), "halfCastersRoundUp")
+                             ? rules.halfCastersRoundUp
+                             : anySlot(own ? std::optional<Row>((*own)[0]) : recordedRow(records, 1));
+        definitions.push_back(std::move(d));
     }
     std::vector<ClassLevel> oldClasses;
     for (const auto& c : classLevelsOf(before)) {
@@ -1074,9 +1161,9 @@ std::optional<std::string> settleSpellSlots(OrderedJson& entity, const OrderedJs
     const bool hasOldPact = oldSc && isObject(*oldSc, "pactSlots");
     bool oldPactOnly = false;
     if (oldClasses.size() == 1 && !hasOldPact) {
-        const OrderedJson* oldDef = catalog.findClass(oldClasses[0].classId);
-        oldPactOnly =
-            pactTableFor(oldClasses[0].classId, oldClasses[0].subclassId) != nullptr || (oldDef && textMember(*oldDef, "spellcastingStyle") == "pact");
+        oldPactOnly = isPactClass(oldClasses[0].classId, oldClasses[0].subclassId, &catalog);
+        for (const OrderedJson* sub : catalog.classRecords("subclass", oldClasses[0].subclassId))
+            oldPactOnly = oldPactOnly || textMember(*sub, "spellcastingStyle") == "pact";
     }
     const OrderedJson* oldNormal = (oldPactOnly || !oldSc) ? nullptr : (isObject(*oldSc, "slots") ? &(*oldSc)["slots"] : nullptr);
     const OrderedJson* oldPact = nullptr;
@@ -1090,10 +1177,11 @@ std::optional<std::string> settleSpellSlots(OrderedJson& entity, const OrderedJs
             break;
         }
     }
-    const Table* pactTable = nullptr;
+    Row pactMax{};
     if (pactClass) {
-        pactTable = pactTableFor(pactClass->cl.classId, pactClass->cl.subclassId);
-        if (!pactTable) pactTable = &kWarlock;
+        const Table* table = pactTableFor(pactClass->cl.classId, pactClass->cl.subclassId);
+        const int level = pactClass->cl.level;
+        pactMax = pactClass->slots ? *pactClass->slots : (table ? *table : kWarlock)[level >= 1 && level <= 20 ? level - 1 : 0];
     }
 
     auto casterType = [](const Def& d) {
@@ -1124,36 +1212,59 @@ std::optional<std::string> settleSpellSlots(OrderedJson& entity, const OrderedJs
     if (finalClasses.size() > 1 && !soleCaster) {
         int casterLevel = 0;
         for (const auto& d : definitions) casterLevel += casterLevelOf(d);
-        if (casterLevel > 0) normalMax = kFull[std::min(casterLevel, 20) - 1];   // past twenty there is no row: the last one stands
+        if (casterLevel > 0) {
+            normalMax = kFull[std::min(casterLevel, 20) - 1];   // past twenty there is no row: the last one stands
+        } else if (std::any_of(definitions.begin(), definitions.end(), [](const Def& d) { return d.subclassMissing; })) {
+            normalMax = totalsOf(entity["spellcasting"]["slots"]);   // nothing here casts, but the record of a subclass that might is not installed
+        }
     } else if (pactClass && !soleCaster) {
         // all zero
     } else {
-        const std::string& ownClass = soleCaster ? soleCaster->cl.classId : classId;
-        const int ownLevel = soleCaster ? soleCaster->cl.level : newClassLevel;
-        const Table* table = slotTableOfClass(ownClass);
-        const OrderedJson* targetDef = catalog.findClass(ownClass);
-        const bool styled = targetDef && !textMember(*targetDef, "spellcastingStyle").empty();
-        if (table && ownLevel >= 1 && ownLevel <= 20 && !styled) {
-            normalMax = (*table)[ownLevel - 1];
-        } else {   // no table of its own here (a 2024 class, a third caster, a styled record): the totals its own level's grants just wrote
-            const OrderedJson& slots = entity["spellcasting"]["slots"];
-            for (int i = 0; i < 9; ++i) {
-                if (slots.is_object() && slots.contains(kTiers[i]) && slots[kTiers[i]].is_object()) normalMax[i] = intMember(slots[kTiers[i]], "total");
-            }
-        }
+        const Def& own = soleCaster ? *soleCaster : definitions[0];
+        const Table* table = own.style.empty() ? slotTableOfClass(own.cl.classId) : nullptr;
+        if (table && own.cl.level <= 20) normalMax = (*table)[own.cl.level - 1];
+        else if (own.slots) normalMax = *own.slots;
+        else normalMax = totalsOf(entity["spellcasting"]["slots"]);   // neither a table nor a record says: what its level's grants just wrote
     }
     OrderedJson& sc = entity["spellcasting"];
     sc["slots"] = preserveUsedSlots(oldNormal, normalMax);
-    if (pactClass && pactTable) {
-        const int level = pactClass->cl.level;
-        sc["pactSlots"] = preservePactUsedSlots(oldPact, (*pactTable)[level >= 1 && level <= 20 ? level - 1 : 0]);
-    } else {
-        sc.erase("pactSlots");
-    }
+    if (pactClass) sc["pactSlots"] = preservePactUsedSlots(oldPact, pactMax);
+    else sc.erase("pactSlots");
     return std::nullopt;
 }
 
-}   // namespace
+bool repairSpellSlots(OrderedJson& entity, const ItemCatalog& catalog) {
+    const auto hasSlots = [](const OrderedJson& e) {
+        for (const char* pool : {"slots", "pactSlots"}) {
+            if (isObject(e["spellcasting"], pool) && anySlot(totalsOf(e["spellcasting"][pool]))) return true;
+        }
+        return false;
+    };
+    if (!hasSpellcasting(entity) || hasSlots(entity)) return false;
+    OrderedJson repaired = entity;
+    if (settleSpellSlots(repaired, entity, catalog, LevelRules{}) || !hasSlots(repaired)) return false;
+    entity = std::move(repaired);
+    return true;
+}
+
+std::optional<ClassTableEntry> classTableEntry(const OrderedJson& entity, const char* field, const ItemCatalog& catalog) {
+    std::optional<ClassTableEntry> most;
+    for (const auto& c : classLevelsOf(entity)) {
+        for (const OrderedJson* record : catalog.classRecords("class", c.classId)) {
+            const OrderedJson* table = arrayMember(*record, field);
+            if (!table || c.level < 1 || static_cast<size_t>(c.level) > table->size() || !(*table)[static_cast<size_t>(c.level - 1)].is_number()) continue;
+            const int value = (*table)[static_cast<size_t>(c.level - 1)].get<int>();
+            if (!most || value > most->value) most = ClassTableEntry{c.level, value};
+            break;
+        }
+    }
+    return most;
+}
+
+std::optional<int> classTableNumber(const OrderedJson& entity, const char* field, const ItemCatalog& catalog) {
+    const auto entry = classTableEntry(entity, field, catalog);
+    return entry ? std::optional<int>(entry->value) : std::nullopt;
+}
 
 LevelUpResult levelUpClass(CharacterDocument& character, IdSource& ids, const std::string& classId, const ItemCatalog& catalog, const LevelRules& rules,
                            std::optional<int> manualHpRoll, const mechanics::OverruleSet& overrule) {
@@ -1275,8 +1386,9 @@ LevelUpResult levelUpClass(CharacterDocument& character, IdSource& ids, const st
     }
 
     advanceClassList(entity, before, classId, isNewClass, newClassLevel);
-    if (const auto refused = settleSpellSlots(entity, before, catalog, rules, classId, newClassLevel)) return refuse(*refused);
+    if (const auto refused = settleSpellSlots(entity, before, catalog, rules)) return refuse(*refused);
 
+    if (isNewClass) offerToolsInstead(entity, catalog);   // the class may give a tool the background gave already
     reconcileEntity(work, &catalog);
     character = std::move(work);
     result.done = true;

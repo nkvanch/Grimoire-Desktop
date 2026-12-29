@@ -5,8 +5,9 @@ import Grimoire
 
 // A feature added by hand (D9): a name, a description and what it does (the homebrew trait editor). It is kept on the sheet as added by hand:
 // removable, undoable, and refused while the table locks free editing (the view model says so).
-C.Popup {
+WorkPopup {
     id: addFeature
+    typed: JSON.stringify([draft, unit, roundsText]) + modesEditor.snapshot()
     modal: true
     focus: true
     anchors.centerIn: C.Overlay.overlay
@@ -39,6 +40,7 @@ C.Popup {
         previewRows = []
         previewed = false
         targetIds = targetChoices.map(t => t.id)
+        workStarts()
         open()
     }
     function toggleTarget(id) {
@@ -59,7 +61,7 @@ C.Popup {
     function save() {
         if (ruling && targetChoices.length > 0 && targetIds.length === 0) { error = "Choose who the ruling is for."; return }
         error = ruling ? editor.addRuling(draft, unit, rounds(), targetIds) : editor.addCustomFeature(Object.assign({}, draft, { modes: modesEditor.modes }))
-        if (error.length === 0) { close(); return }
+        if (error.length === 0) { closeSaved(); return }
         // given to some and not others: a second try goes only to those it did not reach, so nobody gets it twice
         if (ruling && targetChoices.length > 0 && character.rulingFailedIds) targetIds = character.rulingFailedIds()
     }

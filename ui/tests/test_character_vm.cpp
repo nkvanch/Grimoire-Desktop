@@ -582,6 +582,14 @@ TEST_CASE("the lists the builder shows say where each thing comes from", "[ui][b
         if (entry.toMap().value("source").toString() == "SRD 5.1") sawSrd = true;
     }
     CHECK(sawSrd);
+    // `srd` on a record means the 5.1 document; what the 5.2 document holds is no less free (audit of 2026-12-28, 11)
+    const QVariantMap of2024 = vm.creation()->creationOptions("dnd5e-2024");
+    for (const char* key : {"species", "classes", "backgrounds"}) {
+        for (const auto& entry : of2024.value(key).toList()) {
+            INFO(key << " " << entry.toMap().value("id").toString().toStdString());
+            CHECK(entry.toMap().value("source").toString() == QStringLiteral("SRD 5.2"));
+        }
+    }
 }
 
 TEST_CASE("the detail of a class comes in layers: a summary, its features, and the table of levels", "[ui][builder][detail][req-CREATE-FLOW-001]") {
@@ -645,7 +653,7 @@ TEST_CASE("the lists carry what the filters narrow them by", "[ui][builder][deta
     for (const auto& s : options.value("species").toList()) {
         const QVariantMap m = s.toMap();
         if (m.value("hasSubraces").toBool()) anySubraces = true;
-        if (m.value("traits").toStringList().contains("Darkvision")) anyDarkvision = true;
+        if (m.value("darkvision").toBool()) anyDarkvision = true;
         if (m.value("id").toString() == "elf" && m.value("bonusAbilities").toStringList().contains("dex")) elfRaisesDex = true;
         if (m.value("id").toString() == "human") human = m.value("bonusAbilities").toStringList().size() == 6;
     }
@@ -657,7 +665,7 @@ TEST_CASE("the lists carry what the filters narrow them by", "[ui][builder][deta
     bool acolyteTrainsInsight = false;
     for (const auto& b : options.value("backgrounds").toList()) {
         const QVariantMap m = b.toMap();
-        if (m.value("id").toString() == "acolyte") acolyteTrainsInsight = m.value("skills").toStringList().contains("Insight");
+        if (m.value("id").toString() == "acolyte") acolyteTrainsInsight = m.value("skills").toStringList().contains("insight");   // the id; the lists name it
     }
     CHECK(acolyteTrainsInsight);
 }
@@ -1032,6 +1040,19 @@ TEST_CASE("replaceSpellChoice is reachable from the view model", "[ui][spells][r
     CHECK_FALSE(vm.spells()->findSpells(QStringLiteral("fireball")).isEmpty());
 }
 
+// Audit of 2026-12-28, 8: the lists stopped after 60 rows without saying so, and the filters looked through those 60 only
+TEST_CASE("the lists to add a spell, an item or a monster hold everything there is", "[ui][lists]") {
+    CharacterViewModel vm;
+    vm.openFile(fixture("characters/TEST-Wizard-5.json"));
+    REQUIRE(vm.loaded());
+    const auto& catalog = ContentService::instance().catalog();
+    CHECK(static_cast<size_t>(vm.spells()->findSpells(QString()).size()) == catalog.spellsFor("dnd5e-2014").size());
+    CHECK(static_cast<size_t>(vm.bag()->findItems(QString()).size()) == catalog.itemsFor("dnd5e-2014").size());
+    CHECK(static_cast<size_t>(vm.bag()->findItemsMatching("weapon", QString(), QString(), QString()).size()) ==
+          catalog.itemsMatching("dnd5e-2014", grimoire::ItemConstraint{"weapon", "", ""}).size());
+    CHECK(static_cast<size_t>(ContentService::monsterSearch(QString(), QStringLiteral("dnd5e-2014")).size()) == catalog.monstersFor("dnd5e-2014").size());
+}
+
 // ── Phase 3 follow-up: inventory now participates in undo/redo and the timeline ──────────────────────────────────────────
 
 TEST_CASE("equip, unequip, attunement and applying a loadout are all undoable and recorded", "[ui][undo][req-G01]") {
@@ -1132,7 +1153,7 @@ TEST_CASE("saveRuleProfile, ruleProfiles, selectRuleProfile and deleteRuleProfil
     CHECK(vm.rules()->ruleProfiles().size() == 2);
 
     // a preset can never be deleted or edited
-    vm.rules()->deleteRuleProfile(QStringLiteral("preset-dnd5e-2014"));
+    CHECK_FALSE(vm.rules()->deleteRuleProfile(QStringLiteral("preset-dnd5e-2014")).isEmpty());
     CHECK(vm.rules()->ruleProfiles().size() == 2);
     const QVariantMap editPresetResult = vm.rules()->saveRuleProfile(QStringLiteral("preset-dnd5e-2014"), draft);
     CHECK_FALSE(editPresetResult.value("ok").toBool());
@@ -1366,7 +1387,7 @@ TEST_CASE("replacePoolOption swaps the option, refuses a dependency-blocked swap
 
 // ── background swap (G06 remainder, part 2) ─────────────────────────────────────────────────────────────────────────────
 
-TEST_CASE("changeableBackgrounds, backgroundFlexAsiFor and backgroundSkillRetrainChecklist read the open character", "[ui][background][req-G06]") {
+TEST_CASE("changeableBackgrounds, backgroundAsks and backgroundSkillRetrainChecklist read the open character", "[ui][background][req-G06]") {
     CharacterViewModel vm;
     REQUIRE(vm.creation()->createNew(backgroundSwapSpec()).isEmpty());
 
@@ -1375,11 +1396,9 @@ TEST_CASE("changeableBackgrounds, backgroundFlexAsiFor and backgroundSkillRetrai
     for (const auto& b : backgrounds) sawCriminal = sawCriminal || b.toMap().value("id").toString() == QStringLiteral("criminal_2024");
     CHECK(sawCriminal);
 
-    const QVariantMap flex = vm.progression()->backgroundFlexAsiFor(QStringLiteral("criminal_2024"));
-    const QVariantMap flexInfo = flex.value("flexibleAsi").toMap();
-    REQUIRE_FALSE(flexInfo.isEmpty());
-    const QStringList restrictTo = flexInfo.value("restrictTo").toStringList();
-    CHECK(restrictTo.contains(QStringLiteral("dex")));
+    const QVariantMap raises = vm.creation()->backgroundAsks(QStringLiteral("criminal_2024")).value("raises").toMap();
+    CHECK(raises.value("abilities").toStringList() == QStringList{"dex", "con", "int"});
+    CHECK(raises.value("ways").toList().size() == 2);
 
     const QVariantList checklist = vm.progression()->backgroundSkillRetrainChecklist();
     bool sawInsight = false;
@@ -1465,6 +1484,65 @@ TEST_CASE("ruleProfiles, saveRuleProfile and deleteRuleProfile work with no char
     CHECK(vm.rules()->ruleProfiles().size() == 2);
 }
 
+// Audit of 2026-12-28, 16: only the open character was looked at, so a profile a closed one follows was deleted without a word
+TEST_CASE("house rules that any kept character follows are not deleted, and the refusal names who", "[ui][ruleprofiles][audit]") {
+    QTemporaryDir dir;   // one store for both, as in the app
+    const EnvFor oneStore("GRIMOIRE_CHARACTER_DB", dir.filePath("characters.db").toUtf8());
+    CharacterViewModel host;
+    QVariantMap draft{{"name", "Table rules"}, {"baseRulesetId", "dnd5e-2014"}, {"hpMode", "max"}};
+    const QString id = host.rules()->saveRuleProfile(QString(), draft).value("id").toString();
+    CharacterViewModel other;
+    REQUIRE(other.creation()
+                ->createNew({{"name", "Robin"},
+                             {"rulesetId", "dnd5e-2014"},
+                             {"raceId", "human"},
+                             {"classId", "fighter"},
+                             {"backgroundId", "acolyte"},
+                             {"level", 1},
+                             {"stats", QVariantMap{{"str", 15}, {"dex", 13}, {"con", 14}, {"int", 8}, {"wis", 12}, {"cha", 10}}}})
+                .isEmpty());
+    other.rules()->selectRuleProfile(id);
+
+    CHECK(host.rules()->deleteRuleProfile(id).contains(other.name()));
+    CHECK(host.rules()->ruleProfiles().size() == 3);
+    other.rules()->selectRuleProfile(QString());
+    CHECK(host.rules()->deleteRuleProfile(id).isEmpty());
+    CHECK(host.rules()->ruleProfiles().size() == 2);
+}
+
+TEST_CASE("a house rule with several options says each one's id, as the row of buttons reads it", "[ui][ruleprofiles][audit]") {
+    CharacterViewModel vm;
+    int options = 0;
+    for (const QVariant& rule : vm.rules()->houseRuleCatalog())
+        for (const QVariant& option : rule.toMap().value("options").toList()) {
+            CHECK_FALSE(option.toMap().value("id").toString().isEmpty());
+            ++options;
+        }
+    CHECK(options > 10);
+}
+
+// Audit of 2026-12-28, 20: a character from before the rules version was kept saw every class twice
+TEST_CASE("a character without a rules version is offered the 2014 classes, each once", "[ui][leveling][audit]") {
+    QFile in(fixture("synthetic/choices-5e-fighter-L1.json").toLocalFile());
+    REQUIRE(in.open(QIODevice::ReadOnly));
+    auto document = grimoire::CharacterDocument::parse(in.readAll().toStdString()).document;
+    REQUIRE(document.has_value());
+    document->entity().erase("rulesetId");
+    QTemporaryDir dir;
+    const QString path = dir.path() + QStringLiteral("/old.json");
+    QFile out(path);
+    REQUIRE(out.open(QIODevice::WriteOnly));
+    out.write(QByteArray::fromStdString(document->serialize()));
+    out.close();
+    CharacterViewModel vm;
+    vm.openFile(QUrl::fromLocalFile(path));
+    REQUIRE(vm.loaded());
+    QStringList names;
+    for (const QVariant& row : vm.progression()->addableClasses()) names << row.toMap().value("name").toString();
+    CHECK(names.size() >= 11);
+    CHECK(names.removeDuplicates() == 0);
+}
+
 // ── selective homebrew package export (G20) ─────────────────────────────────────────────────────────────────────────────
 
 TEST_CASE("packagePlan and exportSelectedPackage only bundle the selection, through the real view model", "[ui][homebrew][export][req-G20]") {
@@ -1522,6 +1600,9 @@ TEST_CASE("historyFor and restoreHistoryVersion round-trip a homebrew record's p
     const auto current = homebrewLibrary().load("feat", "hb_versioned");
     REQUIRE(current.has_value());
     CHECK(current->name == "Feat V1");   // reverted
+    const OrderedJson* inUse = ContentService::instance().catalog().findFeat("hb_versioned", "dnd5e-2014");
+    REQUIRE(inUse);
+    CHECK((*inUse)["name"] == "Feat V1");   // and what characters are worked out from, not only what the library holds
 
     // the content right before the restore (V2) is now itself a history entry
     const QVariantList historyAfter = vm.historyFor("feat", "hb_versioned");
@@ -1733,10 +1814,10 @@ TEST_CASE("the view model rolls six scores, and says whether a set of scores is 
     };
     CHECK(vm.creation()->rollSetValid(scoresIn(rolled), rolled));
     QVariantList reversed(rolled.rbegin(), rolled.rend());
-    CHECK(vm.creation()->rollSetValid(scoresIn(reversed), rolled));          // given out in another order
+    CHECK(vm.creation()->rollSetValid(scoresIn(reversed), rolled));   // given out in another order
     QVariantList changed = rolled;
     changed[0] = changed[0].toInt() == 18 ? 17 : changed[0].toInt() + 1;
-    CHECK_FALSE(vm.creation()->rollSetValid(scoresIn(changed), rolled));     // a value that was not rolled
+    CHECK_FALSE(vm.creation()->rollSetValid(scoresIn(changed), rolled));   // a value that was not rolled
     CHECK_FALSE(vm.creation()->rollSetValid(scoresIn(rolled), QVariantList()));   // nothing rolled yet
 }
 
@@ -1950,7 +2031,7 @@ int remainingDice(const CharacterViewModel& vm) {
     return total;
 }
 
-} // namespace
+}   // namespace
 
 TEST_CASE("the long rest hit dice house rule changes the budget shown, the preview and the rest itself alike", "[ui][effectiverules][rest]") {
     SECTION("no profile: half the level") {
@@ -2063,7 +2144,7 @@ void openFighterAtFour(CharacterViewModel& vm, const QVariantMap& customRules, i
     for (int i = 0; i < 3; ++i) vm.progression()->levelUp(QStringLiteral("fighter"), 0);
 }
 
-} // namespace
+}   // namespace
 
 TEST_CASE("asiMode both opens an improvement and a feat as two decisions, and the window is told which is which", "[ui][effectiverules][asi]") {
     CharacterViewModel vm;
@@ -2136,7 +2217,7 @@ QVariantMap activeProfile(CharacterViewModel& vm) {
 }
 int strengthOf(CharacterViewModel& vm) { return vm.abilities().at(0).toMap().value("score").toInt(); }
 const QString kRaiseOrOverrule = QStringLiteral(" for this character from now on, or Overrule it for this improvement only. The history says which.");
-} // namespace
+}   // namespace
 
 TEST_CASE("an improvement past the cap offers to raise it, and a character on its own rules has them raised", "[ui][asi][caps][decision1]") {
     CharacterViewModel vm;
@@ -2229,7 +2310,7 @@ QVariantMap fighterSpec(const QVariantMap& stats, const QString& method, const Q
     return v;
 }
 
-} // namespace
+}   // namespace
 
 TEST_CASE("the point buy a table allows is read from the profile it chose", "[ui][pointbuy][ruleprofiles]") {
     CharacterViewModel vm;
@@ -2247,7 +2328,7 @@ TEST_CASE("the point buy a table allows is read from the profile it chose", "[ui
     const QVariantMap heroic = vm.creation()->pointBuyFor(id, QStringLiteral("dnd5e-2014"));
     CHECK(heroic.value("budget").toInt() == 32);
     CHECK(vm.creation()->pointBuyFor(id, QStringLiteral("dnd5e-2024")).value("budget").toInt() == 32);   // the same game family
-    CHECK(vm.creation()->pointBuyFor(id, QStringLiteral("pf2e")).value("budget").toInt() == 27);          // another game: the profile does not apply
+    CHECK(vm.creation()->pointBuyFor(id, QStringLiteral("pf2e")).value("budget").toInt() == 27);   // another game: the profile does not apply
     CHECK(vm.creation()->pointBuyFor(QStringLiteral("no-such-profile"), QStringLiteral("dnd5e-2014")).value("budget").toInt() == 27);
 }
 
@@ -2826,6 +2907,14 @@ TEST_CASE("a character that already breaks a rule can still be played, as long a
     vm.play()->damageForm(3, QString(), false);
     CHECK(vm.hp() == maximum + 5);   // the damage went through; the old problem is not new
     CHECK(vm.canUndo());
+}
+
+TEST_CASE("a skill offered for picking names the ability it is based on", "[ui][ruleset][skills]") {
+    RulesetService& rulesets = RulesetService::instance();
+    CHECK(rulesets.skillLabel(QStringLiteral("stealth")) == QStringLiteral("Stealth (DEX)"));
+    CHECK(rulesets.skillLabel(QStringLiteral("sleight_of_hand")) == QStringLiteral("Sleight of Hand (DEX)"));
+    CHECK(rulesets.skillLabel(QStringLiteral("unheard_of")) == QStringLiteral("Unheard of"));   // nobody described it: its own words, no ability
+    CHECK(rulesets.skills().size() >= 18);
 }
 
 TEST_CASE("the application's rulesets are read from their declarations", "[ui][ruleset][mig019]") {
@@ -3604,6 +3693,23 @@ TEST_CASE("another beast form while in one is offered to overrule, and the form 
     REQUIRE(vm.canUndo());
     vm.undo();
     CHECK(vm.play()->wildShape().value("formName").toString() == firstName);   // one step: Undo puts the first form back
+}
+
+TEST_CASE("damage to a beast form reminds of the concentration check, as damage to the character does", "[ui][wildshape][audit]") {
+    static QTemporaryDir dir;
+    QFile in(fixture("synthetic/sheet-ws-damage-absorbed.json").toLocalFile());
+    REQUIRE(in.open(QIODevice::ReadOnly));
+    auto doc = OrderedJson::parse(in.readAll().toStdString());
+    doc["entity"]["spellcasting"]["concentrating"] = "bless";
+    QFile out(dir.filePath("form.json"));
+    REQUIRE(out.open(QIODevice::WriteOnly));
+    out.write(QByteArray::fromStdString(doc.dump()));
+    out.close();
+    CharacterViewModel vm;
+    vm.openFile(QUrl::fromLocalFile(out.fileName()));
+    REQUIRE(vm.play()->wildShape().value("active").toBool());
+    vm.play()->damageForm(3, QString(), false);
+    CHECK(vm.message().contains(QStringLiteral("Concentration: Constitution save, DC 10")));
 }
 
 TEST_CASE("an option whose prerequisites are not met says what stands, and is taken when the person overrules", "[ui][overrule][dnd5e][prerequisites]") {
@@ -4891,7 +4997,7 @@ TEST_CASE("a fight is prepared, edited, listed and exported", "[ui][prepared-fig
     CampaignViewModel vm;
     const QString camp = vm.createCampaign(QStringLiteral("The Ash Road"));
     vm.setSelectedId(camp);
-    CHECK_FALSE(vm.findMonsters(QStringLiteral("gob")).isEmpty());
+    CHECK_FALSE(vm.findMonsters(QStringLiteral("gob"), QStringLiteral("dnd5e-2014")).isEmpty());
 
     const QString id =
         vm.prepareEncounter(camp, QStringLiteral("Ambush"), QStringLiteral("At the bridge"), {QVariantMap{{"monsterId", "goblin"}, {"count", 3}}});

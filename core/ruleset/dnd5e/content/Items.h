@@ -13,6 +13,10 @@ namespace grimoire {
 
 struct ItemConstraint;   // defined below, with the other item classifiers
 
+// The general-record types of an infusion, and of an option added to a class's lists (rules/OptionLists.h), that people make or packs bring.
+inline const char* const kInfusionRecord = "dnd5e.infusion";
+inline const char* const kOptionRecord = "dnd5e.option";
+
 // The item definitions the native app knows: the `homebrew.items` of the content packs it has loaded. Item ids do not collide
 // across the SRD 5.1 and SRD 5.2.1 packs, so a lookup is by id alone, as in the phone app.
 class ItemCatalog {
@@ -36,6 +40,9 @@ public:
     // The Wild Shape beast forms of the loaded packs (pack.rules.beastForms.records), in pack order.
     const OrderedJson* findBeastForm(const std::string& id) const;
     std::vector<const OrderedJson*> beastForms() const;
+    // The infusions of the loaded packs (pack.rules.infusions.records), in pack order: what a class that infuses items can learn (rules/Infusions.h).
+    const OrderedJson* findInfusion(const std::string& id) const;   // a person's own (a kInfusionRecord) stands in for a pack's of the same id
+    std::vector<const OrderedJson*> infusions() const;
 
     // The person's own homebrew, over the packs: a record here wins over a pack record with the same id (the phone app's rule).
     // Types: "item", "spell", "feat", "class", "subclass"; any other type is accepted and ignored by the catalog.
@@ -49,6 +56,9 @@ public:
     // ("item", "spell", "feat", "class", "subclass", "race", "subrace", "background" can).
     bool pinRecord(const std::string& type, const std::string& rulesetId, const std::string& id, const OrderedJson& record);
     bool isPinned(const std::string& type, const std::string& id) const { return pinned_.count(type + ":" + id) > 0; }
+    // The records that say what a class or subclass is by its numbers: the one the lookups find and, when that one is an older version a character
+    // keeps, the installed one behind it, which answers what the older one does not say.
+    std::vector<const OrderedJson*> classRecords(const std::string& type, const std::string& id) const;
 
     // Class definitions of the loaded packs (preparation policy, casting ability, ritual policy), by class id.
     const OrderedJson* findClass(const std::string& id) const;
@@ -88,7 +98,7 @@ public:
     std::vector<const OrderedJson*> conditionsFor(const std::string& rulesetId) const;
     // The weapon mastery properties of a ruleset, each {id, name, description}.
     std::vector<const OrderedJson*> masteryFor(const std::string& rulesetId) const;
-    // A species ("race"), "background" or "subrace" record by id: the person's own homebrew first, then the packs.
+    // A species ("race"), "background", "subrace" or "monster" record by id: the person's own homebrew first, then the packs.
     const OrderedJson* findRecord(const std::string& type, const std::string& id) const;
     // The name such a record goes by; empty when neither knows the id.
     std::string nameOf(const std::string& type, const std::string& id) const;
@@ -111,14 +121,22 @@ private:
     std::map<std::string, OrderedJson> subclasses_;   // by subclass id
     std::vector<std::string> subclassOrder_;
     std::vector<std::string> classOrder_;
-    std::map<std::string, OrderedJson> beastForms_;
-    std::vector<std::string> beastFormOrder_;
+    // records of a pack's rule tables by id, and the order they came in
+    struct RuleRecords {
+        std::map<std::string, OrderedJson> byId;
+        std::vector<std::string> order;
+        void add(const OrderedJson& pack, const char* table);
+        const OrderedJson* find(const std::string& id) const;
+        std::vector<const OrderedJson*> all() const;
+    };
+    RuleRecords beastForms_, infusions_;
     std::map<std::string, std::map<std::string, OrderedJson>> packRecords_;   // "race" | "background" | "subrace": id -> record
     std::map<std::string, std::map<std::string, std::vector<std::string>>> packRecordOrder_;   // type -> ruleset -> ids in pack order
     std::map<std::string, std::map<std::string, std::vector<size_t>>> packOwners_;   // type -> id -> indexes into packs_
     std::map<std::string, std::set<std::string>> packIds_;   // type -> ids of the other record kinds the packs carry
     std::map<std::string, std::map<std::string, OrderedJson>> homebrew_;   // type -> id -> record
     std::set<std::string> pinned_;   // "type:id" of the records pinRecord() put in place
+    std::map<std::string, OrderedJson> behindPinned_;   // "type:id" -> the installed class or subclass a pinned version took the place of
     std::map<std::string, std::vector<OrderedJson>> featsByRuleset_;
     std::map<std::string, std::vector<std::string>> spellOrder_;   // ruleset -> ids in pack order
     std::map<std::string, std::vector<OrderedJson>> conditions_;
@@ -157,9 +175,10 @@ bool isToolOrKit(const ItemEntry& entry);
 // a shield adds 2. Nothing for an item with an AC effect of its own, and nothing for what is not armor (itemMechanics.ts statedArmorAc).
 // `chosenBase`, `chosenBonus`: what the owner picked on the copy (its `baseArmor`, `magicBonus`, the phone app's names) for an item whose rules leave
 // them open; an unknown base is ignored, and a base in the name or the rules' heading wins over a pick.
+// `plain`: only what the same armor or shield gives without its magic, for a copy its wearer is not attuned to.
 // Given a vocabulary (dnd5eVocabulary), the armor types packs add count too, here and in the three armor functions around it.
 std::optional<OrderedJson> statedArmorAc(const OrderedJson& item, const std::string& chosenBase = {}, std::optional<int> chosenBonus = std::nullopt,
-                                         const dnd5e::Vocabulary* vocabulary = nullptr);
+                                         const dnd5e::Vocabulary* vocabulary = nullptr, bool plain = false);
 // The bonuses the owner can pick for a record that covers several ("Armor, +1, +2, or +3"), or none. Until one is picked the name's first counts.
 std::vector<int> bonusChoices(const OrderedJson& item);
 // The base armors (the armor table's names: "plate", "chain shirt") the owner can pick for a magic armor whose rules leave the base open ("Armor (Any
@@ -194,6 +213,8 @@ std::vector<std::string> ammunitionLaunchers(const std::string& kind);
 bool isWeapon(const ItemEntry& entry, const dnd5e::Vocabulary* vocabulary = nullptr);
 bool isMartialWeapon(const ItemEntry& entry, const dnd5e::Vocabulary* vocabulary = nullptr);
 bool isRangedWeapon(const ItemEntry& entry, const dnd5e::Vocabulary* vocabulary = nullptr);
+// A magic weapon whose base its owner picks (a Defender is any sword): neither simple nor martial, melee nor ranged, until then.
+bool isOpenWeapon(const ItemEntry& entry, const dnd5e::Vocabulary* vocabulary = nullptr);
 std::string baseWeaponIdFromName(const std::string& name);   // empty when none
 bool itemRequiresAttunement(const OrderedJson& item);   // a definition
 

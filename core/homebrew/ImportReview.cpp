@@ -169,24 +169,25 @@ ImportReview::Result ImportReview::confirm() {
     std::string packageNote;
     // G17: track which records arrived together as one package, so they can be listed/removed as a group later.
     // Keyed by the package's own packageId (empty for a parsed pack that has none -- recordPackage is then a no-op).
-    if (!plan.toSave.empty()) {
-        OrderedJson itemRefs = OrderedJson::array();
-        for (const auto& e : plan.toSave) {
-            const std::string key = e.type + ":" + e.originalId;
-            const auto it = preview_.included.find(key);
-            OrderedJson ref = OrderedJson::object();
-            ref["type"] = e.type;
-            ref["id"] = e.finalId;
-            ref["included"] = it != preview_.included.end() ? it->second : std::string("selected");
-            itemRefs.push_back(ref);
-        }
-        // the records are saved by now, so nothing here may leave without saying so: a package id that is not text is read as none, and a group that could
-        // not be recorded is reported beside the import, which did happen
-        try {
-            registry_.recordPackage(textMember(preview_.pack, "packageId"), preview_.name, itemRefs, preview_.version, preview_.author);
-        } catch (const std::exception& e) {
-            packageNote = std::string(" They could not be listed together as one package (") + e.what() + "), so they can be removed only one by one.";
-        }
+    OrderedJson itemRefs = OrderedJson::array();
+    const auto list = [&](const PlanEntry& e, bool shared) {
+        const auto it = preview_.included.find(e.type + ":" + e.originalId);
+        OrderedJson ref = OrderedJson::object();
+        ref["type"] = e.type;
+        ref["id"] = e.finalId;
+        ref["included"] = it != preview_.included.end() ? it->second : std::string("selected");
+        if (shared) ref["shared"] = true;
+        itemRefs.push_back(ref);
+    };
+    for (const auto& e : plan.toSave) list(e, false);
+    for (const auto& e : plan.skipped)
+        if (e.resolution == "identical") list(e, true);
+    // the records are saved by now, so nothing here may leave without saying so: a package id that is not text is read as none, and a group that could
+    // not be recorded is reported beside the import, which did happen
+    try {
+        registry_.recordPackage(textMember(preview_.pack, "packageId"), preview_.name, itemRefs, preview_.version, preview_.author);
+    } catch (const std::exception& e) {
+        packageNote = std::string(" They could not be listed together as one package (") + e.what() + "), so they can be removed only one by one.";
     }
 
     std::string message = "Imported " + std::to_string(r.saved) + (r.saved == 1 ? " item" : " items");

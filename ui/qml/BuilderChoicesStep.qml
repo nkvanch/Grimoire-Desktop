@@ -139,7 +139,7 @@ ColumnLayout {
                     onCreateRequested: (kind, state) => {
                         builder.pendingChoiceResume = { kind: kind, state: state }
                         builder.openChoiceId = ""
-                        builder.requestHomebrewCreate(kind, { rulesetId: builder.rulesetId })
+                        builder.requestHomebrewCreate(kind, Object.assign({ rulesetId: builder.rulesetId }, state.prefill || {}))
                     }
                 }
             }

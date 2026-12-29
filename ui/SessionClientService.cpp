@@ -104,6 +104,8 @@ void SessionClientService::join(const QString& host, int port, const QString& ni
     restoreTrustedHost_.clear();
     blocked_ = false;
     reached_ = false;
+    if (retryTimer_) retryTimer_->stop();   // the room before this one is not tried again
+    if (lostTimer_) lostTimer_->stop();
     retryCount_ = 0;
     error_.clear();
     // what a player types is the room code (as on the phone app), the host's address, or an address with a port: decoded, never looked up

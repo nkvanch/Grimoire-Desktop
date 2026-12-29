@@ -91,6 +91,21 @@ OrderedJson slotsTableForStyle(const std::string& style);
 // same class.
 std::vector<int> classSpellSlotsAtLevel(const std::string& classId, int level, const ItemCatalog* catalog);
 
+// Gives the character the spell slots all its classes give together now, by what each class's record (or its subclass's) says of its casting, keeping
+// what `before` had used. A refusal, with nothing changed, when one of several classes is not installed.
+std::optional<std::string> settleSpellSlots(OrderedJson& entity, const OrderedJson& before, const ItemCatalog& catalog, const LevelRules& rules);
+
+// A character kept without a single slot, by an app that had no table for its class, gets them back; true when it did. Every other is left alone.
+bool repairSpellSlots(OrderedJson& entity, const ItemCatalog& catalog);
+
+// The number a by-level table in a class's own record (`field`, one number for each of the twenty levels) gives at the character's level in that
+// class, the highest of its classes; none when no class it has carries such a table. classTableEntry says which level that was.
+struct ClassTableEntry {
+    int level = 0, value = 0;
+};
+std::optional<ClassTableEntry> classTableEntry(const OrderedJson& entity, const char* field, const ItemCatalog& catalog);
+std::optional<int> classTableNumber(const OrderedJson& entity, const char* field, const ItemCatalog& catalog);
+
 // Raises `classId` by one level (taking it as a new class when the character does not have it yet). The class, and the subclass the
 // character already holds in it, must be in `catalog`; a rolled-HP campaign needs `manualHpRoll` past the character's first level
 // (a roll the die cannot give is refused), and a character of twenty levels cannot take another. The character is changed only when

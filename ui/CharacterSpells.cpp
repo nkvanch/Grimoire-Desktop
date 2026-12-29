@@ -165,7 +165,6 @@ QVariantList CharacterSpells::findSpells(const QString& query) const {
         row["name"] = name;
         row["level"] = intMember(*spell, "level");
         out.push_back(row);
-        if (out.size() >= 60) break;
     }
     return out;
 }

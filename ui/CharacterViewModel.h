@@ -75,6 +75,8 @@ class CharacterViewModel : public QObject {
     Q_PROPERTY(int hp READ hp NOTIFY changed)
     Q_PROPERTY(int maxHp READ maxHp NOTIFY changed)
     Q_PROPERTY(int tempHp READ tempHp NOTIFY changed)
+    Q_PROPERTY(int shownHp READ shownHp NOTIFY changed)
+    Q_PROPERTY(int shownMaxHp READ shownMaxHp NOTIFY changed)
     Q_PROPERTY(QString dying READ dying NOTIFY changed)
     Q_PROPERTY(int armorClass READ armorClass NOTIFY changed)
     Q_PROPERTY(int proficiency READ proficiency NOTIFY changed)
@@ -128,6 +130,9 @@ public:
     int hp() const { return hp_; }
     int maxHp() const { return maxHp_; }
     int tempHp() const { return tempHp_; }
+    // what the sheet shows: a beast form's hit points while it has its own, the character's otherwise
+    int shownHp() const { return shownHp_; }
+    int shownMaxHp() const { return shownMaxHp_; }
     QString dying() const { return dying_; }
     int armorClass() const { return armorClass_; }
     int proficiency() const { return proficiency_; }
@@ -298,7 +303,7 @@ private:
     // what refresh() worked out for this object's properties
     QString name_, subtitle_, initiative_, message_, dying_, portraitUri_;
     bool drafting_ = false;
-    int hp_ = 0, maxHp_ = 0, tempHp_ = 0, armorClass_ = 0, proficiency_ = 2, speed_ = 0;
+    int hp_ = 0, maxHp_ = 0, tempHp_ = 0, shownHp_ = 0, shownMaxHp_ = 0, armorClass_ = 0, proficiency_ = 2, speed_ = 0;
     QVariantList abilities_, acBreakdown_, attacks_, skills_;
     QVariantMap passives_, exploration_, notes_;
     QVariant kiSaveDC_;

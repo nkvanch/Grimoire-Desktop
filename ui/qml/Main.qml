@@ -318,6 +318,10 @@ Window {
                 rail.current = window.homebrew
                 homebrewPage.createAndReturn(type, prefill, "the character builder")
             }
+            onRequestPackImport: {
+                rail.current = window.homebrew
+                homebrewPage.importAndReturn()
+            }
         }
 
         CharacterSheet {
@@ -367,6 +371,10 @@ Window {
                     rail.current = window.builder
                     builderPage.flow.receiveCreated(type, id)
                 }
+            }
+            onImportEnded: {
+                rail.current = window.builder
+                builderPage.flow.refreshContent()
             }
         }
 

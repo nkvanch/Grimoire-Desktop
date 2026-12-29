@@ -177,6 +177,7 @@ void parseFeatureFacts(const OrderedJson& facts, Dnd5eFacts& out) {
     out.incapacitatingConditions = textSetOf(facts, "incapacitatingConditions");
     out.weaponWords = vocabularyListOf(facts, "weaponWords");
     out.weaponsWithoutBase = textSetOf(facts, "weaponsWithoutBase");
+    out.weaponsOnlyAsWords = textSetOf(facts, "weaponsOnlyAsWords");
     out.swordHeadingBases = textsOf(arrayMember(facts, "swordHeadingBases"));
     out.armorNameWords = textsOf(arrayMember(facts, "armorNameWords"));
     for (const auto& n : arrayOrEmpty(facts, "namedMagicArmor")) {
@@ -360,6 +361,10 @@ const std::vector<VocabularyEntry>& declaredWeaponWords() {
 
 bool isWeaponWithoutBase(const std::string& lowerName) {
     return firstDeclared([&](const Dnd5eFacts& f) { return f.weaponsWithoutBase.count(lowerName) > 0; });
+}
+
+bool isWeaponOnlyAsWord(const std::string& lowerName) {
+    return firstDeclared([&](const Dnd5eFacts& f) { return f.weaponsOnlyAsWords.count(lowerName) > 0; });
 }
 
 const std::vector<std::string>& declaredSwordHeadingBases() {

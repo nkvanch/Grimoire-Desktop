@@ -4,6 +4,7 @@
 #include "core/dice/Dice.h"
 #include "core/io/CharacterDocument.h"
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -110,7 +111,9 @@ public:
 
     // Damage to several at once with a save that halves it: what each would take, then the same applied.
     std::vector<AreaPreviewRow> previewArea(int amount, bool halfOnSave, const std::vector<AreaTarget>& targets) const;
-    void applyArea(int amount, bool halfOnSave, const std::vector<AreaTarget>& targets, const std::string& damageType, const std::string& what);
+    // `elsewhere` (optional) takes a target's damage over by returning true: a player in the room, who is asked instead
+    void applyArea(int amount, bool halfOnSave, const std::vector<AreaTarget>& targets, const std::string& damageType, const std::string& what,
+                   const std::function<bool(const AreaPreviewRow&)>& elsewhere = {});
 
     void note(const std::string& text, bool hidden = false);
 

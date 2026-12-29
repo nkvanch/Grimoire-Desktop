@@ -40,6 +40,10 @@
   },
   "core/ruleset/dnd5e/rules/Background.h": {
    "applyBackgroundGrants": "L3",
+   "offerToolsInstead": "L3",
+   "backgroundMisses": "L3",
+   "giveBackgroundMisses": "L3",
+   "declineBackgroundMisses": "L3",
    "backgroundSkillRetrainSuggestions": "L3",
    "swapBackground": "L3"
   },
@@ -132,6 +136,16 @@
    "damageSummon": "L3",
    "healSummon": "L3",
    "syncSummons": "L3"
+  },
+  "core/ruleset/dnd5e/rules/ToolsAndLanguages.h": {
+   "vocabularyFor": "L3",
+   "toolKey": "L3",
+   "toolsOf": "L3",
+   "toolName": "L3",
+   "languageName": "L3",
+   "spokenLanguageIds": "L3",
+   "spokenLanguagesOf": "L3",
+   "backgroundLanguages": "L3"
   },
   "core/ruleset/dnd5e/rules/Transformation.h": {
    "beastFormFromMonster": "L3",
@@ -249,7 +263,11 @@
    "slotsTableForStyle": "L3",
    "classSpellSlotsAtLevel": "L3",
    "levelUpClass": "L3",
-   "isPactClass": "L3"
+   "isPactClass": "L3",
+   "settleSpellSlots": "L3",
+   "repairSpellSlots": "L3",
+   "classTableEntry": "L3",
+   "classTableNumber": "L3"
   },
   "core/ruleset/dnd5e/rules/Monster.h": {
    "spawnMonster": "L3"
@@ -315,6 +333,47 @@
   },
   "core/ruleset/dnd5e/rules/CharacterInfo.h": {
   "characterInfo": "L3"
+ },
+ "core/ruleset/dnd5e/rules/AbilityBonuses.h": {
+  "abilityBonusText": "L3",
+  "onlyRaisesAbilities": "L3",
+  "otherFeatureNames": "L3",
+  "abilitiesRaised": "L3",
+  "abilityBonusSentence": "L3"
+ },
+ "core/ruleset/dnd5e/rules/OriginPicks.h": {
+  "flexibleBonusOf": "L3",
+  "isWholeAnswer": "L3",
+  "flexibleBonusFeature": "L3",
+  "speciesAsking": "L3"
+ },
+ "core/ruleset/dnd5e/rules/BrowseFacts.h": {
+  "givesDarkvision": "L3",
+  "movementTypesOf": "L3",
+  "speciesGives": "L3",
+  "subraceOwnTraits": "L3",
+  "subclassAdditions": "L3"
+ },
+ "core/ruleset/dnd5e/rules/OptionLists.h": {
+  "takesOwnOptions": "L3",
+  "optionsOf": "L3",
+  "listWithPicks": "L3",
+  "optionListsOf": "L3"
+ },
+ "core/ruleset/dnd5e/rules/Infusions.h": {
+  "infusionLevel": "L3",
+  "infusionCapacity": "L3",
+  "infusedItemCount": "L3",
+  "infusionLimit": "L3",
+  "knownInfusions": "L3",
+  "learnableInfusions": "L3",
+  "itemEffectReached": "L3",
+  "applyInfusionChoice": "L3",
+  "learnInfusion": "L3",
+  "forgetInfusion": "L3",
+  "swapInfusion": "L3",
+  "infuseItem": "L3",
+  "takeInfusionOff": "L3"
  },
  "core/ruleset/dnd5e/rules/ItemCustomize.h": {
   "editableEffects": "L3",
@@ -413,6 +472,7 @@
    "eligibleWildShapeForms": "L3",
    "wildShapeFormsPastLimits": "L3",
    "wildShapeOptions": "L3",
+   "formHasHitPoints": "L3",
    "startWildShape": "L3",
    "endWildShape": "L3"
   }

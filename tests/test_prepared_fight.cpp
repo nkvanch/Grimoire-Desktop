@@ -36,6 +36,16 @@ TEST_CASE("a prepared fight is its monsters at their average hit points", "[prep
     CHECK(prepareFight("One", {{"goblin", 0}}, srdItems()).combatants.size() == 1);
 }
 
+TEST_CASE("a prepared fight takes monsters of both editions", "[prepared-fight][editions]") {
+    const Encounter fight = prepareFight("Depths", {{"aboleth_2024", 1}, {"goblin", 1}}, srdItems());
+    REQUIRE(fight.combatants.size() == 2);
+    CHECK(fight.combatants[0].name == "Aboleth");
+    CHECK(fight.combatants[0].maxHp == 150);
+    CHECK(fight.combatants[0].note.empty());
+    CHECK(fight.combatants[1].name == "Goblin");
+    CHECK(fight.combatants[1].note.empty());
+}
+
 TEST_CASE("a monster that is no longer installed is kept by id", "[prepared-fight]") {
     const Encounter fight = prepareFight("Lost", {{"gone_beast", 2}}, srdItems());
     REQUIRE(fight.combatants.size() == 2);

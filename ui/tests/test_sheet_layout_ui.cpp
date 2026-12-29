@@ -268,6 +268,40 @@ TEST_CASE("nothing on the sheet reaches past the right edge of its column", "[ap
 
 // found 2026-11-20: a prepared caster's leveled spell has a Prepare button as well, and in a windowed sheet the row's buttons were wider than the
 // right column: the name had no room left and the buttons went past the column's edge (an Wizard's Magic Missile and Melf's Acid Arrow)
+// Audit of 2026-12-28, 18: a preview stood at the start of a line, in front of the button after it, and a lone ✕ fell under its row
+TEST_CASE("a rest and its preview, and Equip and the cross, stay on one line at any window width", "[app][layout][audit]") {
+    App app(wizard());
+    for (const int width : {1900, 1500, 1300, 1210, 1100, 900}) {
+        app.window->resize(width, 900);
+        pump(300);
+        INFO("window " << width << " wide");
+        int previews = 0, crosses = 0;
+        std::function<void(QQuickItem*)> walk = [&](QQuickItem* item) {
+            if (!item->isVisible()) return;
+            QStringList words;   // the buttons laid side by side in this item
+            for (QQuickItem* child : item->childItems())
+                if (child->isVisible() && child->property("primary").isValid()) words << child->property("text").toString();
+            for (qsizetype i = 0; i < words.size(); ++i) {
+                if (words[i] == QStringLiteral("Preview…")) {
+                    ++previews;
+                    REQUIRE(i > 0);
+                    CHECK(words[i - 1].contains(QStringLiteral(" rest (")));
+                }
+                if (words[i] == QStringLiteral("✕") && i > 0 && (words[i - 1] == QStringLiteral("Equip") || words[i - 1] == QStringLiteral("Put away"))) {
+                    ++crosses;
+                }
+            }
+            // a row of its own keeps the two together; in the wrapping line itself they part when the column is narrow
+            const bool wraps = QString::fromLatin1(item->metaObject()->className()).startsWith(QStringLiteral("QQuickFlow"));
+            CHECK_FALSE((wraps && (words.contains(QStringLiteral("Preview…")) || words.contains(QStringLiteral("✕")))));
+            for (QQuickItem* child : item->childItems()) walk(child);
+        };
+        walk(app.wait(QStringLiteral("characterSheet")));
+        CHECK(previews >= 1);
+        CHECK(crosses >= 1);
+    }
+}
+
 TEST_CASE("a spell row with Prepare keeps its name and its buttons inside the column, at any window width", "[app][layout][sheet-columns]") {
     App app(QUrl::fromLocalFile(QStringLiteral(GRIMOIRE_FIXTURES_DIR "/synthetic/sheet-prepare-a-second-spell.json")));
     for (const QSize size : {QSize(1600, 1000), QSize(1300, 900), QSize(1150, 800), QSize(1000, 800), QSize(880, 700)}) {

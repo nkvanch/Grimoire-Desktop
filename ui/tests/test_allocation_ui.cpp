@@ -164,6 +164,6 @@ TEST_CASE("the choices list offers a point budget and shows its settings", "[app
     REQUIRE(QMetaObject::invokeMethod(page, "goStep", Q_ARG(QVariant, at)));
     pump(300);
     CHECK(app.findText(QStringLiteral("Add: Point budget")) != nullptr);
-    CHECK(app.shown(QStringLiteral("budgetSettings")));
+    CHECK(app.wait(QStringLiteral("budgetSettings"))->isVisible());
     CHECK(app.wait(QStringLiteral("budgetPoints"))->isVisible());
 }

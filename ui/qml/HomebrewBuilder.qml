@@ -34,6 +34,8 @@ ColumnLayout {
     property alias monDefenses: monsterSection.monDefenses
     property alias monStats: monsterSection.monStats
     property alias monTraits: monsterSection.monTraits
+    property alias optEffect: optionSection.optEffect
+    property alias optOffered: optionSection.optOffered
     property alias poolList: featSection.poolList
     property alias raceChoices: raceSection.raceChoices
     property alias raceScores: raceSection.raceScores
@@ -359,6 +361,14 @@ ColumnLayout {
                 // ── condition ───────────────────────────────────────────────────────────────────────────────────────
                 HomebrewConditionSection {
                     id: conditionSection
+                    Layout.fillWidth: true
+                    homebrew: builder.homebrew
+                    page: builder.page
+                }
+
+                // ── infusion, class option ──────────────────────────────────────────────────────────────────────────
+                HomebrewOptionSection {
+                    id: optionSection
                     Layout.fillWidth: true
                     homebrew: builder.homebrew
                     page: builder.page

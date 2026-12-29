@@ -23,6 +23,25 @@ ColumnLayout {
             }
         }
         FilterRow {
+            title: "Tools"
+            Chips {
+                Layout.fillWidth: true; pills: true; multi: true
+                options: builder.valuesOf(builder.options.backgrounds, "tools")
+                value: builder.toolFilter
+                onPicked: (id) => { builder.toolFilter = builder.toggled(builder.toolFilter, id) }
+            }
+        }
+        FilterRow {
+            title: "Raises"
+            visible: builder.options.backgrounds.some(b => b.bonusAbilities.length > 0)
+            Chips {
+                Layout.fillWidth: true; pills: true; multi: true
+                options: builder.valuesOf(builder.options.backgrounds, "bonusAbilities").map(a => ({ id: a, label: a.toUpperCase(), color: Theme.abilityColor(a) }))
+                value: builder.raisesFilter
+                onPicked: (id) => { builder.raisesFilter = builder.toggled(builder.raisesFilter, id) }
+            }
+        }
+        FilterRow {
             title: "Source"
             Chips {
                 Layout.fillWidth: true; pills: true
@@ -33,32 +52,22 @@ ColumnLayout {
         }
     }
     ActiveFilters { builder: backgroundStep.builder }
-    Flow {
-        id: backgroundFlow
-        objectName: "backgroundCards"
+    ChoiceCards {
         Layout.fillWidth: true
-        spacing: Theme.space6
-        readonly property int columns: Math.max(1, Math.floor((width + spacing) / (260 + spacing)))
-        readonly property real cardWidth: (width - (columns - 1) * spacing) / columns
-        Repeater {
-            model: builder.view(builder.options.backgrounds)
-            delegate: ChoiceCard {
-                required property var modelData
-                width: backgroundFlow.cardWidth
-                iconUri: modelData.imageUri || ""
-                title: modelData.name
-                detail: modelData.summary || ""
-                source: modelData.source || ""
-                tint: Theme.typeColor("background")
-                on: builder.backgroundId === modelData.id
-                hasDetails: true
-                onPicked: builder.backgroundId = modelData.id
-                onDetailsRequested: detailDialog.openFor("background", modelData.id, Theme.typeColor("background"), builder.backgroundId === modelData.id)
-            }
-        }
+        builder: backgroundStep.builder
+        detailDialog: backgroundStep.detailDialog
+        step: "background"
+        options: builder.options.backgrounds
+        pickedId: builder.backgroundId
+        minimumWidth: 260
+        tintOf: () => Theme.typeColor("background")
+        onPicked: id => { builder.backgroundId = id }
     }
-    PushButton {
-        text: "+ Create a new homebrew background"
-        onClicked: builder.requestHomebrewCreate("background", { rulesetId: builder.rulesetId })
+    AbilityPicks {
+        objectName: "backgroundRaise"
+        asked: builder.backgroundAsks.raises || null
+        answer: builder.backgroundRaise
+        onAnswered: answer => { builder.backgroundRaise = answer }
     }
+    NewHomebrewButtons { builder: backgroundStep.builder; type: "background"; noun: "background" }
 }

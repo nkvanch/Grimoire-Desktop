@@ -194,7 +194,7 @@ Item {
     // the mechanical history (G01), read-only
     HistoryDialog { id: historyDialog }
     ProgressionPlannerDialog { id: plannerDialog; character: root.viewModel }
-    AddCustomFeatureDialog { id: addFeatureDialog; character: root.viewModel }
+    AddCustomFeatureDialog { id: addFeatureDialog; objectName: "addFeatureDialog"; character: root.viewModel }
     AddCustomFeatureDialog { id: rulingDialog; ruling: true; character: root.viewModel }
     ChangeRulesetDialog { id: rulesetDialog; character: root.viewModel }
     CampaignMembershipDialog { id: campaignMembershipDialog; campaigns: root.campaigns }
@@ -229,7 +229,7 @@ Item {
     }
 
     // Custom rule profiles (G03)
-    RuleProfileDialog { id: ruleProfileDialog; character: root.viewModel }
+    RuleProfileDialog { id: ruleProfileDialog; objectName: "ruleProfileDialog"; character: root.viewModel }
 
     // a long rest that needs a choice: which hit dice come back
     HitDiceRecoveryDialog { id: allocDialog; character: character }

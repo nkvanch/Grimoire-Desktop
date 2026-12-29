@@ -2,6 +2,7 @@
 #include "core/io/JsonMembers.h"
 
 #include "core/ruleset/dnd5e/Dnd5eFacts.h"
+#include "core/ruleset/dnd5e/rules/AbilityBonuses.h"
 #include "core/ruleset/dnd5e/rules/FormulaScope.h"
 #include "core/ruleset/dnd5e/rules/RecordOverlay.h"
 #include "core/ruleset/dnd5e/rules/Leveling.h"
@@ -90,6 +91,14 @@ std::string S(const OrderedJson& o, const char* key) {
     return std::string();
 }
 
+// a draft's list of texts; an entry of another kind, from a damaged or hand-made pack, is not one
+OrderedJson texts(const OrderedJson& o, const char* key) {
+    OrderedJson out = OrderedJson::array();
+    for (const auto& x : arrayOrEmpty(o, key))
+        if (x.is_string()) out.push_back(x);
+    return out;
+}
+
 bool has(const OrderedJson& o, const char* key) {
     auto it = o.find(key);
     return it != o.end() && !it->is_null();
@@ -153,6 +162,7 @@ const std::vector<StatSpec>& statSpecs() {
         {"passive_investigation", "passiveInvestigation", {"add"}},
         {"passive_insight", "passiveInsight", {"add"}},
         {"saving_throw", "savingThrows", {"add"}},
+        {"this_weapon", "this_weapon", {"add"}},   // only an infusion's: the item it is on
     };
     return specs;
 }
@@ -314,9 +324,7 @@ std::optional<Core> buildAbilityAndArmor(CoreBuild& b, const std::string& kind) 
     if (kind == "unarmored_defense") {
         const auto base10 = jsParseInt(S(t, "unarmoredBase"));
         std::vector<std::string> abilities;
-        if (t.contains("unarmoredAbilities") && t["unarmoredAbilities"].is_array()) {
-            for (const auto& a : t["unarmoredAbilities"]) abilities.push_back(a.get<std::string>());
-        }
+        for (const auto& a : texts(t, "unarmoredAbilities")) abilities.push_back(a.get<std::string>());
         if (abilities.empty() || !base10) return done(none);
         OrderedJson caps = OrderedJson::object();
         const OrderedJson capsIn = t.contains("unarmoredCaps") && t["unarmoredCaps"].is_object() ? t["unarmoredCaps"] : OrderedJson::object();
@@ -557,11 +565,8 @@ std::optional<Core> buildTraits(CoreBuild& b, const std::string& kind) {
     }
     if (kind == "movement_condition") {
         OrderedJson fx = OrderedJson::array();
-        if (t.contains("moveCondTargets") && t["moveCondTargets"].is_array()) {
-            for (const auto& c : t["moveCondTargets"]) {
-                fx.push_back(effect("suppress_condition_effects", c.get<std::string>(), "suppress", OrderedJson::array({"speed"})));
-            }
-        }
+        for (const auto& c : texts(t, "moveCondTargets"))
+            fx.push_back(effect("suppress_condition_effects", c.get<std::string>(), "suppress", OrderedJson::array({"speed"})));
         const std::string flavor = trim(S(t, "moveCondFlavor"));
         if (!flavor.empty()) {
             const std::string d = base["description"].get<std::string>();
@@ -1218,9 +1223,7 @@ OrderedJson compileItemFields(const OrderedJson& draft, const std::string& id) {
         if (std::find(props.begin(), props.end(), p) == props.end()) props.push_back(p);
     };
     if (category == "weapon") {
-        if (draft.contains("weaponProps") && draft["weaponProps"].is_array()) {
-            for (const auto& p : draft["weaponProps"]) add(p.get<std::string>());
-        }
+        for (const auto& p : texts(draft, "weaponProps")) add(p.get<std::string>());
         if (!S(draft, "weaponClass").empty()) add(S(draft, "weaponClass"));
         if (!S(draft, "weaponRangeSel").empty()) add(S(draft, "weaponRangeSel"));
     }
@@ -1427,9 +1430,7 @@ OrderedJson buildProgressionFromClass(const OrderedJson& cls) {
     } else {
         asiLevels = {4, 8, 12, 16, 19};
     }
-    OrderedJson abilityOptions = OrderedJson::array();   // the abilities named as text: anything else in the list is not one
-    for (const auto& option : list("spellcastingAbilityOptions"))
-        if (option.is_string()) abilityOptions.push_back(option);
+    const OrderedJson abilityOptions = texts(cls, "spellcastingAbilityOptions");
     const bool hasSpellcasting = !S(cls, "spellcastingAbility").empty() || !abilityOptions.empty();
     OrderedJson slotTable = nullptr;
     if (hasSpellcasting && !S(cls, "spellcastingStyle").empty()) slotTable = slotsTableForStyle(S(cls, "spellcastingStyle"));
@@ -1798,6 +1799,11 @@ OrderedJson abilityBonusEffects(const OrderedJson& bonuses) {
     return out;
 }
 
+// the generated feature of a species or subrace that raises abilities, saying which
+OrderedJson abilityBonusFeature(const std::string& ownerId, const OrderedJson& effects) {
+    return plainFeature(ownerId + "_asi", "Ability Score Increase", abilityBonusSentence(effects), "race", ownerId, effects);
+}
+
 OrderedJson slugFeature(const OrderedJson& d, const std::string& id) {
     const std::string name = S(d, "name");
     std::string slug = toId(name);
@@ -1812,7 +1818,7 @@ OrderedJson buildSubrace(const OrderedJson& draft, const std::string& parentId) 
     OrderedJson features = OrderedJson::array();
     OrderedJson resources = OrderedJson::array();
     const OrderedJson asi = abilityBonusEffects(draft.contains("abiBonuses") ? draft["abiBonuses"] : OrderedJson::object());
-    if (!asi.empty()) features.push_back(plainFeature(srId + "_asi", "Ability Score Increase", "Your ability scores increase as shown.", "race", srId, asi));
+    if (!asi.empty()) features.push_back(abilityBonusFeature(srId, asi));
     TraitBuildContext ctx;
     ctx.trackLocalResources = false;
     for (const auto& f : features) ctx.usedIds.insert(S(f, "id"));
@@ -1843,7 +1849,7 @@ OrderedJson compileRaceFields(const OrderedJson& draft, const std::string& id, c
     OrderedJson resources = OrderedJson::array();
 
     const OrderedJson asi = abilityBonusEffects(draft.contains("abiBonuses") ? draft["abiBonuses"] : OrderedJson::object());
-    if (!asi.empty()) features.push_back(plainFeature(id + "_asi", "Ability Score Increase", "Your ability scores increase as shown.", "race", id, asi));
+    if (!asi.empty()) features.push_back(abilityBonusFeature(id, asi));
     long long speed = jsParseInt(S(draft, "speed")).value_or(0);
     if (speed == 0) speed = 30;
     if (speed != 30) {
@@ -1900,7 +1906,7 @@ OrderedJson compileRaceFields(const OrderedJson& draft, const std::string& id, c
     if (!resources.empty()) out["resources"] = resources;
     if (!subraces.empty()) out["subraces"] = subraces;
     if (!trim(S(draft, "age")).empty()) out["age"] = trim(S(draft, "age"));
-    out["size"] = S(draft, "size");
+    if (!S(draft, "size").empty()) out["size"] = S(draft, "size");
     if (!trim(S(draft, "languages")).empty()) {
         OrderedJson languages = OrderedJson::array();
         const std::string raw = S(draft, "languages");
@@ -1940,7 +1946,7 @@ OrderedJson compileSubraceFields(const OrderedJson& draft, const std::string& pa
     OrderedJson features = OrderedJson::array();
     OrderedJson resources = OrderedJson::array();
     const OrderedJson asi = abilityBonusEffects(draft.contains("abiBonuses") ? draft["abiBonuses"] : OrderedJson::object());
-    if (!asi.empty()) features.push_back(plainFeature(id + "_asi", "Ability Score Increase", "Your ability scores increase as shown.", "race", id, asi));
+    if (!asi.empty()) features.push_back(abilityBonusFeature(id, asi));
 
     // each authored trait compiled on its own, as the species builder does
     const OrderedJson owners = addSpeciesTraits(draft, id, features, resources);
@@ -2043,15 +2049,18 @@ OrderedJson commaList(const std::string& text) {
 
 }   // namespace
 
-OrderedJson compileMonsterFields(const OrderedJson& draft, const std::string& id, const OrderedJson* keptFeatures, const OrderedJson* keptResources,
+OrderedJson compileMonsterFields(const OrderedJson& draft, const std::string& id, const FeatureForTrait& featureFor, const OrderedJson* keptResources,
                                  const OrderedJson* keptSkills) {
     OrderedJson features = OrderedJson::array();
     OrderedJson resources = OrderedJson::array();
-    if (keptFeatures && keptFeatures->is_array()) {
-        features = *keptFeatures;
-    } else if (draft.contains("traits") && draft["traits"].is_array()) {
+    if (draft.contains("traits") && draft["traits"].is_array()) {
         TraitBuildContext ctx;
         for (const auto& t : draft["traits"]) {
+            if (const OrderedJson known = featureFor ? featureFor(t, ctx.usedIds) : OrderedJson(); known.is_object()) {
+                ctx.usedIds.insert(S(known, "id"));
+                features.push_back(known);
+                continue;
+            }
             const BuiltTrait built = buildTraitFeature(t, TraitBuildOptions{id, "campaign", id, std::nullopt}, ctx);
             features.push_back(built.feature);
             if (built.extraFeatures.is_array())
@@ -2090,8 +2099,13 @@ OrderedJson compileMonsterFields(const OrderedJson& draft, const std::string& id
         const auto n = jsParseInt(draft["legendaryActions"]);
         out["legendaryActions"] = n ? OrderedJson(*n) : OrderedJson(nullptr);   // JSON.stringify(NaN) is null
     }
-    if (!resources.empty()) out["resources"] = resources;
-    else if (keptResources && keptResources->is_array()) out["resources"] = *keptResources;
+    OrderedJson pools = OrderedJson::array();
+    if (keptResources && keptResources->is_array())
+        std::copy_if(keptResources->begin(), keptResources->end(), std::back_inserter(pools), [&](const OrderedJson& had) {
+            return std::none_of(resources.begin(), resources.end(), [&](const OrderedJson& r) { return S(r, "resourceId") == S(had, "resourceId"); });
+        });
+    pools.insert(pools.end(), resources.begin(), resources.end());
+    if (!pools.empty()) out["resources"] = pools;
     if (!S(draft, "rulesetId").empty()) out["rulesetId"] = S(draft, "rulesetId");
     return out;
 }
@@ -2115,8 +2129,8 @@ OrderedJson compileBackgroundFields(const OrderedJson& draft, const std::string&
         generatedIds.push_back(f["id"]);
         features.push_back(std::move(f));
     };
-    const OrderedJson skills = draft.contains("skills") && draft["skills"].is_array() ? draft["skills"] : OrderedJson::array();
-    const OrderedJson tools = draft.contains("toolProfs") && draft["toolProfs"].is_array() ? draft["toolProfs"] : OrderedJson::array();
+    const OrderedJson skills = texts(draft, "skills");
+    const OrderedJson tools = texts(draft, "toolProfs");
     if (!skills.empty()) {
         static const std::map<std::string, std::string> labels = {{"athletics", "Athletics"},
                                                                   {"acrobatics", "Acrobatics"},
@@ -2173,6 +2187,7 @@ OrderedJson compileBackgroundFields(const OrderedJson& draft, const std::string&
         putIf(out, "origin", cleanOrigin(S(draft["origin"], "name"), S(draft["origin"], "link"), true));
     }
     out["features"] = features;
+    if (const OrderedJson languages = commaList(S(draft, "languages")); !languages.empty()) out["languages"] = languages;
     {
         const OrderedJson pending = compileChoiceDefinitions(draft.contains("pendingChoices") ? draft["pendingChoices"] : OrderedJson::array(),
                                                              "background_choice_", ChoiceOwner{"background", id, ""}, vocabulary);
@@ -2292,6 +2307,23 @@ const OrderedJson& optionDrafts(const OrderedJson& draft) {
     return it != draft.end() && it->is_array() ? *it : none;
 }
 
+// what a named option cannot be: it is one feature, without uses of its own or spells
+void poolOptionErrors(std::vector<std::string>& errors, const std::string& name, const OrderedJson& trait, const std::string& minLevel,
+                      const std::string& what) {
+    const std::string effect = S(trait, "effectKind");
+    if (effect == "resource_ability" || effect == "spell_grant") {
+        errors.push_back(name + ": " + what + " cannot be a limited-use ability or grant spells of its own.");
+    } else if (flagOf(trait, "limitedUse") && trim(S(trait, "spendsResourceId")).empty()) {
+        errors.push_back(name + ": " + what + " cannot keep its own use counter; spend from an existing pool or leave limited use off.");
+    }
+    const std::string min = trim(minLevel);
+    if (min.empty()) return;
+    bool digits = min.size() <= 2;
+    for (const char c : min) digits = digits && c >= '0' && c <= '9';
+    const int n = digits ? std::stoi(min) : -1;
+    if (n < 1 || n > 20) errors.push_back(name + ": the minimum level must be a whole number from 1 to 20.");
+}
+
 std::vector<std::string> validateFeaturePool(const OrderedJson& draft) {
     std::vector<std::string> errors;
     const auto parsed = jsParseInt(S(draft, "count"));
@@ -2325,19 +2357,7 @@ std::vector<std::string> validateFeaturePool(const OrderedJson& draft) {
         const std::string key = lowerAscii(name);
         if (seen.count(key)) errors.push_back("Two options are named " + name + ".");
         seen.insert(key);
-        const std::string effect = S(trait, "effectKind");
-        if (effect == "resource_ability" || effect == "spell_grant") {
-            errors.push_back(name + ": a pool option cannot be a limited-use ability or grant spells of its own.");
-        } else if (flagOf(trait, "limitedUse") && trim(S(trait, "spendsResourceId")).empty()) {
-            errors.push_back(name + ": a pool option cannot keep its own use counter; spend from an existing pool or leave limited use off.");
-        }
-        const std::string min = trim(S(o, "minLevel"));
-        if (!min.empty()) {
-            bool digits = min.size() <= 2;
-            for (const char c : min) digits = digits && c >= '0' && c <= '9';
-            const int n = digits ? std::stoi(min) : -1;
-            if (n < 1 || n > 20) errors.push_back(name + ": the minimum level must be a whole number from 1 to 20.");
-        }
+        poolOptionErrors(errors, name, trait, S(o, "minLevel"), "a pool option");
         const std::string requiresName = trim(S(o, "requiresOptionName"));
         if (!requiresName.empty()) {
             if (lowerAscii(requiresName) == key) errors.push_back(name + ": cannot require itself.");
@@ -3150,6 +3170,55 @@ ValidationResult validateMonster(const OrderedJson& m) {
     return r;
 }
 
+// ── infusions and options for a class's lists ──────────────────────────────────────────────────────────────────────────────
+
+namespace {
+
+const OrderedJson& traitOf(const OrderedJson& draft) { return objectOrEmpty(draft, "trait"); }
+
+// a record of either kind: the draft's words, its one effect as a feature named after it, and the draft's effect to reopen it with
+OrderedJson compileOwnOption(const OrderedJson& draft, const std::string& id, const std::string& featureId, const char* sourceKind) {
+    OrderedJson trait = traitOf(draft);
+    trait["name"] = trim(S(draft, "name"));
+    trait["description"] = S(draft, "description");
+    TraitBuildContext ctx;
+    OrderedJson feature = buildTraitFeature(trait, TraitBuildOptions{featureId, sourceKind, featureId, std::nullopt}, ctx).feature;
+    feature["id"] = featureId;
+    OrderedJson out = {{"id", id}, {"name", trim(S(draft, "name"))}, {"description", trim(S(draft, "description"))}};
+    out["minLevel"] = std::max<long long>(1, jsParseInt(S(draft, "minLevel")).value_or(1));
+    out["feature"] = std::move(feature);
+    out["homebrewDraft"] = OrderedJson{{"trait", traitOf(draft)}};
+    return out;
+}
+
+}   // namespace
+
+OrderedJson compileInfusionFields(const OrderedJson& draft, const std::string& id) {
+    OrderedJson out = compileOwnOption(draft, id, "infusion_" + id, "item");
+    out["itemType"] = trim(S(draft, "itemType"));
+    // one that is only words is played by the table
+    const std::string kind = S(traitOf(draft), "effectKind");
+    if ((kind.empty() || kind == "none") && !hasAdvancedFields(traitOf(draft)) && flagOf(out["feature"], "passive")) out["feature"] = nullptr;
+    return out;
+}
+
+OrderedJson compileOptionFields(const OrderedJson& draft, const std::string& id) {
+    OrderedJson out = compileOwnOption(draft, id, "option_" + id, "manual");
+    out["lists"] = arrayOrEmpty(draft, "lists");
+    return out;
+}
+
+ValidationResult validateOwnOption(const std::string& type, const OrderedJson& draft) {
+    ValidationResult r;
+    const std::string name = trim(S(draft, "name"));
+    const bool infusion = type == kInfusionRecord;
+    if (name.empty()) r.errors.push_back("Give it a name.");
+    else poolOptionErrors(r.errors, name, traitOf(draft), S(draft, "minLevel"), infusion ? "an infusion" : "an option");
+    if (!infusion && arrayOrEmpty(draft, "lists").empty()) r.errors.push_back("Pick the list it belongs to.");
+    r.valid = r.errors.empty();
+    return r;
+}
+
 ValidationResult validateSpellList(const OrderedJson& list) {
     ValidationResult r;
     if (!list.is_object()) {
@@ -3167,7 +3236,7 @@ ValidationResult validateSpellList(const OrderedJson& list) {
     if (ids == list.end() || !ids->is_array()) {
         r.errors.push_back("spellIds: must be an array");
     } else if (ids->empty()) {
-        r.warnings.push_back("spellIds: empty \xE2\x80\x94 this list grants no spells yet");
+        r.warnings.push_back("This list has no spells yet");
     } else {
         bool allStrings = true;
         for (const auto& e : *ids) allStrings = allStrings && e.is_string();

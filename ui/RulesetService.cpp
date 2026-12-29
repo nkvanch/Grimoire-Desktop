@@ -1,6 +1,8 @@
 #include "ui/RulesetService.h"
 
 #include "core/app/AppRulesets.h"
+#include "core/ruleset/dnd5e/Dnd5eFacts.h"
+#include "ui/ContentService.h"
 
 #include <QJSEngine>
 
@@ -119,6 +121,24 @@ QVariantList RulesetService::standardArray(const QString& rulesetId) const {
 int RulesetService::maxLevel(const QString& rulesetId) const {
     const auto* d = declarationOrDefault(rulesetId);
     return d ? d->maxLevel : 0;
+}
+
+QVariantList RulesetService::skills() const {
+    QVariantList out;
+    for (const auto& s : grimoire::dnd5e::dnd5eVocabulary(ContentService::instance().catalog()).skills) {
+        QString label = QString::fromStdString(s.name);
+        if (!s.ability.empty()) label += QStringLiteral(" (%1)").arg(QString::fromStdString(s.ability).toUpper());
+        out.push_back(QVariantMap{{"id", QString::fromStdString(s.id)}, {"label", label}});
+    }
+    return out;
+}
+
+QString RulesetService::skillLabel(const QString& skillId) const {
+    for (const QVariant& row : skills())
+        if (row.toMap().value(QStringLiteral("id")).toString() == skillId) return row.toMap().value(QStringLiteral("label")).toString();
+    QString words = skillId;   // one nobody described: its id as words
+    words.replace('_', ' ');
+    return words.left(1).toUpper() + words.mid(1);
 }
 
 QString RulesetService::labelOf(const QString& rulesetId) const {

@@ -1,24 +1,21 @@
 #include "ui/CampaignPagesModel.h"
 #include "ui/CampaignPictures.h"
 #include "ui/CampaignViewModel.h"
+#include "ui/TextFile.h"
 
 #include <QCollator>
 #include <QDir>
 #include <QFile>
-#include <QFileInfo>
 #include <QLocale>
 #include <QSaveFile>
 #include <QSet>
 #include <QSize>
-#include <QStringDecoder>
 
 #include <algorithm>
 
 using namespace grimoire;
 
 namespace {
-
-constexpr qint64 kMaxDocumentBytes = 5 * 1024 * 1024;
 
 QString qs(const std::string& s) { return QString::fromStdString(s); }
 
@@ -298,16 +295,9 @@ QVariantMap CampaignPagesModel::readDocuments(const QList<QUrl>& files) {
         return QVariantMap{{"error", why}, {"files", 0}, {"headings", QVariantList()}};
     };
     for (const QUrl& url : files) {
-        const QFileInfo info(url.toLocalFile());
-        QFile in(info.filePath());
-        if (!in.open(QIODevice::ReadOnly)) return refused(QStringLiteral("%1 could not be opened: %2").arg(info.fileName(), in.errorString()));
-        if (in.size() > kMaxDocumentBytes) return refused(QStringLiteral("%1 is over 5 MB. Split it into smaller files first.").arg(info.fileName()));
-        const QByteArray bytes = in.readAll();
-        QStringDecoder utf8(QStringDecoder::Utf8);
-        const QString text = utf8(bytes);
-        if (utf8.hasError() || bytes.contains('\0'))
-            return refused(QStringLiteral("%1 is not a text file Grimoire can read (it has to be UTF-8).").arg(info.fileName()));
-        documents_.push_back({info.completeBaseName(), info.absolutePath(), text.toStdString()});
+        const TextFile file = readTextFile(url);
+        if (!file.problem.isEmpty()) return refused(file.problem);
+        documents_.push_back({file.title, file.folder, file.text.toStdString()});
         const std::vector<int> counts = headingCounts(documents_.back().text);
         for (size_t i = 0; i < headings.size(); ++i) headings[i] += counts[i];
     }

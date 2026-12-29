@@ -413,6 +413,9 @@ class RealConfigTests(unittest.TestCase):
         self.assertTrue(by_id["point-buy-cost-logic"].search("const c = pointBuy.costs[String(score)]"))
         self.assertTrue(by_id["skill-pick-padding"].search("for (let i = 0; i < heldSkills.length; ++i)"))
         self.assertFalse(by_id["ability-modifier-formula"].search("width: (parent.width - 10) / 2 + gap"))
+        self.assertTrue(by_id["var-in-qml"].search("for (var i in rows)"))
+        self.assertTrue(by_id["var-in-qml"].search("var width = 3"))
+        self.assertFalse(by_id["var-in-qml"].search("property var origin: null"))   # not "orig" and "in"
 
 
 class OperationIdTests(unittest.TestCase):

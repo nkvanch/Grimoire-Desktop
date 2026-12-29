@@ -45,7 +45,9 @@ SheetResult setItemChoices(CharacterDocument& character, IdSource& ids, const st
 // Attunes or un-attunes a copy, worn or carried. Attuning is refused once the character is at their limit (dnd5e.attunement_full), unless the person overrules it.
 SheetResult toggleAttunement(CharacterDocument& character, const std::string& itemId, const std::string& instanceId, const ItemCatalog* catalog,
                              const mechanics::OverruleSet& overrule = {});
-int attunementCap(const OrderedJson& entity);   // 3
+// How many items the character can be attuned to: 3, or the number a class's own table gives at its level (`attunedItemsByLevel` in its record),
+// plus what its active features add to `attunement_slots`.
+int attunementCap(const OrderedJson& entity, const ItemCatalog* catalog = nullptr);
 int countAttuned(const OrderedJson& entity);
 
 // "Add item": one more of a plain item stacks onto the row already carried; a weapon, armor, shield, attunable or feature-granting item

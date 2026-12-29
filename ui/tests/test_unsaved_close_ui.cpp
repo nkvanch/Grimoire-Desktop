@@ -5,6 +5,9 @@
 
 #include <QGuiApplication>
 #include <QMetaObject>
+#include <QTest>
+
+#include <functional>
 
 using namespace apptest;
 
@@ -81,4 +84,97 @@ TEST_CASE("opening another homebrew record over a changed draft asks first", "[a
     pump(250);
     CHECK_FALSE(app.shown(QStringLiteral("askQuestion")));
     CHECK(page->property("editType").toString() == QStringLiteral("item"));
+}
+
+// Audit of 2026-12-28, 7: these windows threw typed work away on Escape, a click outside or Cancel
+namespace {
+
+struct WorkWindow {
+    QObject* dialog;
+    App& app;
+    WorkWindow(App& a, const char* name) : dialog(a.window->findChild<QObject*>(QString::fromLatin1(name))), app(a) { REQUIRE(dialog != nullptr); }
+    bool open() const { return dialog->property("opened").toBool(); }
+    void call(const char* method) {
+        REQUIRE(QMetaObject::invokeMethod(dialog, method));
+        pump(250);
+    }
+    void escape() {
+        QTest::keyClick(app.window, Qt::Key_Escape);
+        pump(300);
+    }
+    // `start` opens it empty; `type` puts something in it
+    void asksOnlyWhenTyped(const std::function<void()>& start, const std::function<void()>& type) {
+        start();
+        REQUIRE(open());
+        escape();
+        CHECK_FALSE(open());   // nothing typed: closed at once
+        start();
+        type();
+        pump(150);
+        const QString typed = dialog->property("typed").toString();
+        escape();
+        CHECK(open());
+        REQUIRE(app.shown(QStringLiteral("askQuestion")));
+        app.click(app.wait(QStringLiteral("askKeep")));
+        pump(250);
+        CHECK(open());
+        CHECK(dialog->property("typed").toString() == typed);
+        escape();
+        app.click(app.wait(QStringLiteral("askGo")));
+        pump(300);
+        CHECK_FALSE(open());
+    }
+};
+
+}   // namespace
+
+TEST_CASE("a feature or a set of house rules being typed on the sheet is not thrown away unasked", "[app][discard][audit]") {
+    App app(QUrl::fromLocalFile(QStringLiteral(GRIMOIRE_FIXTURES_DIR "/synthetic/choices-5e-fighter-L1.json")));
+    WorkWindow feature(app, "addFeatureDialog");
+    feature.asksOnlyWhenTyped([&] { feature.call("openDialog"); },
+                              [&] { QMetaObject::invokeMethod(feature.dialog, "setField", Q_ARG(QVariant, "name"), Q_ARG(QVariant, "Odd Gift")); });
+    WorkWindow rules(app, "ruleProfileDialog");
+    const auto start = [&] {
+        rules.call("openDialog");
+        REQUIRE(QMetaObject::invokeMethod(rules.dialog, "openNew", Q_ARG(QVariant, QVariant())));
+        pump(150);
+    };
+    rules.asksOnlyWhenTyped(start, [&] { rules.dialog->setProperty("draftName", "Our table"); });
+
+    // Cancel goes back to the list, asking too; a wrong number is said and nothing is saved
+    start();
+    rules.dialog->setProperty("draftName", "Our table");
+    rules.dialog->setProperty("draftMaxAbilityScore", "abc");
+    rules.call("save");
+    CHECK(rules.dialog->property("editing").toBool());
+    CHECK(rules.dialog->property("error").toString().contains(QStringLiteral("whole number")));
+    rules.call("cancelEditing");
+    REQUIRE(app.shown(QStringLiteral("askQuestion")));
+    app.click(app.wait(QStringLiteral("askGo")));
+    pump(250);
+    CHECK_FALSE(rules.dialog->property("editing").toBool());
+    CHECK(rules.open());
+}
+
+TEST_CASE("a prepared fight, a pack being chosen and a custom item are not thrown away unasked", "[app][discard][audit]") {
+    {
+        App app(QUrl(), QStringLiteral("campaigns"));
+        WorkWindow fight(app, "prepareFightDialog");
+        fight.asksOnlyWhenTyped(
+            [&] {
+                QMetaObject::invokeMethod(fight.dialog, "openNew", Q_ARG(QVariant, "c1"));
+                pump(250);
+            },
+            [&] { QMetaObject::invokeMethod(fight.dialog, "add", Q_ARG(QVariant, (QVariantMap{{"id", "ogre"}, {"name", "Ogre"}}))); });
+    }
+    {
+        App app(QUrl(), QStringLiteral("homebrew"));
+        WorkWindow pack(app, "packageBuilder");
+        pack.asksOnlyWhenTyped([&] { pack.call("openDialog"); }, [&] { pack.dialog->setProperty("name", "My pack"); });
+        WorkWindow category(app, "categoryDialog");
+        category.asksOnlyWhenTyped([&] { category.call("openNew"); }, [&] { category.dialog->setProperty("text", "{ \"id\": \"my.occupation\" }"); });
+    }
+    App app(QUrl(), QStringLiteral("builder"));
+    WorkWindow item(app, "customItemDialog");
+    item.asksOnlyWhenTyped([&] { item.call("openEmpty"); }, [&] { item.dialog->setProperty("itemName", "Lucky coin"); });
 }

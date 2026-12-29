@@ -292,6 +292,41 @@ QString CharacterBag::customizeItem(const QString& instanceId, const QVariantMap
     return QString();
 }
 
+void CharacterBag::infusionStep(const char* label, const std::function<SheetResult(CharacterDocument&, const ItemCatalog*)>& change) {
+    if (!vm_.document_) return;
+    const SheetResult r =
+        vm_.stepResult<SheetResult>(label, "inventory", {"dnd5e.equipment"}, true, [&](CharacterDocument& working) { return change(working, &vm_.content()); });
+    vm_.message_ = QString::fromStdString(r.note);
+    vm_.refresh();
+}
+
+void CharacterBag::learnInfusion(const QString& infusionId) {
+    infusionStep("Infusion learned",
+                 [&](CharacterDocument& c, const ItemCatalog* items) { return grimoire::learnInfusion(c, infusionId.toStdString(), items); });
+}
+
+void CharacterBag::forgetInfusion(const QString& infusionId) {
+    infusionStep("Infusion forgotten",
+                 [&](CharacterDocument& c, const ItemCatalog* items) { return grimoire::forgetInfusion(c, infusionId.toStdString(), items); });
+}
+
+void CharacterBag::swapInfusion(const QString& infusionId, const QString& otherId) {
+    infusionStep("Infusion swapped", [&](CharacterDocument& c, const ItemCatalog* items) {
+        return grimoire::swapInfusion(c, infusionId.toStdString(), otherId.toStdString(), items);
+    });
+}
+
+void CharacterBag::infuseItem(const QString& instanceId, const QString& infusionId, const QString& damageType) {
+    infusionStep("Item infused", [&](CharacterDocument& c, const ItemCatalog* items) {
+        return grimoire::infuseItem(c, instanceId.toStdString(), infusionId.toStdString(), damageType.toStdString(), items);
+    });
+}
+
+void CharacterBag::takeInfusionOff(const QString& instanceId) {
+    infusionStep("Infusion taken off",
+                 [&](CharacterDocument& c, const ItemCatalog* items) { return grimoire::takeInfusionOff(c, instanceId.toStdString(), items); });
+}
+
 void CharacterBag::removeItem(const QString& itemId, const QString& instanceId) {
     if (!vm_.document_) return;
     const SheetResult r = vm_.stepResult<SheetResult>("Item removed", "inventory", {}, false, [&](CharacterDocument& working) {
@@ -424,7 +459,6 @@ QVariantList CharacterBag::findItems(const QString& query) const {
         row["kind"] = kind;
         row["cost"] = QString::fromStdString(textMember(*item, "cost"));
         out.push_back(row);
-        if (out.size() >= 60) break;
     }
     return out;
 }
@@ -445,10 +479,47 @@ QVariantList CharacterBag::findItemsMatching(const QString& category, const QStr
         row["name"] = name;
         row["cost"] = QString::fromStdString(textMember(*item, "cost"));
         out.push_back(row);
-        if (out.size() >= 60) break;
     }
     return out;
 }
+
+namespace {
+
+QVariantMap infusionRow(const KnownInfusion& k) {
+    return {{"id", QString::fromStdString(k.id)},
+            {"name", QString::fromStdString(k.name)},
+            {"description", QString::fromStdString(k.description)},
+            {"level", k.minLevel},
+            {"itemType", QString::fromStdString(k.itemType)},
+            {"homebrew", k.homebrew},
+            {"applied", k.applied},
+            {"asksDamageType", k.asksDamageType}};
+}
+
+QVariantMap describeInfusions(const OrderedJson& entity, const ItemCatalog& catalog) {
+    const int capacity = infusionCapacity(entity, &catalog), level = infusionLevel(entity, &catalog);
+    QVariantList known, learnable;
+    for (const KnownInfusion& k : knownInfusions(entity, &catalog)) {
+        QVariantMap row = infusionRow(k);
+        row["instanceId"] = QString::fromStdString(k.instanceId);
+        row["place"] = k.itemId.empty() ? QString() : itemLabel(catalog.find(k.itemId), QString::fromStdString(k.itemId));
+        row["ready"] = k.minLevel <= level;
+        known.push_back(row);
+    }
+    for (const KnownInfusion& k : learnableInfusions(entity, catalog)) learnable.push_back(infusionRow(k));
+    bool choosing = false;
+    for (const auto& c : arrayOrEmpty(entity, "choices"))
+        choosing = choosing || (!truthyMember(c, "resolved") && textMember(objectOrEmpty(c, "definition"), "kind") == "infusion");
+    return {{"shown", !known.isEmpty() || capacity > 0},
+            {"infused", infusedItemCount(entity)},
+            {"capacity", capacity},
+            {"limit", infusionLimit(entity)},
+            {"choosing", choosing},
+            {"known", known},
+            {"learnable", learnable}};
+}
+
+} // namespace
 
 // the bag and the coin
 void CharacterBag::refresh(const OrderedJson& entity) {
@@ -485,6 +556,9 @@ void CharacterBag::refresh(const OrderedJson& entity) {
             row["attuned"] = flagMember(inst, "attuned", false);
             row["needsAttunement"] = needsAttunement;
             // a homebrew item may carry a picture (a data: URI); the packs' items never do
+            const std::string infusedWith = textMember(inst, "infusedWith");
+            const OrderedJson* infusion = infusedWith.empty() ? nullptr : vm_.content().findInfusion(infusedWith);
+            row["infusion"] = QString::fromStdString(infusion ? textMember(*infusion, "name", infusedWith) : infusedWith);
             row["imageUri"] = def ? pictureIn(*def, "imageUri") : QString();
             row["stackable"] = kind == QStringLiteral("Gear") && !needsAttunement && !(def && def->contains("features") && !(*def)["features"].empty());
             row["modes"] = def ? modeSwitchesOf(arrayOrEmpty(*def, "features"), entity, textMember(inst, "id")) : QVariantList();
@@ -492,7 +566,9 @@ void CharacterBag::refresh(const OrderedJson& entity) {
         }
     }
     attunedCount_ = countAttuned(entity);
-    attunementLimit_ = attunementCap(entity);
+    attunementLimit_ = attunementCap(entity, &vm_.content());
+
+    infusions_ = describeInfusions(entity, vm_.content());
 
     coins_.clear();
     for (const char* kind : {"pp", "gp", "ep", "sp", "cp"}) {

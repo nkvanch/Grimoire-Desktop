@@ -73,6 +73,7 @@ TEST_CASE("a breathing monster's ability is marked used, and comes back by the t
     REQUIRE(abilities().size() == 1);
     CHECK_FALSE(abilities().at(0).toMap().value("spent").toBool());
     CHECK(abilities().at(0).toMap().value("threshold").toInt() == 5);
+    const QString breath = abilities().at(0).toMap().value("name").toString();
     CHECK(app.shown(QStringLiteral("rechargeCard")));
 
     app.click(app.wait(QStringLiteral("abilitySpent")));
@@ -85,8 +86,8 @@ TEST_CASE("a breathing monster's ability is marked used, and comes back by the t
     // the app's own d6: whatever it rolls is said, and it restores the ability only at 5 or more
     bool restored = false, kept = false;
     for (int i = 0; i < 60 && !(restored && kept); ++i) {
-        enc->markSpent(id, QStringLiteral("Fire Breath"));
-        const QString said = enc->rollRecharge(id, QStringLiteral("Fire Breath"));
+        enc->markSpent(id, breath);
+        const QString said = enc->rollRecharge(id, breath);
         const bool now = !abilities().at(0).toMap().value("spent").toBool();
         CHECK(said.contains(QStringLiteral("rolled")));
         (now ? restored : kept) = true;
@@ -96,7 +97,7 @@ TEST_CASE("a breathing monster's ability is marked used, and comes back by the t
     CHECK(kept);
     // the state is read before the roll: the roll can change it
     const bool wasReady = !abilities().at(0).toMap().value("spent").toBool();
-    CHECK(enc->rollRecharge(id, QStringLiteral("Fire Breath")).contains(QStringLiteral("ready")) == wasReady);
+    CHECK(enc->rollRecharge(id, breath).contains(QStringLiteral("ready")) == wasReady);
     enc->clearEncounter();
 }
 

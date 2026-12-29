@@ -536,7 +536,11 @@ Item {
     }
 
     // ── adding to the fight ──────────────────────────────────────────────────────────────────────────────────────────────
-    AddCombatantsDialog { id: addDialog; enc: enc }
+    AddCombatantsDialog {
+        id: addDialog
+        enc: enc
+        rulesetId: (RoomService.running && !!RoomService.campaign.campaignId ? RoomService.campaign : page.campaigns && page.campaigns.selected.rules || {}).rulesetId || enc.rulesetId
+    }
 
     // ── a check only the DM sees ─────────────────────────────────────────────────────────────────────────────────────────
     SecretRollDialog { id: hiddenDialog; enc: enc }

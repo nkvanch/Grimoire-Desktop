@@ -179,40 +179,37 @@ QString CharacterRules::storeRuleProfile(RuleProfile& profile) {
     return QString();
 }
 
-bool CharacterRules::profileUsedByOthers(const std::string& profileId) const {
-    if (!vm_.store_ || profileId.empty()) return false;
+QStringList CharacterRules::otherProfileUsers(const std::string& profileId) const {
+    QStringList names;
+    if (!vm_.store_ || profileId.empty()) return names;
     const std::string self = vm_.document_ ? vm_.document_->id() : std::string();
     for (const auto& summary : vm_.store_->list()) {
         if (summary.id == self) continue;
         const auto text = vm_.store_->load(summary.id);
         if (!text) continue;
         auto parsed = CharacterDocument::parse(*text);
-        if (parsed.ok() && textMember(parsed.document->entity(), "customRuleProfileId") == profileId) return true;
+        if (parsed.ok() && textMember(parsed.document->entity(), "customRuleProfileId") == profileId) names << QString::fromStdString(parsed.document->name());
     }
-    return false;
+    return names;
 }
 
-void CharacterRules::deleteRuleProfile(const QString& id) {
+QString CharacterRules::deleteRuleProfile(const QString& id) {
     const std::string targetId = id.toStdString();
-    if (isPresetProfileId(targetId)) {
-        vm_.message_ = QStringLiteral("Built-in rule sets cannot be deleted.");
-        vm_.refresh();
-        return;
+    QString why;
+    QStringList users = otherProfileUsers(targetId);
+    if (vm_.document_ && textMember(vm_.document_->entity(), "customRuleProfileId") == targetId) users.prepend(QString::fromStdString(vm_.document_->name()));
+    if (isPresetProfileId(targetId)) why = QStringLiteral("Built-in rule sets cannot be deleted.");
+    else if (!users.isEmpty()) why = QStringLiteral("In use by %1. Change their rules first.").arg(users.join(QStringLiteral(", ")));
+    else {
+        try {
+            if (!vm_.store_ || !vm_.store_->deleteRuleProfile(targetId)) why = QStringLiteral("The rule profile could not be deleted.");
+        } catch (const std::exception& e) {
+            why = QStringLiteral("The rule profile could not be deleted: %1").arg(QString::fromUtf8(e.what()));
+        }
     }
-    // this only guards the OPEN character, not every character kept on this computer (unlike mobile's full in-use scan) --
-    // a closed character that still names a deleted profile simply falls back to default rules (resolveEffectiveRules),
-    // the same safe degradation an incompatible or already-missing profile gets.
-    if (vm_.document_ && textMember(vm_.document_->entity(), "customRuleProfileId") == targetId) {
-        vm_.message_ = QStringLiteral("This character is using that rule profile. Change its rules first.");
-        vm_.refresh();
-        return;
-    }
-    try {
-        if (vm_.store_ && vm_.store_->deleteRuleProfile(targetId)) vm_.message_ = QStringLiteral("Rule profile deleted.");
-    } catch (const std::exception& e) {
-        vm_.message_ = QStringLiteral("The rule profile could not be deleted: %1").arg(QString::fromUtf8(e.what()));
-    }
+    vm_.message_ = why.isEmpty() ? QStringLiteral("Rule profile deleted.") : why;
     vm_.refresh();
+    return why;
 }
 
 void CharacterRules::selectRuleProfile(const QString& id) {
@@ -252,7 +249,7 @@ QVariantList CharacterRules::houseRuleCatalog() const {
         QVariantList options;
         for (const auto& o : def.options) {
             QVariantMap om;
-            om["value"] = QString::fromStdString(o.value);
+            om["id"] = QString::fromStdString(o.value);
             om["label"] = QString::fromStdString(o.label);
             options.push_back(om);
         }

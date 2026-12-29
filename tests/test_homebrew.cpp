@@ -1273,7 +1273,7 @@ TEST_CASE("the library lists what each ruleset's pack holds, and the person's ow
     CHECK(catalog.itemsFor("dnd5e-2014").size() == 108);   // the 95 verified, and the 13 the classes start with
     CHECK(catalog.itemsFor("dnd5e-2024").size() == 427);
     CHECK(catalog.monstersFor("dnd5e-2014").size() == 322);
-    CHECK(catalog.monstersFor("dnd5e-2024").empty());
+    CHECK(catalog.monstersFor("dnd5e-2024").size() == 330);
     CHECK(catalog.spellsFor("dnd5e-2014").size() == 319);
     CHECK(catalog.spellsFor("dnd5e-2024").size() == 339);
     CHECK(catalog.conditionsFor("dnd5e-2014").size() == 14);
@@ -1297,6 +1297,21 @@ TEST_CASE("the library lists what each ruleset's pack holds, and the person's ow
     CHECK_FALSE(catalog.isHomebrew("item", "dagger"));
     catalog.removeHomebrew("item", "hb_scale_coat");
     CHECK(catalog.itemsFor("dnd5e-2014").size() == 108);   // the 95 verified, and the 13 the classes start with
+}
+
+// A fight, a homebrew copy and an import name a monster by its id alone: it is found whichever edition it belongs to, the person's own first.
+TEST_CASE("a monster of either edition is found by its id", "[homebrew][library][editions]") {
+    ItemCatalog catalog = packCatalog();
+    for (const char* id : {"aboleth", "aboleth_2024"}) {
+        INFO(id);
+        const OrderedJson* found = catalog.findRecord("monster", id);
+        REQUIRE(found != nullptr);
+        CHECK(found->value("id", std::string()) == id);
+    }
+    CHECK(catalog.nameOf("monster", "goblin_warrior_2024") == "Goblin Warrior");
+    CHECK(catalog.findRecord("monster", "no_such_beast") == nullptr);
+    catalog.setHomebrew("monster", OrderedJson{{"id", "aboleth"}, {"name", "My Aboleth"}});
+    CHECK(catalog.nameOf("monster", "aboleth") == "My Aboleth");
 }
 
 #include "core/ruleset/dnd5e/rules/Leveling.h"
@@ -2006,4 +2021,23 @@ TEST_CASE("a name becomes an id the same way everywhere: lower case, one undersc
     CHECK(toId("...") == "");
     const OrderedJson item = simpleCustomItem("  Rope, hempen ", "", "", 1);
     CHECK(item.value("id", std::string()).rfind("hb_rope_hempen_", 0) == 0);
+}
+
+// found 2026-12-27: a builder compiles the draft that came with a pack as soon as the entry is opened
+TEST_CASE("something else in a draft's list of texts is left out, not thrown", "[homebrew][item-edit]") {
+    const auto background =
+        compileBackgroundFields(OrderedJson::parse(R"({"name":"Diver","skills":[7,"arcana"],"toolProfs":[{},"Flute"],"features":[]})"), "diver");
+    CHECK(background["features"][0]["description"] == "You are proficient in Arcana.");
+    CHECK(background["features"][1]["effects"][0]["value"] == OrderedJson::array({"Flute"}));
+
+    const auto item = compileItemFields(OrderedJson::parse(R"({"name":"Hook","category":"weapon","weaponProps":[7,"light"],
+                               "trait":{"effectKind":"unarmored_defense","unarmoredBase":"13","unarmoredAbilities":[7,"con"]}})"),
+                                        "hook");
+    CHECK(item["properties"].dump().find("light") != std::string::npos);
+    CHECK(item["features"][0]["effects"][0]["formulaAbilities"] == OrderedJson::array({"con"}));
+
+    const auto walker = compileItemFields(
+        OrderedJson::parse(R"({"name":"Boots","category":"wondrous","trait":{"effectKind":"movement_condition","moveCondTargets":[7,"prone"]}})"), "boots");
+    REQUIRE(walker["features"][0]["effects"].size() == 1);
+    CHECK(walker["features"][0]["effects"][0]["target"] == "prone");
 }

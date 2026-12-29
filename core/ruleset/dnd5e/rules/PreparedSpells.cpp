@@ -2,6 +2,7 @@
 #include "core/io/JsonMembers.h"
 
 #include "core/ruleset/dnd5e/rules/EffectPipeline.h"
+#include "core/ruleset/dnd5e/rules/Leveling.h"
 #include "core/ruleset/dnd5e/Dnd5eFacts.h"
 
 #include <algorithm>
@@ -59,9 +60,12 @@ std::vector<PreparedAllowance> preparedAllowances(const CharacterDocument& chara
             const int score = derived.abilityScores.is_object() && derived.abilityScores.contains(ability) && derived.abilityScores[ability].is_number()
                                   ? derived.abilityScores[ability].get<int>()
                                   : 10;
-            const bool half = dnd5e::preparesAsHalfCaster(classId);
-            if (half && level < 2) {
-                a.limit = 0;   // it does not cast before the second level
+            const auto records = catalog.classRecords("class", classId);   // an older version the character keeps, then the installed one
+            const bool half = dnd5e::preparesAsHalfCaster(classId) ||
+                              std::any_of(records.begin(), records.end(), [](const OrderedJson* r) { return textMember(*r, "spellcastingStyle") == "half"; });
+            const std::vector<int> slots = classSpellSlotsAtLevel(classId, level, &catalog);
+            if (half && std::none_of(slots.begin(), slots.end(), [](int n) { return n > 0; })) {
+                a.limit = 0;   // it does not cast yet (a Paladin before the second level)
             } else {
                 a.limit = std::max(1, abilityModifier(score) + (half ? level / 2 : level));
             }

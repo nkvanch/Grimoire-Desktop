@@ -9,8 +9,9 @@ import Grimoire
 // dependency something you picked needs is pulled in automatically and shown separately, never silently dropped;
 // anything referenced but not found locally is either externalized (official content every install already has) or
 // a warning (the export may be incomplete). Nothing is written until Export is pressed in the review step.
-C.Popup {
+WorkPopup {
     id: builderDialog
+    typed: JSON.stringify([name, author, description, selectedKeys])
     property var homebrew
     modal: true
     focus: true
@@ -34,7 +35,7 @@ C.Popup {
         }
         return refs
     }
-    readonly property var plan: builderDialog.homebrew ? builderDialog.homebrew.packagePlan(builderDialog.selectedRefs) : ({})
+    readonly property var plan: builderDialog.homebrew && reviewing ? builderDialog.homebrew.packagePlan(builderDialog.selectedRefs) : ({})
 
     function keyOf(row) { return row.type + ":" + row.id }
     function openDialog() {
@@ -44,6 +45,7 @@ C.Popup {
         const seeded = {}
         for (const row of homebrew.records) seeded[row.type + ":" + row.id] = true   // everything starts selected
         selectedKeys = seeded
+        workStarts()
         open()
     }
     function toggle(row) {
@@ -54,7 +56,7 @@ C.Popup {
     }
     function doExport(file) {
         const result = homebrew.exportSelectedPackage(file, builderDialog.selectedRefs, builderDialog.name, builderDialog.author, builderDialog.description)
-        if (result.ok) builderDialog.close()
+        if (result.ok) builderDialog.closeSaved()
     }
 
     background: Rectangle { color: Theme.surfaceHigh; radius: Theme.radius3xl; border.color: Theme.borderStrong; border.width: 1 }
@@ -80,6 +82,8 @@ C.Popup {
             spacing: Theme.space4
             Text { textFormat: Text.PlainText; text: "Choose what to export"; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold }
             Label { text: builderDialog.selectedRefs.length + " selected"; color: Theme.dim; font.pixelSize: Theme.fontBody }
+            LongList { id: records; all: builderDialog.homebrew ? builderDialog.homebrew.records : []; words: row => row.name + " " + row.typeLabel }
+            LongListSearch { list: records; what: "records"; Layout.fillWidth: true }
             C.ScrollView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -88,7 +92,7 @@ C.Popup {
                     width: parent.width
                     spacing: Theme.space1
                     Repeater {
-                        model: builderDialog.homebrew ? builderDialog.homebrew.records : []
+                        model: records.rows
                         delegate: Toggle {
                             id: recordRow
                             required property var modelData
@@ -98,7 +102,8 @@ C.Popup {
                             onToggled: builderDialog.toggle(recordRow.modelData)
                         }
                     }
-                    Label { visible: !builderDialog.homebrew || builderDialog.homebrew.records.length === 0; text: "No homebrew yet."; color: Theme.dim; font.pixelSize: Theme.fontBody }
+                    LongListMore { list: records }
+                    Label { visible: records.all.length === 0; text: "No homebrew yet."; color: Theme.dim; font.pixelSize: Theme.fontBody }
                 }
             }
             RowLayout {
@@ -128,8 +133,9 @@ C.Popup {
                           + (builderDialog.plan.dependencies ? builderDialog.plan.dependencies.length : 0) + " included automatically"
                     color: Theme.muted; font.pixelSize: Theme.fontBody
                 }
+                LongList { id: dependencies; all: builderDialog.plan.dependencies || [] }
                 Repeater {
-                    model: builderDialog.plan.dependencies || []
+                    model: dependencies.rows
                     delegate: Label {
                         required property var modelData
                         text: "🔗 " + modelData.name + " (included automatically)"
@@ -142,14 +148,17 @@ C.Popup {
                           + (builderDialog.plan.externalized || []).map(r => r.id).join(", ")
                     color: Theme.dim; font.pixelSize: Theme.fontLabel; wrapMode: Text.Wrap; Layout.fillWidth: true
                 }
+                LongListMore { list: dependencies }
+                LongList { id: warnings; all: builderDialog.plan.warnings || [] }
                 Repeater {
-                    model: builderDialog.plan.warnings || []
+                    model: warnings.rows
                     delegate: Label {
                         required property var modelData
                         text: modelData
                         color: Theme.red; font.pixelSize: Theme.fontLabel; wrapMode: Text.Wrap; Layout.fillWidth: true
                     }
                 }
+                LongListMore { list: warnings }
 
                 RowLayout {
                     Layout.fillWidth: true

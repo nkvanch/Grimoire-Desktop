@@ -168,6 +168,7 @@ RowLayout {
             }
             Label {
                 visible: list.count === 0
+                y: list.headerItem ? list.headerItem.y + list.headerItem.height - list.contentY + Theme.space3 : 0   // under the search and the folder buttons
                 width: parent.width
                 text: root.openFolder !== "" && root.kind === "" && search.text.trim() === "" ? "Nothing in this folder yet." : root.pages.pages.length === 0 ? "No pages yet." : "No such page here."
                 color: Theme.dim

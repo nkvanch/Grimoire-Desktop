@@ -60,6 +60,32 @@ Item {
             wrapMode: Text.Wrap
             Layout.fillWidth: true
         }
+        // tools, languages and picks the background gives now, for a character made before it did: taken or left out, never added by itself
+        Label {
+            objectName: "backgroundMisses"
+            visible: character.loaded && character.progression.backgroundMisses.length > 0
+            text: "Your background also gives: " + (character.loaded ? character.progression.backgroundMisses.join(", ") : "") + ". This character was made before the app gave them."
+            color: Theme.gold
+            font.pixelSize: Theme.fontBody
+            wrapMode: Text.Wrap
+            Layout.fillWidth: true
+        }
+        Row {
+            visible: character.loaded && character.progression.backgroundMisses.length > 0
+            spacing: Theme.space2
+            PushButton {
+                objectName: "takeBackgroundMisses"
+                text: "Add them"
+                implicitHeight: 26
+                onClicked: character.progression.answerBackgroundMisses(true)
+            }
+            PushButton {
+                objectName: "declineBackgroundMisses"
+                text: "No, thanks"
+                implicitHeight: 26
+                onClicked: character.progression.answerBackgroundMisses(false)
+            }
+        }
         // the table's own notes (reminder-only rules): told here, since the app resolves no attacks and counts no actions
         Repeater {
             model: character.loaded ? character.rules.tableReminders : []

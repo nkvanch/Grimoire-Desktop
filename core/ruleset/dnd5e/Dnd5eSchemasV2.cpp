@@ -154,12 +154,31 @@ const char* const kArmorType = R"({"id":"dnd5e.armor_type","rulesetId":"dnd5e","
     {"id":"dexCap","kind":"number","constraints":{"integer":true,"min":0,"max":10,"optional":true}},
     {"id":"needsArmorWord","kind":"boolean","constraints":{"optional":true}}]})";
 
+// An infusion, and an option added to lists a class picks from (rules/OptionLists.h reads them); the phone app's categories of the same names.
+const char* const kInfusion = R"({"id":"dnd5e.infusion","rulesetId":"dnd5e","version":1,"label":"Infusion","fields":[
+    {"id":"id","kind":"text"},
+    {"id":"name","kind":"text"},
+    {"id":"description","kind":"text","constraints":{"optional":true}},
+    {"id":"minLevel","kind":"number","constraints":{"integer":true,"min":1,"max":20,"optional":true}},
+    {"id":"feature","kind":"opaque","constraints":{"optional":true}},
+    {"id":"homebrewDraft","kind":"opaque","constraints":{"optional":true}},
+    {"id":"itemType","kind":"text","constraints":{"optional":true}}]})";
+
+const char* const kOption = R"({"id":"dnd5e.option","rulesetId":"dnd5e","version":1,"label":"Class option","fields":[
+    {"id":"id","kind":"text"},
+    {"id":"name","kind":"text"},
+    {"id":"description","kind":"text","constraints":{"optional":true}},
+    {"id":"minLevel","kind":"number","constraints":{"integer":true,"min":1,"max":20,"optional":true}},
+    {"id":"feature","kind":"opaque","constraints":{"optional":true}},
+    {"id":"homebrewDraft","kind":"opaque","constraints":{"optional":true}},
+    {"id":"lists","kind":"list","constraints":{"itemKind":"text"}}]})";
+
 } // namespace
 
 std::vector<SchemaDefinition> dnd5eV2Schemas() {
     std::vector<SchemaDefinition> out;
     for (const char* text : {kValueContract, kChoice, kRequirement, kHealth, kEquipmentEntry, kEquipmentPackage, kEquipmentAlternative, kEquipment, kCasting,
-                             kClass, kRace, kSkill, kTool, kLanguage, kWeaponType, kArmorType}) {
+                             kClass, kRace, kSkill, kTool, kLanguage, kWeaponType, kArmorType, kInfusion, kOption}) {
         auto parsed = SchemaDefinition::fromJson(parseJson(text));
         if (parsed) out.push_back(std::move(*parsed));
     }

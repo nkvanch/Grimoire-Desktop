@@ -41,10 +41,19 @@ public:
     explicit HomebrewViewModel(QObject* parent = nullptr);
     ~HomebrewViewModel() override;
 
-    QVariantList records() const { return records_; }
+    QVariantList records() const {
+        load();
+        return records_;
+    }
     QString filter() const { return filter_; }
-    QVariantMap counts() const { return counts_; }
-    int total() const { return total_; }
+    QVariantMap counts() const {
+        load();
+        return counts_;
+    }
+    int total() const {
+        load();
+        return total_;
+    }
     void setFilter(const QString& type);
     QString message() const { return message_; }
     QStringList problems() const { return problems_; }
@@ -105,6 +114,8 @@ public:
     Q_INVOKABLE QVariantMap test(const QString& type, const QVariantMap& draft, const QString& existingId, int level) const;
     // the classes a subclass can be made for: [{id, name}] from the packs and the library
     Q_INVOKABLE QVariantList parentClasses() const;
+    // the lists an option can be made for, each once: [{label: "<class or subclass>: <list>", ids: [the choices that offer it]}]
+    Q_INVOKABLE QVariantList optionLists() const;
     // named resources ("Ki", "Rage", ...) the given class's own progression grants, for a subclass feature's
     // spend-from/raise pickers (H06): [{id, label}], empty for an unknown classId
     Q_INVOKABLE QVariantList classResourceChoices(const QString& classId) const;
@@ -186,14 +197,18 @@ signals:
     void downloadChanged();
 
 private:
+    // the library changed: records_, counts_ and total_ are read again when something asks for them. Most view models never do (a page that only looks
+    // something up), and reading thousands of records takes a while.
     void reload();
+    void load() const;
     // the shared body of draftFor/draftFromOfficial: turns ANY compiled record's JSON into an editable draft,
     // regardless of which store it came from -- the per-type reconstruction never looks at where `j` was found
     QVariantMap draftFromCompiled(const QString& type, const grimoire::OrderedJson& j, const QString& id) const;
 
-    QVariantList records_;
-    QVariantMap counts_;
-    int total_ = 0;
+    mutable bool stale_ = true;
+    mutable QVariantList records_;
+    mutable QVariantMap counts_;
+    mutable int total_ = 0;
     QString filter_;
     QString message_;
     QStringList problems_;

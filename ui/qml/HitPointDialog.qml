@@ -43,7 +43,7 @@ C.Popup {
         Text {
             textFormat: Text.PlainText
             Layout.alignment: Qt.AlignHCenter
-            text: "HP: " + character.hp + " / " + character.maxHp + (character.tempHp > 0 ? "   (+" + character.tempHp + " temporary)" : "")
+            text: "HP: " + character.shownHp + " / " + character.shownMaxHp + (character.tempHp > 0 ? "   (+" + character.tempHp + " temporary)" : "")
             color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold
         }
         Label { visible: character.dying.length > 0; Layout.alignment: Qt.AlignHCenter; text: character.dying; color: Theme.red; font.pixelSize: Theme.fontBodyLarge }

@@ -16,6 +16,7 @@ QtObject {
     // prefilled (e.g. a subrace's parent species already chosen); the page passes it on, Main.qml wires it through to HomebrewPage
     // and routes its createdFor(type, id) back into receiveCreated below
     signal requestHomebrewCreate(string type, var prefill)
+    signal requestPackImport()   // a pack file, imported on the Homebrew page; refreshContent() runs when that is done or given up
     // id === "": the person discarded rather than saved, nothing to select
     // a ChoiceDialog mid-pick create-and-return trip (C20/C23): {kind, state} captured by the dialog's onCreateRequested,
     // consumed by receiveCreated the moment we're back -- null when no such trip is in progress
@@ -35,6 +36,7 @@ QtObject {
     readonly property var specValues: ({
         name: charName.trim().length > 0 ? charName.trim() : "New character", rulesetId: rulesetId, classId: classId, raceId: raceId,
         backgroundId: backgroundId, level: level, subclassId: offersSubclass ? subclassId : "", subraceId: subraceId, stats: scores,
+        ancestryId: ancestryId, speciesAbilities: speciesRaise.abilities, backgroundAbilities: backgroundRaise.abilities,
         ruleProfileId: ruleProfileId, scoreMethod: method, extraClasses: extraClasses, hpRolls: rollsHitPoints && rollsComplete ? hpRolls : []
     })
     // what each level gave, from the levels as the core takes them (the plan is empty while the character cannot yet be made)
@@ -64,22 +66,19 @@ QtObject {
             }
             return   // the choice no longer exists (resolved some other way while we were away) -- nothing to resume into
         }
-        if (type === "race") {
-            options = character.creation.creationOptions(rulesetId)
-            if (id.length > 0) pickRace(id)
-        } else if (type === "subrace") {
-            subraces = character.creation.subracesFor(raceId)
-            if (id.length > 0) subraceId = id
-        } else if (type === "class") {
-            options = character.creation.creationOptions(rulesetId)
-            if (id.length > 0) pickClass(id)
-        } else if (type === "subclass") {
-            subclasses = character.creation.subclassesFor(classId)
-            if (id.length > 0) subclassId = id
-        } else if (type === "background") {
-            options = character.creation.creationOptions(rulesetId)
-            if (id.length > 0) backgroundId = id
-        }
+        refreshContent()
+        if (id.length === 0) return
+        if (type === "race") pickRace(id)
+        else if (type === "subrace") subraceId = id
+        else if (type === "class") pickClass(id)
+        else if (type === "subclass") subclassId = id
+        else if (type === "background") backgroundId = id
+    }
+    // what there is to pick from, read again after the library changed; what was picked stays
+    function refreshContent() {
+        options = character.creation.creationOptions(rulesetId)
+        subraces = raceId.length > 0 ? character.creation.subracesFor(raceId) : []
+        subclasses = classId.length > 0 ? character.creation.subclassesFor(classId) : []
     }
 
     readonly property var abilities: Rulesets.abilities(rulesetId)
@@ -125,6 +124,28 @@ QtObject {
     property string subclassId: ""
     property var subclasses: []
     property string backgroundId: ""
+    // what the species (with its subrace) and the background ask the player to pick, from core, and what was picked; another species, subrace or
+    // background asks anew
+    readonly property var noRaise: ({ way: 0, abilities: [] })
+    readonly property var speciesAsks: (options, character.creation.speciesAsks(raceId, subraceId))
+    readonly property var backgroundAsks: (options, character.creation.backgroundAsks(backgroundId))
+    property string ancestryId: ""
+    property var speciesRaise: noRaise
+    property var backgroundRaise: noRaise
+    function forgetSpeciesPicks() { ancestryId = ""; speciesRaise = noRaise }
+    onRaceIdChanged: forgetSpeciesPicks()
+    onSubraceIdChanged: forgetSpeciesPicks()
+    onBackgroundIdChanged: backgroundRaise = noRaise
+    function raiseDone(asked, answer) { return !asked || answer.abilities.length === asked.ways[answer.way].length }
+    readonly property bool speciesDone: raceId.length > 0 && (!speciesAsks.ancestry || ancestryId.length > 0) && raiseDone(speciesAsks.raises, speciesRaise)
+    readonly property bool backgroundDone: backgroundId.length > 0 && raiseDone(backgroundAsks.raises, backgroundRaise)
+    // what a step still asks before the character can be made; empty when nothing
+    function stillAsked(id) {
+        if (id === "species" && raceId.length > 0 && !speciesDone)
+            return "Finish the choices of your " + speciesWord.toLowerCase() + ": " + (speciesAsks.ancestry && ancestryId.length === 0 ? speciesAsks.ancestry.prompt : speciesAsks.raises.prompt)
+        if (id === "background" && backgroundId.length > 0 && !backgroundDone) return "Finish the choices of your background: " + backgroundAsks.raises.prompt
+        return ""
+    }
     property int level: 1
     property string method: "standard"
     // the table's own rules: the saved house rules the character may be built under (none: as written), and the point buy they allow
@@ -156,6 +177,22 @@ QtObject {
     property var abilityFilter: []              // species: abilities it raises
     property bool subracesOnly: false           // species
     property bool darkvisionOnly: false         // species
+    property string sizeFilter: ""              // species
+    property var movementFilter: []             // species: "fly" | "swim" | "climb" | "burrow"
+    property var givesFilter: []                // species: "resistances" | "proficiencies" | "spells"
+    property var armorFilter: []                // class: armor it may wear
+    property var weaponFilter: []               // class: weapons it may use
+    property var toolFilter: []                 // background: tools it trains
+    property var raisesFilter: []               // background: abilities it raises (2024)
+    property var addsFilter: []                 // subclass: what it adds (Dnd5e's subclassAdditions)
+    // the subraces under the species list are narrowed by filters of their own
+    property string subraceSource: ""
+    property var subraceTraits: []
+    readonly property var shownSubraces: subraces.filter(s => s.id === subraceId || (fromSource(subraceSource, s) && anyOf(subraceTraits, s.gives)))
+    readonly property var traitWords: ({ asi: "Ability scores", movement: "Movement", senses: "Senses", defensive: "Defenses", proficiency: "Proficiencies",
+        spellcasting: "Spells", size_override: "Size" })
+    readonly property var addWords: ({ spellcasting: "Spellcasting", expands_spell_list: "Wider spell list", armor_prof: "Armor", weapon_prof: "Weapons",
+        skill_prof: "Skills", tool_prof: "Tools" })
     property string casterFilter: ""            // class: Full Caster | Half Caster | Martial
     property int dieFilter: 0                   // class: 6 | 8 | 10 | 12
     property var saveFilter: []                 // class: saving throws
@@ -184,12 +221,12 @@ QtObject {
         && abilities.some(a => character.creation.pointBuyStep(scores, a, 1, ruleProfileId, rulesetId)[a] !== scores[a])
     readonly property bool scoresValid: method === "roll" ? (rolled.length === 6 && character.creation.rollSetValid(scores, rolled)) : pointBuyState.valid && !pointsUnspent
     // everything that goes into the character, as one key: when it changes the draft is no longer this character
-    readonly property string specKey: JSON.stringify([rulesetId, ruleProfileId, raceId, subraceId, classId, offersSubclass ? subclassId : "", level, backgroundId, scores, extraClasses, hpRolls])
+    readonly property string specKey: JSON.stringify([rulesetId, ruleProfileId, raceId, subraceId, ancestryId, speciesRaise, backgroundRaise, classId, offersSubclass ? subclassId : "", level, backgroundId, scores, extraClasses, hpRolls])
     // the same without the scores: a change to the scores alone keeps the draft and what was chosen on it (found 2026-11-19: changing a score
     // threw the skill and proficiency picks away)
     // a function, not a binding: the change handler below runs before a second binding on the same properties is brought up to date, and would read
     // the old value (a class change then looked like a change to the scores alone)
-    function identityKey() { return JSON.stringify([rulesetId, ruleProfileId, raceId, subraceId, classId, offersSubclass ? subclassId : "", level, backgroundId, extraClasses, hpRolls]) }
+    function identityKey() { return JSON.stringify([rulesetId, ruleProfileId, raceId, subraceId, ancestryId, speciesRaise, backgroundRaise, classId, offersSubclass ? subclassId : "", level, backgroundId, extraClasses, hpRolls]) }
     property string draftIdentityKey: ""
     property var draftScores: ({})   // the scores the draft has now
 
@@ -199,28 +236,35 @@ QtObject {
         for (const w of wanted) if ((have || []).indexOf(w) >= 0) return true
         return false
     }
-    function passes(o) {
+    function fromSource(wanted, o) {
         const src = o.source || ""
-        if (sourceFilter === "SRD" && src.indexOf("SRD ") !== 0) return false
-        if (sourceFilter !== "SRD" && sourceFilter.length > 0 && src !== sourceFilter) return false
+        return wanted.length === 0 || (wanted === "SRD" ? src.indexOf("SRD ") === 0 : src === wanted)
+    }
+    function passes(o) {
+        if (!fromSource(sourceFilter, o)) return false
         if (stepId === "species") {
             if (!anyOf(abilityFilter, o.bonusAbilities)) return false
             if (subracesOnly && !o.hasSubraces) return false
-            if (darkvisionOnly && !(o.traits || []).some(t => t.toLowerCase().indexOf("darkvision") >= 0)) return false
+            if (darkvisionOnly && !o.darkvision) return false
+            if (sizeFilter.length > 0 && o.size !== sizeFilter) return false
+            if (!anyOf(movementFilter, o.movement) || !anyOf(givesFilter, o.gives)) return false
         } else if (stepId === "class") {
             if (casterFilter.length > 0 && o.casterType !== casterFilter) return false
             if (dieFilter > 0 && o.hitDie !== dieFilter) return false
-            if (!anyOf(saveFilter, o.saves)) return false
+            if (!anyOf(saveFilter, o.saves) || !anyOf(armorFilter, o.armor) || !anyOf(weaponFilter, o.weapons)) return false
         } else if (stepId === "background") {
-            if (!anyOf(skillFilter, o.skills)) return false
+            if (!anyOf(skillFilter, o.skills) || !anyOf(toolFilter, o.tools) || !anyOf(raisesFilter, o.bonusAbilities)) return false
+        } else if (stepId === "subclass") {
+            if (!anyOf(addsFilter, o.adds)) return false
         }
         return true
     }
     readonly property int activeFilterCount: {
         let n = sourceFilter.length > 0 ? 1 : 0
-        if (stepId === "species") n += abilityFilter.length + (subracesOnly ? 1 : 0) + (darkvisionOnly ? 1 : 0)
-        else if (stepId === "class") n += (casterFilter.length > 0 ? 1 : 0) + (dieFilter > 0 ? 1 : 0) + saveFilter.length
-        else if (stepId === "background") n += skillFilter.length
+        if (stepId === "species") n += abilityFilter.length + (subracesOnly ? 1 : 0) + (darkvisionOnly ? 1 : 0) + (sizeFilter.length > 0 ? 1 : 0) + movementFilter.length + givesFilter.length
+        else if (stepId === "class") n += (casterFilter.length > 0 ? 1 : 0) + (dieFilter > 0 ? 1 : 0) + saveFilter.length + armorFilter.length + weaponFilter.length
+        else if (stepId === "background") n += skillFilter.length + toolFilter.length + raisesFilter.length
+        else if (stepId === "subclass") n += addsFilter.length
         return n
     }
     function clearFilters() {
@@ -232,6 +276,14 @@ QtObject {
         dieFilter = 0
         saveFilter = []
         skillFilter = []
+        sizeFilter = ""
+        movementFilter = []
+        givesFilter = []
+        armorFilter = []
+        weaponFilter = []
+        toolFilter = []
+        raisesFilter = []
+        addsFilter = []
     }
     function toggled(list, id) {
         const next = list.slice()
@@ -244,6 +296,16 @@ QtObject {
     readonly property var allSkills: {
         const seen = {}
         for (const b of options.backgrounds) for (const k of (b.skills || [])) seen[k] = true
+        return Object.keys(seen).sort().map(k => ({ id: k, label: Rulesets.skillLabel(k) }))
+    }
+    function capitalized(id) {
+        const text = String(id).replace(/_/g, " ")
+        return text.charAt(0).toUpperCase() + text.slice(1)
+    }
+    // what the options of a list have of a kind, each once, for a filter that offers only what is there
+    function valuesOf(list, key) {
+        const seen = {}
+        for (const o of list) for (const v of [].concat(o[key] || [])) seen[v] = true
         return Object.keys(seen).sort()
     }
     readonly property var allDice: {
@@ -271,9 +333,14 @@ QtObject {
     function groupTotal(group) { return progress[group] ? progress[group].total : 0 }
     function groupDone(group) { return progress[group] ? progress[group].done : 0 }
 
-    readonly property bool baseDone: raceId.length > 0 && classId.length > 0 && backgroundId.length > 0 && scoresValid
+    readonly property bool baseDone: speciesDone && classId.length > 0 && backgroundDone && scoresValid
     readonly property bool ready: charName.trim().length > 0 && baseDone
     readonly property bool hasDraft: character.drafting
+    // the scores with everything the character already has on top of them: what the species and the background raise, and what was chosen on the draft
+    readonly property var totalScores: {
+        if (hasDraft) { const out = {}; for (const a of character.abilities) out[a.abbr.toLowerCase()] = a.score; return out }
+        return baseDone ? character.creation.scoresWithOrigin(specValues) : scores
+    }
     // the steps as shown: a group with nothing to decide is left out once the draft is there to say so -- except
     // equipment, always offered (an extra item is a standing table allowance, not a required pick), and spells, kept whenever
     // the character can cast at all (an extra spell needs somewhere to put it). Feats are offered when the table gives a free feat
@@ -314,13 +381,13 @@ QtObject {
     readonly property int hpEstimate: {
         if (levelPlan.length > 0) { let total = 0; for (const row of levelPlan) total += row.hitPoints; return total }
         if (!chosenClass || chosenClass.hitDie <= 0) return 0
-        return character.creation.hitPointEstimate(chosenClass.hitDie, level, scores.con, ruleProfileId, rulesetId)
+        return character.creation.hitPointEstimate(chosenClass.hitDie, level, totalScores.con, ruleProfileId, rulesetId)
     }
 
     function summaryOf(id) {
         switch (id) {
         case "basics": return charName.trim().length > 0 ? charName.trim() : "Not named yet"
-        case "species": return raceId.length > 0 ? nameIn(options.species, raceId) + (subraceId.length > 0 ? " (" + nameIn(subraces, subraceId) + ")" : "") : "Not chosen"
+        case "species": return stillAsked(id).length > 0 ? nameIn(options.species, raceId) + ", still to choose" : raceId.length > 0 ? nameIn(options.species, raceId) + (subraceId.length > 0 ? " (" + nameIn(subraces, subraceId) + ")" : "") : "Not chosen"
         case "class": {
             if (classId.length === 0) return "Not chosen"
             let text = nameIn(options.classes, classId) + ", level " + level
@@ -329,7 +396,7 @@ QtObject {
         }
         case "levels": return totalLevels + " levels, " + (rollsHitPoints && !rollsComplete ? "hit points not rolled yet" : "about " + hpEstimate + " hit points")
         case "subclass": return subclassId.length > 0 ? nameIn(subclasses, subclassId) : "Choose later"
-        case "background": return backgroundId.length > 0 ? nameIn(options.backgrounds, backgroundId) : "Not chosen"
+        case "background": return stillAsked(id).length > 0 ? nameIn(options.backgrounds, backgroundId) + ", still to choose" : backgroundId.length > 0 ? nameIn(options.backgrounds, backgroundId) : "Not chosen"
         case "scores": return method === "pointbuy" ? pointsSpent + " of " + pointBuy.budget + " points" : method === "standard" ? "Standard array" : method === "roll" ? (rolled.length === 6 ? "Rolled" : "Not rolled yet") : "Set by hand"
         case "mastery": return character.play.weaponMastery.mastered.length + " of " + character.play.weaponMastery.capacity + " chosen"
         }
@@ -344,11 +411,11 @@ QtObject {
     function completeOf(id) {
         switch (id) {
         case "basics": return charName.trim().length > 0
-        case "species": return raceId.length > 0
+        case "species": return speciesDone
         case "class": return classId.length > 0
         case "subclass": return subclassId.length > 0
         case "levels": return !rollsHitPoints || rollsComplete
-        case "background": return backgroundId.length > 0
+        case "background": return backgroundDone
         case "scores": return scoresValid
         case "mastery": return character.play.weaponMastery.mastered.length >= character.play.weaponMastery.capacity
         }
@@ -361,7 +428,7 @@ QtObject {
     // the builder's own state, as it is kept in the file beside the draft document
     readonly property string stateJson: JSON.stringify({
         name: charName, rulesetId: rulesetId, ruleProfileId: ruleProfileId, raceId: raceId, subraceId: subraceId, classId: classId, subclassId: subclassId,
-        level: level, backgroundId: backgroundId, method: method, scores: scores, rolled: rolled, rollOrder: rollOrder, scoreMemory: scoreMemory, extraClasses: extraClasses, hpRolls: hpRolls, stepId: stepId,
+        ancestryId: ancestryId, speciesRaise: speciesRaise, backgroundRaise: backgroundRaise, level: level, backgroundId: backgroundId, method: method, scores: scores, rolled: rolled, rollOrder: rollOrder, scoreMemory: scoreMemory, extraClasses: extraClasses, hpRolls: hpRolls, stepId: stepId,
         campaignId: campaignId, newCampaignMode: newCampaignMode, newCampaignName: newCampaignName
     })
     readonly property bool touched: charName.trim().length > 0 || specKey !== pristineKey || hasDraft
@@ -389,6 +456,9 @@ QtObject {
         subclassId = st.subclassId || ""
         level = st.level || 1
         backgroundId = st.backgroundId || ""
+        ancestryId = st.ancestryId || ""
+        speciesRaise = st.speciesRaise || noRaise
+        backgroundRaise = st.backgroundRaise || noRaise
         method = st.method || "standard"
         scores = st.scores || scores
         rolled = st.rolled || []
@@ -477,6 +547,7 @@ QtObject {
     // the skills and tools added by hand go with a draft that is started again; the page says so instead of letting them vanish
     property bool extrasCleared: false
     onSpecKeyChanged: {
+        error = ""   // it was about the character as it was
         if (!character.drafting) return
         if (identityKey() === draftIdentityKey) {
             // only the scores: the draft takes them once they are a finished set (a point buy half spent waits), and keeps its picks
@@ -501,7 +572,8 @@ QtObject {
             if (s.id === id) {
                 if (!ensureDraft()) {
                     // what is still missing before there is a character to decide for
-                    stepId = raceId.length === 0 ? "species" : classId.length === 0 ? "class" : backgroundId.length === 0 ? "background" : "scores"
+                    stepId = !speciesDone ? "species" : classId.length === 0 ? "class" : !backgroundDone ? "background" : "scores"
+                    if (stillAsked(stepId).length > 0) error = stillAsked(stepId)
                     return
                 }
                 break
@@ -509,7 +581,10 @@ QtObject {
         }
         stepId = id
     }
-    function next() { if (stepIndex < steps.length - 1) goTo(steps[stepIndex + 1].id) }
+    function next() {
+        error = stillAsked(stepId)
+        if (error.length === 0 && stepIndex < steps.length - 1) goTo(steps[stepIndex + 1].id)
+    }
     function back() { if (stepIndex > 0) goTo(steps[stepIndex - 1].id) }
 
     function start() {
@@ -555,6 +630,8 @@ QtObject {
     function pickRace(id) {
         raceId = id
         subraceId = ""
+        subraceSource = ""
+        subraceTraits = []
         subraces = character.creation.subracesFor(id)
     }
     function pickClass(id) {

@@ -71,6 +71,7 @@ add_library(grimoire_dnd5e STATIC
     ruleset/dnd5e/content/Items.cpp
     ruleset/dnd5e/homebrew/BuiltInCategories.cpp
     ruleset/dnd5e/homebrew/Homebrew.cpp
+    ruleset/dnd5e/homebrew/ItemEdit.cpp
     ruleset/dnd5e/homebrew/Preview.cpp
     ruleset/dnd5e/live/Campaign.cpp
     ruleset/dnd5e/live/CampaignMarkdown.cpp
@@ -111,11 +112,16 @@ add_library(grimoire_dnd5e STATIC
     ruleset/dnd5e/rules/HeroicInspiration.cpp
     ruleset/dnd5e/rules/HitPointPlaceholder.cpp
     ruleset/dnd5e/rules/Hitpoints.cpp
+    ruleset/dnd5e/rules/Infusions.cpp
     ruleset/dnd5e/rules/ItemCustomize.cpp
     ruleset/dnd5e/rules/Leveling.cpp
     ruleset/dnd5e/rules/Marks.cpp
     ruleset/dnd5e/rules/Monster.cpp
     ruleset/dnd5e/rules/MulticlassRules.cpp
+    ruleset/dnd5e/rules/AbilityBonuses.cpp
+    ruleset/dnd5e/rules/OriginPicks.cpp
+    ruleset/dnd5e/rules/BrowseFacts.cpp
+    ruleset/dnd5e/rules/OptionLists.cpp
     ruleset/dnd5e/rules/Overrides.cpp
     ruleset/dnd5e/rules/PointBuy.cpp
     ruleset/dnd5e/rules/Portrait.cpp
@@ -136,6 +142,7 @@ add_library(grimoire_dnd5e STATIC
     ruleset/dnd5e/rules/Summons.cpp
     ruleset/dnd5e/rules/Transformation.cpp
     ruleset/dnd5e/rules/WeaponMastery.cpp
+    ruleset/dnd5e/rules/ToolsAndLanguages.cpp
     ruleset/dnd5e/rules/WildShape.cpp
 )
 target_link_libraries(grimoire_dnd5e PUBLIC grimoire_mechanics PRIVATE monocypher)

@@ -5,8 +5,9 @@ import Grimoire
 
 // A prepared fight (D6; the phone's encounter builder): a name, notes, and monsters from the library with how many of each. Kept with the campaign and
 // run in the tracker like any saved fight; editing one rebuilds it from this list.
-C.Popup {
+WorkPopup {
     id: dialog
+    typed: JSON.stringify([nameField.text, notesField.text, chosen, waves])
     modal: true
     focus: true
     anchors.centerIn: C.Overlay.overlay
@@ -21,13 +22,13 @@ C.Popup {
     property string notes: ""
     property var chosen: []                // [{monsterId, name, count, installed, wave}]
     property var waves: []                 // [{id, name, trigger, round, note}]: reinforcements, in the fight only when the DM deploys them
-    property var results: []
+    readonly property var results: visible ? campaigns.findMonsters(searchField.text, editions.value) : []
     property string error: ""
 
     function openNew(campaign) {
         campaignId = campaign; encounterId = ""; fightName = ""; notes = ""; chosen = []; waves = []; error = ""
         nameField.text = ""; notesField.text = ""; searchField.text = ""
-        results = campaigns.findMonsters("")
+        workStarts()
         open()
     }
     function openEdit(campaign, encounter, name, fightNotes) {
@@ -35,7 +36,7 @@ C.Popup {
         chosen = campaigns.encounterMonsters(campaign, encounter)
         waves = campaigns.encounterWaves(campaign, encounter)
         nameField.text = name; notesField.text = fightNotes; searchField.text = ""
-        results = campaigns.findMonsters("")
+        workStarts()
         open()
     }
     function add(m) {
@@ -80,7 +81,7 @@ C.Popup {
             const why = campaigns.updatePreparedEncounter(campaignId, encounterId, nameField.text, notesField.text, rows, waves)
             if (why.length > 0) { error = why; return }
         }
-        close()
+        closeSaved()
     }
 
     component Field: FieldInput {
@@ -116,29 +117,35 @@ C.Popup {
                 Label { visible: dialog.chosen.length === 0; text: "None yet: add some from the library below."; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge }
                 Repeater {
                     model: dialog.chosen
-                    delegate: RowLayout {
+                    delegate: ColumnLayout {
+                        id: row
                         required property var modelData
                         required property int index
                         Layout.fillWidth: true
-                        spacing: Theme.space4
-                        Text { Layout.fillWidth: true; text: modelData.name; textFormat: Text.PlainText; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; elide: Text.ElideRight }
-                        Rectangle {
-                            visible: !modelData.installed
-                            width: missingText.implicitWidth + 14; height: 22; radius: Theme.radiusMd; color: "transparent"; border.color: Theme.red
-                            Text { textFormat: Text.PlainText; id: missingText; anchors.centerIn: parent; text: "Not installed"; color: Theme.red; font.pixelSize: Theme.fontLabel }
+                        spacing: Theme.space2
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.space4
+                            Text { Layout.fillWidth: true; text: row.modelData.name; textFormat: Text.PlainText; color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; elide: Text.ElideRight }
+                            Rectangle {
+                                visible: !row.modelData.installed
+                                width: missingText.implicitWidth + 14; height: 22; radius: Theme.radiusMd; color: "transparent"; border.color: Theme.red
+                                Text { textFormat: Text.PlainText; id: missingText; anchors.centerIn: parent; text: "Not installed"; color: Theme.red; font.pixelSize: Theme.fontLabel }
+                            }
+                            PushButton { objectName: "fightCountMinus"; text: "−"; implicitHeight: 28; implicitWidth: 32; onClicked: dialog.setCount(row.index, row.modelData.count - 1) }
+                            Text { textFormat: Text.PlainText; objectName: "fightCount"; text: String(row.modelData.count); color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; Layout.preferredWidth: 24; horizontalAlignment: Text.AlignHCenter }
+                            PushButton { objectName: "fightCountPlus"; text: "+"; implicitHeight: 28; implicitWidth: 32; onClicked: dialog.setCount(row.index, row.modelData.count + 1) }
+                            PushButton { objectName: "fightRemove"; text: "Remove"; implicitHeight: 28; onClicked: { const n = dialog.chosen.slice(); n.splice(row.index, 1); dialog.chosen = n } }
                         }
+                        // on a line of its own: the names of the waves would push the buttons off the side
                         Chips {
                             objectName: "fightWave"
                             visible: dialog.waves.length > 0
                             label: "Comes in with"
                             options: [{ id: "", label: "The start" }].concat(dialog.waves.map(w => ({ id: w.id, label: w.name })))
-                            value: modelData.wave || ""
-                            onPicked: id => dialog.setWave(index, id)
+                            value: row.modelData.wave || ""
+                            onPicked: id => dialog.setWave(row.index, id)
                         }
-                        PushButton { objectName: "fightCountMinus"; text: "−"; implicitHeight: 28; implicitWidth: 32; onClicked: dialog.setCount(index, modelData.count - 1) }
-                        Text { textFormat: Text.PlainText; objectName: "fightCount"; text: String(modelData.count); color: Theme.text; font.family: Theme.fontUi; font.pixelSize: Theme.fontEmphasis; Layout.preferredWidth: 24; horizontalAlignment: Text.AlignHCenter }
-                        PushButton { objectName: "fightCountPlus"; text: "+"; implicitHeight: 28; implicitWidth: 32; onClicked: dialog.setCount(index, modelData.count + 1) }
-                        PushButton { text: "Remove"; implicitHeight: 28; onClicked: { const n = dialog.chosen.slice(); n.splice(index, 1); dialog.chosen = n } }
                     }
                 }
 
@@ -152,7 +159,7 @@ C.Popup {
                         readonly property var wave: dialog.waves[index] || ({ id: "", name: "", trigger: "manual", round: 0, note: "" })
                         Layout.fillWidth: true
                         spacing: Theme.space4
-                        Field { objectName: "waveName"; Layout.preferredWidth: 170; text: waveEdit.wave.name; placeholderText: "Name"; onTextEdited: dialog.setWaveField(waveEdit.index, "name", text) }
+                        Field { objectName: "waveName"; Layout.fillWidth: true; Layout.preferredWidth: 170; Layout.maximumWidth: 170; text: waveEdit.wave.name; placeholderText: "Name"; onTextEdited: dialog.setWaveField(waveEdit.index, "name", text) }
                         Chips {
                             objectName: "waveTrigger"
                             label: "When"
@@ -171,13 +178,15 @@ C.Popup {
                         }
                         Field { objectName: "waveNote"; Layout.fillWidth: true; visible: waveEdit.wave.trigger === "descriptive"; text: waveEdit.wave.note; placeholderText: "e.g. when the alarm bell rings"; onTextEdited: dialog.setWaveField(waveEdit.index, "note", text) }
                         Item { Layout.fillWidth: waveEdit.wave.trigger !== "descriptive" }
-                        PushButton { text: "Remove"; implicitHeight: 28; onClicked: dialog.removeWave(waveEdit.index) }
+                        PushButton { objectName: "waveRemove"; text: "Remove"; implicitHeight: 28; onClicked: dialog.removeWave(waveEdit.index) }
                     }
                 }
                 PushButton { objectName: "fightAddWave"; text: "Add a reinforcement wave"; implicitHeight: 28; onClicked: dialog.addWave() }
 
                 SectionTitle { text: "The library"; Layout.topMargin: Theme.space3 }
-                Field { id: searchField; objectName: "fightSearch"; Layout.fillWidth: true; placeholderText: "Search monsters by name"; onTextChanged: dialog.results = dialog.campaigns.findMonsters(text) }
+                MonsterEditions { id: editions; rulesetId: (dialog.campaigns && dialog.campaigns.selected.rules || {}).rulesetId || "" }
+                Field { id: searchField; objectName: "fightSearch"; Layout.fillWidth: true; placeholderText: "Search monsters by name" }
+                Label { objectName: "noMonsters"; visible: dialog.results.length === 0; text: "No monsters found: search for another name, or pick the other edition."; color: Theme.muted; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; Layout.fillWidth: true }
                 ListView {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Math.max(170, form.availableHeight - y)   // the rest of the dialog; the form scrolls once that is too little

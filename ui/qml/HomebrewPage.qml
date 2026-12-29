@@ -62,6 +62,23 @@ Item {
     // library hub the way an ordinary "Save to homebrew" does
     property var returnRequest: null   // {type, where} -- null when authoring for this page's own hub, not for another page; `where` says what it returns to
     signal createdFor(string type, string id)   // id is "" when the person discarded rather than saved
+    // the same for a pack asked for by the character builder: it goes back there when the import is done or given up. A file that cannot
+    // be read leaves the person here with the reason; leaving the page ends the promise.
+    property bool importReturns: false
+    signal importEnded()
+    function importAndReturn() {
+        askFirst(() => {
+            importReturns = true
+            importDialog.open()
+        })
+    }
+    function endImport() {
+        if (!importReturns) return
+        importReturns = false
+        importEnded()
+    }
+    onReviewingChanged: if (!reviewing) endImport()
+    onVisibleChanged: if (!visible) importReturns = false
     // a pack file read and shown for review: nothing is saved until it is confirmed (see HomebrewViewModel::reviewPackage)
     readonly property var review: homebrew.importReview
     readonly property bool reviewing: !!review.open
@@ -95,7 +112,10 @@ Item {
         preview = editing ? homebrew.preview(editType, draft, editId) : ({ errors: [], warnings: [], effects: [] })
     }
     Timer { id: previewTimer; interval: 200; onTriggered: page.recomputePreview() }
-    readonly property string kindLabel: ({ feat: "feat", feature: "feature", spell: "spell", item: "item", "class": "class", subclass: "subclass", race: "species", background: "background", condition: "condition", spellList: "spell list", monster: "monster", subrace: "subrace" })[editType] || editType
+    readonly property string kindLabel: ({ feat: "feat", feature: "feature", spell: "spell", item: "item", "class": "class", subclass: "subclass", race: "species", background: "background", condition: "condition", spellList: "spell list", monster: "monster", subrace: "subrace", "dnd5e.infusion": "infusion", "dnd5e.option": "class option" })[editType] || editType
+
+    // an infusion, or an option for a class's list
+    readonly property bool ownOption: editType === "dnd5e.infusion" || editType === "dnd5e.option"
 
     // looks a spell up for a spell grant, in the ruleset the thing is for
     function spellSearch(query, wanted) { return homebrew.findSpells(query, page.draft.rulesetId || "", wanted) }
@@ -138,6 +158,9 @@ Item {
         askFirst(() => {
             open(type, "")
             if (prefill) draft = Object.assign({}, draft, prefill)
+            // made for one choice (its id): offered wherever that choice's list is
+            const asked = prefill && prefill.lists ? homebrew.optionLists().find(l => l.ids.indexOf(prefill.lists[0]) >= 0) : null
+            if (asked) draft = Object.assign({}, draft, { lists: asked.ids })
             returnRequest = { type: type, where: where || "the character builder" }
         })
     }
@@ -190,20 +213,14 @@ Item {
         else current.push(id)
         setField(key, current)
     }
-    // a subrace's traits: changing them replaces the mechanics a record imported from the phone app carried
-    function setSubraceTraits(next) {
-        const d = Object.assign({}, draft)
-        d.traits = next
-        d.keepOriginalMechanics = false
-        draft = d
-    }
     function setAbi(ability, value) {
         const d = Object.assign({}, draft)
         d.abiBonuses = Object.assign({}, draft.abiBonuses || {})
         d.abiBonuses[ability] = value
-        d.keepOriginalMechanics = false
         draft = d
     }
+    // a species, subrace or background from a pack holds more than the form shows
+    function keptNote(names) { return (names || []).length > 0 ? "Kept as they are: " + names.join(", ") + "." : "" }
     // a monster's traits and hit dice
     function setMonsterTraits(next) {
         const d = Object.assign({}, draft)
@@ -246,7 +263,7 @@ Item {
     // ── the live preview: the draft on a throwaway character of the chosen level ─────────────────────────────────────────
     property var testResult: ({ ok: false, rows: [], notes: [], errors: [], warnings: [] })
     property int testLevel: 1
-    readonly property bool testable: editing && editType !== "spell" && editType !== "spellList"
+    readonly property bool testable: editing && editType !== "spell" && editType !== "spellList" && editType !== "dnd5e.infusion"
     // a subclass starts at the first level it has features for; everything else at 1
     function firstTestLevel() {
         if (editType !== "subclass") return 1
@@ -308,6 +325,7 @@ Item {
         else if (editType === "subrace") s.push({ label: "Species", item: builder.srParent }, { label: "Scores", item: builder.srScores }, { label: "Traits", item: builder.srTraits }, { label: "Player choices", item: builder.srChoices })
         else if (editType === "monster") s.push({ label: "Stat block", item: builder.monStats }, { label: "Defenses", item: builder.monDefenses }, { label: "Traits and abilities", item: builder.monTraits })
         else if (editType === "spellList") s.push({ label: "About", item: builder.slAbout }, { label: "Spells", item: builder.slSpells })
+        else if (ownOption) s.push({ label: editType === "dnd5e.infusion" ? "Details" : "Its list", item: builder.optOffered }, { label: "Effect", item: builder.optEffect })
         else if (editType === "condition") s.push({ label: "Description", item: builder.condDescription }, { label: "Effects", item: builder.condEffects })
         else if (editType === "background") s.push({ label: "Proficiencies", item: builder.bgSkills }, { label: "Features", item: builder.bgFeatures }, { label: "Player choices", item: builder.bgChoices })
         return s.filter(x => x.item && page.appliesTo(x.item))
@@ -387,6 +405,11 @@ Item {
             break
         case "condition":
             if (has(/effect|feature|resource|grant|trait/)) return builder.condEffects
+            break
+        case "dnd5e.infusion":
+        case "dnd5e.option":
+            if (/list|minimum level/i.test(message)) return builder.optOffered
+            if (/limited-use|use counter/i.test(message)) return builder.optEffect
             break
         case "background":
             if (has(/skill|tool|language|proficien/)) return builder.bgSkills
@@ -487,9 +510,18 @@ Item {
 
     FileDialog {
         id: importDialog
+        objectName: "importPackDialog"
         title: "Import homebrew from the phone app"
         nameFilters: ["Grimoire pack (*.grimoire-pack *.json)", "All files (*)"]
         onAccepted: homebrew.reviewPackage(selectedFile)
+        onRejected: page.endImport()
+    }
+    ImportMonstersDialog {
+        id: importMonstersDialog
+        onDone: ids => {
+            if (ids.length === 1) page.startEdit("monster", ids[0])   // one opens in the builder, to be looked over and changed
+            else page.notice = "Added " + ids.length + " monsters."
+        }
     }
     PackageBuilderDialog { id: packageBuilder; objectName: "packageBuilder"; homebrew: homebrew }
     CategoryDialog { id: categoryDialog; homebrew: homebrew; onDefined: id => page.notice = "Defined the category " + id + "." }
@@ -507,18 +539,21 @@ Item {
             { t: "subclass", i: "\ud83c\udfad", l: "Subclass", d: "A specialisation a class picks at a set level." },
             { t: "background", i: "\ud83d\udcdc", l: "Background", d: "Skills, tools and a feature from the character's past." },
             { t: "feat", i: "\ud83c\udf1f", l: "Feat", d: "A talent to take in place of an ability score improvement." },
-            { t: "feature", i: "\ud83c\udf40", l: "Feature", d: "Taken like a feat, with no prerequisite or choice." } ] },
+            { t: "feature", i: "\ud83c\udf40", l: "Feature", d: "Taken like a feat, with no prerequisite or choice." },
+            { t: "dnd5e.option", i: "\ud83c\udfaf", l: "Class option", d: "One more maneuver, invocation or style in a class's own list." } ] },
         { title: "Spells and gear", items: [
             { t: "spell", i: "\u2728", l: "Spell", d: "A new spell with its casting details and text." },
             { t: "spellList", i: "\ud83d\udcd7", l: "Spell list", d: "The spells a class or a feature can draw from." },
-            { t: "item", i: "\ud83e\uddf0", l: "Item", d: "Weapons, armor, wondrous items and gear, with their effects." } ] },
+            { t: "item", i: "\ud83e\uddf0", l: "Item", d: "Weapons, armor, wondrous items and gear, with their effects." },
+            { t: "dnd5e.infusion", i: "\ud83d\udd27", l: "Infusion", d: "What a class that infuses items can put on one." } ] },
         { title: "For the table", items: [
             { t: "condition", i: "\ud83e\ude79", l: "Condition", d: "A status with its own effects, like poisoned." },
-            { t: "monster", i: "\ud83d\udc09", l: "Monster", d: "A stat block you can add to a fight." } ] },
+            { t: "monster", i: "\ud83d\udc09", l: "Monster", d: "A stat block you can add to a fight." },
+            { t: "monster", i: "\ud83d\udccb", title: "Import monsters", d: "From a PDF, another tool's file or a pasted stat block." } ] },
         { title: "Campaign rules", items: [
             { t: "ruleProfile", i: "\ud83d\udcd0", l: "Rule Profile", d: "A saved set of house rules a character can follow." } ] }
     ]
-    readonly property var typeIcons: ({ "race": "\ud83e\udddd", "subrace": "\ud83e\uddec", "class": "\ud83c\udf93", "subclass": "\ud83c\udfad", "background": "\ud83d\udcdc", "feat": "\ud83c\udf1f", "feature": "\ud83c\udf40", "spell": "\u2728", "spellList": "\ud83d\udcd7", "item": "\ud83e\uddf0", "condition": "\ud83e\ude79", "monster": "\ud83d\udc09" })
+    readonly property var typeIcons: ({ "race": "\ud83e\udddd", "subrace": "\ud83e\uddec", "class": "\ud83c\udf93", "subclass": "\ud83c\udfad", "background": "\ud83d\udcdc", "feat": "\ud83c\udf1f", "feature": "\ud83c\udf40", "dnd5e.option": "\ud83c\udfaf", "dnd5e.infusion": "\ud83d\udd27", "spell": "\u2728", "spellList": "\ud83d\udcd7", "item": "\ud83e\uddf0", "condition": "\ud83e\ude79", "monster": "\ud83d\udc09" })
     // common 5e tool/kit proficiencies (H07): a starting point for the tool-pick chips -- it stays free text, this
     // is a tap-to-fill suggestion list, not a closed catalog, matching src/content/traitCompiler.ts's own comment
     readonly property var commonTools: ["Thieves' Tools", "Herbalism Kit", "Alchemist's Supplies", "Smith's Tools",
@@ -565,6 +600,7 @@ Item {
         deletePopup: deletePopup
         homebrew: homebrew
         importDialog: importDialog
+        importMonstersDialog: importMonstersDialog
         installedPackagesDialog: installedPackagesDialog
         packDownloadDialog: packDownloadDialog
         packageBuilder: packageBuilder

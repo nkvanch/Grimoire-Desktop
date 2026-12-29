@@ -4,6 +4,8 @@
 #include "core/ruleset/dnd5e/homebrew/BuiltInCategories.h"
 #include "core/storage/HomebrewLibrary.h"
 
+#include <set>
+
 namespace grimoire {
 
 HomebrewStoreRegistry::HomebrewStoreRegistry(HomebrewStore& store, OfficialFn official, UsedByFn usedBy)
@@ -33,18 +35,24 @@ void HomebrewStoreRegistry::recordPackage(const std::string& id, const std::stri
     // replaced stay listed under the first one's too, so removing either removes them. A choice the review passes on would end that.
     const std::vector<InstalledPackage> installed = store_.listInstalledPackages();
     const std::string row = packageRowId(installed, id, author);
-    OrderedJson merged = itemRefs;
-    for (const auto& old : installed) {
-        if (old.id != row) continue;
-        for (const auto& ref : old.itemRefs) {
-            if (!ref.is_object() || !ref.contains("type") || !ref.contains("id")) continue;
-            bool there = false;
-            for (const auto& now : merged)
-                there = there || (now.is_object() && textMember(now, "type") == textMember(ref, "type") && textMember(now, "id") == textMember(ref, "id"));
-            if (!there) merged.push_back(ref);
-        }
-        break;
+    const auto keyOf = [](const OrderedJson& ref) { return std::pair(textMember(ref, "type"), textMember(ref, "id")); };
+    std::set<std::pair<std::string, std::string>> elsewhere, listed;   // what the other packages list; what this one does
+    OrderedJson merged = OrderedJson::array();
+    const auto add = [&](const OrderedJson& ref) {
+        if (listed.insert(keyOf(ref)).second) merged.push_back(ref);
+    };
+    const InstalledPackage* before = nullptr;
+    for (const auto& p : installed) {
+        if (p.id == row) before = &p;
+        else
+            for (const auto& ref : p.itemRefs) elsewhere.insert(keyOf(ref));
     }
+    for (const auto& ref : itemRefs)
+        if (!flagMember(ref, "shared", false)) add(ref);
+    if (before)
+        for (const auto& ref : before->itemRefs) add(ref);
+    for (const auto& ref : itemRefs)   // the shared ones last: a record this package brought itself is not marked as another's
+        if (elsewhere.count(keyOf(ref))) add(ref);
     store_.recordInstalledPackage(row, name, merged, packageVersion, author);
 }
 

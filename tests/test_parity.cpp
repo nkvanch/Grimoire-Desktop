@@ -995,6 +995,44 @@ TEST_CASE("the sheet's own changes leave the character as TypeScript does", "[pa
     CHECK(checked >= 60);
 }
 
+#include "core/ruleset/dnd5e/rules/Background.h"
+
+// Backgrounds: the tools and languages they give, the picks they ask for, another tool for one had twice, and what an earlier version left out.
+TEST_CASE("a background gives and asks for what it does on the phone", "[parity][background][req-PARITY-005]") {
+    const auto cases = testsupport::readJsonFixture("parity/cases.json");
+    int checked = 0;
+    for (const auto& c : cases["cases"]) {
+        if (c["kind"] != "background") continue;
+        INFO(c["id"].get<std::string>());
+        CharacterDocument doc = loadCharacter(c["character"].get<std::string>());
+        ItemCatalog catalog = srdItems();
+        for (const auto& b : c["input"]["backgrounds"]) catalog.setHomebrew("background", OrderedJson::parse(b.dump()));
+        const std::string op = c["operation"]["name"].get<std::string>(), id = c["operation"]["id"].get<std::string>();
+        if (op == "swap") REQUIRE(swapBackground(doc, id, {}, {}, std::nullopt, catalog).done);
+        else if (op == "give") REQUIRE(giveBackgroundMisses(doc, catalog));
+        else if (op == "decline") REQUIRE(declineBackgroundMisses(doc, catalog));
+        else {
+            LevelRules rules;
+            rules.multiclassPrerequisites = false;
+            rules.halfCastersRoundUp = false;
+            rules.soleCasterOwnTable = false;
+            REQUIRE(levelUpClass(doc, testsupport::ids(), id, catalog, rules).done);
+        }
+        CHECK(nlohmann::json(backgroundMisses(doc.entity(), catalog)) == c["expected"]["misses"]);
+
+        nlohmann::json after = nlohmann::json::parse(doc.serialize())["entity"];
+        after.erase("actionCards");
+        nlohmann::json expected = c["expected"]["entity"];
+        normalizeInstanceIds(after);
+        normalizeInstanceIds(expected);
+        const nlohmann::json diff = nlohmann::json::diff(expected, after);
+        INFO("differences (expected -> native): " << diff.dump(1).substr(0, 6000));
+        CHECK(diff.empty());
+        ++checked;
+    }
+    CHECK(checked == 10);
+}
+
 #include "core/ruleset/dnd5e/rules/Creation.h"
 
 // A new character: species, background (with its Origin feat), class and levels, the subclass once offered. The phone app's own
@@ -1017,6 +1055,9 @@ TEST_CASE("a new character is made as the phone app makes it", "[parity][creatio
         spec.level = s["level"].get<int>();
         spec.subclassId = s.value("subclassId", std::string());
         spec.subraceId = s.value("subraceId", std::string());
+        spec.ancestryId = s.value("ancestryId", std::string());
+        spec.speciesAbilities = s.value("speciesAbilities", std::vector<std::string>());
+        spec.backgroundAbilities = s.value("backgroundAbilities", std::vector<std::string>());
         for (const auto& [ability, score] : s["stats"].items()) spec.stats[ability] = score.get<int>();
 
         // a subrace attached from outside is in the person's library; one of the species' own is read from it

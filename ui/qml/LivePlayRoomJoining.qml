@@ -96,6 +96,7 @@ ColumnLayout {
         }
         FieldInput {
             id: joinPort
+            objectName: "joinPort"
             Layout.preferredWidth: 90; Layout.preferredHeight: 34
             text: "7743"
             color: Theme.text; font.pixelSize: Theme.fontBodyLarge; font.family: Theme.fontUi
@@ -337,6 +338,21 @@ ColumnLayout {
             }
         }
     }
+    // What the DM reads of the character: its name, the hit points a hit reaches (a beast form's own while in one) and AC. A change on the character's own
+    // sheet is told to the room too; one made here is told below, before this runs.
+    readonly property string looks: [joinCharacter.name, joinCharacter.shownHp, joinCharacter.shownMaxHp, joinCharacter.armorClass].join("/")
+    property string reportedLooks: ""
+    onLooksChanged: Qt.callLater(reportNewLooks)
+    function reportNewLooks() {
+        if (RoomClientService.connected && page.selectedJoinCharacterId.length > 0 && page.reportedCharacter && looks !== reportedLooks) reportCharacter()
+    }
+    function reportCharacter() {
+        reportedLooks = looks
+        page.reportedPolicy = JSON.stringify(RoomClientService.campaignPolicy)
+        const held = joinCharacter.kept.roomPolicyIssues(page.selectedJoinCharacterId, RoomClientService.campaignPolicy)
+        RoomClientService.reportCharacter({ name: joinCharacter.name, hp: joinCharacter.shownHp, maxHp: joinCharacter.shownMaxHp, ac: joinCharacter.armorClass,
+                                            rulesetId: joinCharacter.rulesetId, notAllowed: held.map(i => ({ type: i.type, id: i.id, name: i.name })) })
+    }
     // once the host confirms a response, apply it to the attached character and tell
     // the room what it now looks like, so the next request's staleness check means something
     Connections {
@@ -346,13 +362,9 @@ ColumnLayout {
             const accepted = RoomClientService.takeAcceptedRequests()
             page.applyAccepted(accepted)
             // and again when the room's campaign rules change, so the DM sees what they do not allow (decision 8)
-            const policy = JSON.stringify(RoomClientService.campaignPolicy)
-            if (accepted.length > 0 || !page.reportedCharacter || policy !== page.reportedPolicy) {
+            if (accepted.length > 0 || !page.reportedCharacter || JSON.stringify(RoomClientService.campaignPolicy) !== page.reportedPolicy) {
                 page.reportedCharacter = true
-                page.reportedPolicy = policy
-                const held = joinCharacter.kept.roomPolicyIssues(page.selectedJoinCharacterId, RoomClientService.campaignPolicy)
-                RoomClientService.reportCharacter({ name: joinCharacter.name, hp: joinCharacter.hp, maxHp: joinCharacter.maxHp, ac: joinCharacter.armorClass,
-                                                    rulesetId: joinCharacter.rulesetId, notAllowed: held.map(i => ({ type: i.type, id: i.id, name: i.name })) })
+                reportCharacter()
             }
         }
     }

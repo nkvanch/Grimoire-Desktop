@@ -13,6 +13,7 @@
 #include "ui/EncounterViewModel.h"
 
 #include <QDir>
+#include <QFile>
 #include <QHostAddress>
 #include <QImage>
 #include <QMap>
@@ -71,8 +72,14 @@ struct Survey {
             QQuickItem* r = root ? root() : nullptr;
             if (root && !r) continue;
             look(where, r);
+            picture(where);
         }
         resize(kSizes.first());
+    }
+    void picture(QString where) {   // to look at by eye as well
+        if (!qEnvironmentVariableIsSet("GRIMOIRE_WHOLE_PICTURES")) return;
+        where.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9]+")), QStringLiteral("_"));
+        app.window->grabWindow().save(QStringLiteral("%1/%2_%3_%4.png").arg(dir, scene, where.left(150)).arg(app.window->width()));
     }
 
     QList<QQuickItem*> popups() const {
@@ -87,8 +94,11 @@ struct Survey {
     }
     void closePopups() {
         for (int n = 0; n < 4 && !popups().isEmpty(); ++n) {
-            for (QObject* o : app.window->findChildren<QObject*>())
-                if (o->inherits("QQuickPopup") && o->property("visible").toBool()) QMetaObject::invokeMethod(o, "close");
+            for (QObject* o : app.window->findChildren<QObject*>()) {
+                if (!o->inherits("QQuickPopup") || !o->property("visible").toBool()) continue;
+                if (o->property("typedAtStart").isValid()) QMetaObject::invokeMethod(o, "workStarts");   // a WorkPopup with typed work would open again
+                QMetaObject::invokeMethod(o, "close");
+            }
             pump(180);
         }
     }
@@ -192,6 +202,7 @@ struct Survey {
                 pump(120);
                 const QString deeper = said + QStringLiteral(" > ") + k2.section(QLatin1Char('|'), 1);
                 look(deeper, dialog);
+                picture(deeper);
                 resize(kSizes.last());
                 if (QQuickItem* d = top()) look(deeper, d);
                 resize(kSizes.first());
@@ -290,6 +301,20 @@ SURVEY("sheet of a moon druid") {
     Survey s(app, QStringLiteral("sheet-druid"));
     s.explore(QStringLiteral("Sheet D"), [&] { toSheet(app); }, [&] { return app.window->contentItem(); });
 }
+SURVEY("sheet of a class that infuses") {
+    QFile pack(QStringLiteral(GRIMOIRE_FIXTURES_DIR "/synthetic/infusion-test-pack.json"));
+    REQUIRE(pack.open(QIODevice::ReadOnly));
+    ContentService::instance().catalog().addPack(grimoire::OrderedJson::parse(pack.readAll().toStdString()));
+    App app(QUrl::fromLocalFile(QStringLiteral(GRIMOIRE_FIXTURES_DIR "/synthetic/infusion-weapon.json")));
+    Survey s(app, QStringLiteral("sheet-infusions"));
+    s.explore(
+        QStringLiteral("Infusions"),
+        [&] {
+            toSheet(app);
+            Whole::scrollTo(app.wait(QStringLiteral("infusionLearn")));
+        },
+        [&] { return app.wait(QStringLiteral("infusionList")); });
+}
 SURVEY("sheet, exploration and notes") {
     App app(wizard());
     Survey s(app, QStringLiteral("sheet-other"));
@@ -302,7 +327,11 @@ SURVEY("sheet, exploration and notes") {
             },
             [&] { return app.window->contentItem(); });
 }
-static void surveyBuilder(const QString& name, const QStringList& steps, const char* cls, int level) {
+struct Origin {
+    const char *ruleset, *race, *background, *subrace;
+};
+static void surveyBuilder(const QString& name, const QStringList& steps, const char* cls, int level,
+                          const Origin& from = {"dnd5e-2014", "human", "acolyte", ""}) {
     App app;
     Survey s(app, name);
     go(app, "navBuilder");
@@ -312,9 +341,13 @@ static void surveyBuilder(const QString& name, const QStringList& steps, const c
             QStringLiteral("Builder ") + step,
             [&] {
                 if (!app.shown(QStringLiteral("builderPage"))) go(app, "navBuilder");
+                if (flow->property("rulesetId").toString() != QLatin1String(from.ruleset))
+                    QMetaObject::invokeMethod(flow, "loadRuleset", Q_ARG(QVariant, QString::fromLatin1(from.ruleset)));
                 if (flow->property("classId").toString() != QLatin1String(cls)) flow->setProperty("classId", cls);
-                if (flow->property("raceId").toString().isEmpty()) flow->setProperty("raceId", "human");
-                if (flow->property("backgroundId").toString().isEmpty()) flow->setProperty("backgroundId", "acolyte");
+                if (flow->property("raceId").toString() != QLatin1String(from.race))
+                    QMetaObject::invokeMethod(flow, "pickRace", Q_ARG(QVariant, QString::fromLatin1(from.race)));
+                if (flow->property("subraceId").toString().isEmpty() && *from.subrace) flow->setProperty("subraceId", from.subrace);
+                if (flow->property("backgroundId").toString() != QLatin1String(from.background)) flow->setProperty("backgroundId", from.background);
                 if (flow->property("level").toInt() != level) flow->setProperty("level", level);
                 if (flow->property("charName").toString().isEmpty()) flow->setProperty("charName", "Oswin of the Seven Lanterns");
                 QMetaObject::invokeMethod(flow, "goTo", Q_ARG(QVariant, step));
@@ -325,6 +358,11 @@ static void surveyBuilder(const QString& name, const QStringList& steps, const c
 SURVEY("builder, first steps") { surveyBuilder(QStringLiteral("builder-1"), {"basics", "species"}, "wizard", 5); }
 SURVEY("builder, class steps") { surveyBuilder(QStringLiteral("builder-2"), {"class", "subclass", "background"}, "wizard", 5); }
 SURVEY("builder, scores and choices") { surveyBuilder(QStringLiteral("builder-3"), {"scores", "levels", "skills"}, "wizard", 5); }
+// a species and a background with questions of their own
+SURVEY("builder, picks of the origin") {
+    surveyBuilder(QStringLiteral("builder-5"), {"species", "background"}, "fighter_2024", 1, {"dnd5e-2024", "elf_2024", "soldier_2024", ""});
+}
+SURVEY("builder, a species with subraces") { surveyBuilder(QStringLiteral("builder-6"), {"species"}, "bard", 1, {"dnd5e-2014", "elf", "acolyte", "high_elf"}); }
 SURVEY("builder, last steps") { surveyBuilder(QStringLiteral("builder-4"), {"spells", "equipment", "review", "extras", "choices"}, "wizard", 5); }
 
 SURVEY("campaigns") {
@@ -403,6 +441,7 @@ static void surveyHomebrew(const QString& name, const QStringList& types) {
 SURVEY("homebrew builders 1") { surveyHomebrew(QStringLiteral("hb"), {"race", "subrace", "background"}); }
 SURVEY("homebrew builders 2") { surveyHomebrew(QStringLiteral("hb"), {"class", "subclass", "feat"}); }
 SURVEY("homebrew builders 3") { surveyHomebrew(QStringLiteral("hb"), {"spell", "spellList", "item"}); }
+SURVEY("homebrew builders 5") { surveyHomebrew(QStringLiteral("hb"), {"dnd5e.infusion", "dnd5e.option"}); }
 SURVEY("homebrew builders 4") { surveyHomebrew(QStringLiteral("hb"), {"condition", "monster", "feature"}); }
 
 SURVEY("library") {
@@ -557,6 +596,27 @@ TEST_CASE("no control is cut off, at the window sizes people have", "[ui][whole]
             if (!page->property("showPreview").toBool()) app.clickText(QStringLiteral("Show preview"));   // it stays on for the next form
             atRealSizes(app, type, [&](const QString& where) { check(where); });
         }
+    }
+    SECTION("a fight being prepared, with reinforcements in waves") {   // the monster's buttons were pushed off the side by the names of the waves
+        fillCampaign(app);
+        go(app, "navCampaigns");
+        app.click(app.wait(QStringLiteral("prepareFight")));
+        pump(200);
+        app.type(QStringLiteral("fightSearch"), QStringLiteral("goblin"));
+        pump(200);
+        app.click(app.wait(QStringLiteral("fightAddMonster")));
+        for (int wave = 0; wave < 3; ++wave) app.click(app.wait(QStringLiteral("fightAddWave")));
+        pump(200);
+        app.clickIn(QStringLiteral("waveTrigger"), QStringLiteral("At a round"));
+        atRealSizes(app, "Prepare a fight", [&](const QString& where) {
+            check(where);
+            QQuickItem* form = app.wait(QStringLiteral("prepareFightDialog"));
+            for (const char* name : {"fightCountPlus", "fightRemove", "waveRemove", "fightAddMonster"}) {
+                QQuickItem* button = app.wait(QString::fromLatin1(name));
+                INFO(where.toStdString() << ": " << name);
+                CHECK(button->mapToItem(form, QPointF(button->width(), 0)).x() <= form->width());
+            }
+        });
     }
     SECTION("the dialogs that were cut") {   // their buttons ran off the side, or a low window cut the last ones
         go(app, "navLiveplay");

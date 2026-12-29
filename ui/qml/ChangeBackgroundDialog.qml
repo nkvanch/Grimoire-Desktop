@@ -22,10 +22,8 @@ C.Popup {
 
     property string pickedId: ""
     property string pickedName: ""
-    property var flexInfo: ({flexibleAsi: null})
-    property string flexFirst: ""
-    property string flexSecond: ""
-    property bool flexAllThree: false
+    property var asked: null                                // the abilities the new background lets the player raise (AbilityPicks)
+    property var raise: ({ way: 0, abilities: [] })
     property var retrainState: ({})   // skill -> bool, seeded from backgroundSkillRetrainChecklist's `suggested`
 
     function openDialog() {
@@ -35,8 +33,8 @@ C.Popup {
     function pick(row) {
         pickedId = row.id
         pickedName = row.name
-        flexFirst = ""; flexSecond = ""; flexAllThree = false
-        flexInfo = changeBgDialog.character.progression.backgroundFlexAsiFor(row.id)
+        raise = { way: 0, abilities: [] }
+        asked = changeBgDialog.character.creation.backgroundAsks(row.id).raises || null
         // each row names a skill the heuristic suggests UNtraining; the checkbox means "keep it trained instead", so
         // it starts unchecked (accept the suggestion) -- checking it is the override
         const state = {}
@@ -48,19 +46,13 @@ C.Popup {
         next[skill] = !next[skill]
         retrainState = next
     }
-    function flexAsiPicks() {
-        if (!changeBgDialog.flexInfo.flexibleAsi) return []
-        if (flexAllThree) return changeBgDialog.flexInfo.flexibleAsi.restrictTo.slice(0, 3)
-        if (flexFirst.length > 0 && flexSecond.length > 0) return [flexFirst, flexSecond]
-        return []
-    }
     function retrainOverrides() {
         // retrainState[skill] is "keep it trained" (true = keep), and the engine's skillRetrainOverrides means
         // exactly that (true = keep trained, false = untrain) -- passed straight through, no inversion needed
         return Object.assign({}, retrainState)
     }
     function continueToPreview() {
-        const picks = flexAsiPicks()
+        const picks = raise.abilities
         const overrides = retrainOverrides()
         const rows = changeBgDialog.character.progression.previewBackgroundSwap(pickedId, picks, overrides)
         const targetId = pickedId
@@ -111,39 +103,10 @@ C.Popup {
                     color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold
                 }
 
-                ColumnLayout {
-                    visible: !!changeBgDialog.flexInfo.flexibleAsi
-                    Layout.fillWidth: true
-                    spacing: Theme.space3
-                    Label {
-                        text: changeBgDialog.flexInfo.flexibleAsi ? changeBgDialog.flexInfo.flexibleAsi.prompt : ""
-                        color: Theme.muted; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; Layout.fillWidth: true
-                    }
-                    Toggle {
-                        text: "Instead, +1 to all three"
-                        checked: changeBgDialog.flexAllThree
-                        onToggled: changeBgDialog.flexAllThree = !changeBgDialog.flexAllThree
-                    }
-                    RowLayout {
-                        visible: !changeBgDialog.flexAllThree
-                        Layout.fillWidth: true
-                        ColumnLayout {
-                            Label { text: "+2 TO"; color: Theme.dim; font.pixelSize: Theme.fontFine }
-                            Chips {
-                                options: changeBgDialog.flexInfo.flexibleAsi ? changeBgDialog.flexInfo.flexibleAsi.restrictTo : []
-                                value: changeBgDialog.flexFirst
-                                onPicked: id => changeBgDialog.flexFirst = id
-                            }
-                        }
-                        ColumnLayout {
-                            Label { text: "+1 TO"; color: Theme.dim; font.pixelSize: Theme.fontFine }
-                            Chips {
-                                options: changeBgDialog.flexInfo.flexibleAsi ? changeBgDialog.flexInfo.flexibleAsi.restrictTo : []
-                                value: changeBgDialog.flexSecond
-                                onPicked: id => changeBgDialog.flexSecond = id
-                            }
-                        }
-                    }
+                AbilityPicks {
+                    asked: changeBgDialog.asked
+                    answer: changeBgDialog.raise
+                    onAnswered: answer => { changeBgDialog.raise = answer }
                 }
 
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
@@ -168,7 +131,11 @@ C.Popup {
                     spacing: Theme.space4
                     PushButton { text: "Back"; onClicked: changeBgDialog.pickedId = "" }
                     Item { Layout.fillWidth: true }
-                    PushButton { text: "Preview…"; primary: true; onClicked: changeBgDialog.continueToPreview() }
+                    PushButton {
+                        text: "Preview…"; primary: true
+                        enabled: !changeBgDialog.asked || changeBgDialog.raise.abilities.length === changeBgDialog.asked.ways[changeBgDialog.raise.way].length
+                        onClicked: changeBgDialog.continueToPreview()
+                    }
                 }
             }
         }

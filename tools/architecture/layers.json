@@ -110,7 +110,7 @@
         "why": "a header is read into every file that includes it: a using-directive there changes how names resolve in all of them (CODING_RULES C-02)" },
       { "id": "include-not-from-the-root", "tests": true, "files": "*", "regex": "(?m)^\\s*#\\s*include\\s+\"(?!(?:core|ui|tests|app|tools)/)",
         "why": "a project include is written by its path from the repository root, so it reads the same from every file and a moved file is found by one search; a library is included with <...> (CODING_RULES C-04)" },
-      { "id": "var-in-qml", "files": "ui/qml/*", "regex": "(?<![\\w.])var\\s+\\w+\\s*(?:=|in\\b)",
+      { "id": "var-in-qml", "files": "ui/qml/*", "regex": "(?<![\\w.])var\\s+\\w+(?:\\s*=|\\s+in\\b)",
         "why": "QML declares with const, or let for a name given a new value: var leaks out of its block (CODING_RULES W-03)" },
       { "id": "function-expression-in-qml", "files": "ui/qml/*", "regex": "(?<![\\w.])function\\s*\\(",
         "why": "an unnamed function in QML is an arrow function, (x) => { ... }; a named one stays function name() (CODING_RULES W-03)" },

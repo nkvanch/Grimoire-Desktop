@@ -4,6 +4,7 @@
 #include "tests/TestSupport.h"
 #include "core/ruleset/dnd5e/homebrew/Homebrew.h"
 #include "core/storage/HomebrewLibrary.h"
+#include "core/app/PackManagement.h"
 #include "core/homebrew/ImportReview.h"
 #include "core/storage/HomebrewStoreRegistry.h"
 #include "core/homebrew/PackageImport.h"
@@ -564,7 +565,7 @@ TEST_CASE("a file that only claims an installed pack's id is kept as a pack of i
             CHECK(p.itemRefs.size() == records.size());   // only its own
         } else {
             CHECK(p.author == "Mallory");
-            CHECK(p.itemRefs.size() == 1);   // the copy
+            CHECK(p.itemRefs.size() == records.size());   // the copy, and what is the same in both files
         }
     }
 
@@ -580,4 +581,43 @@ TEST_CASE("a file that only claims an installed pack's id is kept as a pack of i
     CHECK(packages.size() == 2);
     for (const auto& p : packages)
         if (p.id == "pkg_claimed") CHECK(p.packageVersion == "1.1");
+}
+
+// Found with the document packs of 2026-12-27 (one for each document and one of everything): what a package found here unchanged was not listed as its own.
+// A package of nothing else was not installed at all, and removing the first package took away what the second had brought too.
+TEST_CASE("a record that two packages bring belongs to both, and one the person had already to neither", "[homebrew][import][req-G17]") {
+    const auto records = sampleRecords();
+    HomebrewStore store(":memory:");
+    HomebrewStoreRegistry registry(store);
+    const auto import = [&](const std::string& id, const std::string& version) {
+        PackageMeta meta;
+        meta.name = id;
+        meta.packageId = id;
+        meta.packageVersion = version;
+        meta.nowMs = 1700000000000;
+        REQUIRE(ImportReview(exportPackage(records, meta, std::set<std::string>()), kRulesets, registry, copyNames()).confirm().outcome ==
+                ImportReview::Outcome::Committed);
+    };
+    const auto installed = [&](const std::string& id) {
+        for (const auto& p : store.listInstalledPackages())
+            if (p.id == id) return p;
+        FAIL(id << " is not installed");
+        return InstalledPackage{};
+    };
+    store.save(records[0].type, records[0].json);   // the person's own, the same as the packages'
+    import("everything", "1.0");
+    import("spells", "1.0");
+    CHECK(installed("everything").itemRefs.size() == records.size() - 1);
+    CHECK(installed("spells").itemRefs.size() == records.size() - 1);
+
+    applyChange(store, {PackChange::Kind::Remove, "everything"});
+    CHECK(store.list().size() == records.size());
+
+    import("spells", "1.1");   // a new version that changes nothing keeps what the package has
+    CHECK(installed("spells").packageVersion == "1.1");
+    CHECK(installed("spells").itemRefs.size() == records.size() - 1);
+
+    applyChange(store, {PackChange::Kind::Remove, "spells"});
+    REQUIRE(store.list().size() == 1);
+    CHECK(store.list()[0].id == records[0].id);
 }

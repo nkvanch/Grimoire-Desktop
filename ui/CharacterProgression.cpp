@@ -1,6 +1,7 @@
 // How the open character grows (CharacterProgression.h): levelling up, pending choices, feats, multiclassing, pool options, changing background.
 #include "ui/CharacterProgression.h"
 #include "ui/CharacterViewModelParts.h"
+#include "ui/RulesetService.h"
 #include "core/io/JsonMembers.h"
 
 using namespace grimoire;
@@ -67,6 +68,7 @@ void CharacterProgression::resolvePending(const QString& choiceId, const QString
             else if (mode == QStringLiteral("allocate")) r = applyAllocation(working, id, list, vm_.content());
             else if (mode == QStringLiteral("spell"))
                 r = applySpellChoices(working, choiceGroupMembersIn(working, id), list, vm_.content());   // one choice, or a group of them
+            else if (mode == QStringLiteral("infusion")) r = applyInfusionChoice(working, id, list, vm_.content());
             else if (mode == QStringLiteral("expertise")) r = applyExpertise(working, id, list, vm_.content());
             else if (mode == QStringLiteral("tool") || mode == QStringLiteral("language"))
                 r = applyProficiencyChoice(working, id, mode.toStdString(), list, vm_.content());
@@ -129,7 +131,7 @@ void CharacterProgression::takeAsiWith(const QString& choiceId, const QStringLis
         // or the cap raised to what the improvement needs, for this character from now on (decision 1, widened; the phone's words)
         const int needed = abilityCapNeeded(*vm_.document_, increases, vm_.content());
         vm_.capRaise_ = planCapRaise(vm_.document_->entity(), vm_.document_->name(), needed, vm_.allRuleProfiles(),
-                                     vm_.rules_->profileUsedByOthers(textMember(vm_.document_->entity(), "customRuleProfileId")));
+                                     !vm_.rules_->otherProfileUsers(textMember(vm_.document_->entity(), "customRuleProfileId")).isEmpty());
         if (vm_.capRaise_) {
             vm_.capRaiseChoice_ = choiceId;
             vm_.capRaiseAbilities_ = abilities;
@@ -276,9 +278,14 @@ QVariantList CharacterProgression::featList() const {
     if (!vm_.document_) return {};
     OrderedJson feats = describeFeats(*vm_.document_, vm_.content());
     markCampaignRefusedFeats(feats, vm_.campaignAsk());
-    if (feats.is_array())
-        for (auto& f : feats) addPicture(f, vm_.content(), "feat");
-    return toVariant(feats).toList();
+    QVariantList rows;
+    for (auto& f : feats) {
+        addPicture(f, vm_.content(), "feat");
+        QVariantMap row = toVariant(f).toMap();
+        if (const OrderedJson* record = vm_.content().findRecord("feat", textMember(f, "id"))) row["origin"] = ContentService::originOf(*record);
+        rows << row;
+    }
+    return rows;
 }
 
 QVariantMap CharacterProgression::projectLevels(const QStringList& classIds) const {
@@ -409,6 +416,7 @@ QVariantList CharacterProgression::poolOptionCandidates(const QString& choiceId,
         QVariantMap row;
         row["id"] = QString::fromStdString(textMember(r, "id"));
         row["label"] = QString::fromStdString(textMember(r, "label"));
+        row["homebrew"] = flagMember(r, "homebrew", false);
         QStringList unmet;
         if (r.contains("unmet") && r["unmet"].is_array()) {
             for (const auto& u : r["unmet"]) {
@@ -459,34 +467,13 @@ QVariantList CharacterProgression::changeableBackgrounds() const {
     return out;
 }
 
-QVariantMap CharacterProgression::backgroundFlexAsiFor(const QString& backgroundId) const {
-    QVariantMap out;
-    out["flexibleAsi"] = QVariant();
-    const OrderedJson* r = vm_.content().findRecord("background", backgroundId.toStdString());
-    if (!r || !r->contains("flexibleAsi") || !(*r)["flexibleAsi"].is_object()) return out;
-    const OrderedJson& flex = (*r)["flexibleAsi"];
-    const OrderedJson& mode = flex.contains("mode") && flex["mode"].is_object() ? flex["mode"] : OrderedJson::object();
-    if (textMember(mode, "kind") != "two_one_or_three_one") return out;   // the only mode this build compiles
-    QVariantMap info;
-    info["prompt"] = QString::fromStdString(textMember(flex, "prompt"));
-    QStringList restrictTo;
-    if (mode.contains("restrictTo") && mode["restrictTo"].is_array()) {
-        for (const auto& a : mode["restrictTo"]) {
-            if (a.is_string()) restrictTo << QString::fromStdString(a.get<std::string>());
-        }
-    }
-    info["restrictTo"] = restrictTo;
-    out["flexibleAsi"] = info;
-    return out;
-}
-
 QVariantList CharacterProgression::backgroundSkillRetrainChecklist() const {
     QVariantList out;
     if (!vm_.document_) return out;
     for (const auto& skill : backgroundSkillRetrainSuggestions(vm_.document_->entity())) {
         QVariantMap row;
         row["skill"] = QString::fromStdString(skill);
-        row["label"] = prettify(skill);
+        row["label"] = RulesetService::instance().skillLabel(QString::fromStdString(skill));
         row["suggested"] = true;
         out.push_back(row);
     }
@@ -523,6 +510,16 @@ QString CharacterProgression::changeBackground(const QString& newBackgroundId, c
     vm_.message_ = result.done ? QStringLiteral("Background changed.") : QString::fromStdString(result.note);
     vm_.refresh();
     return result.done ? QString() : QString::fromStdString(result.note);
+}
+
+void CharacterProgression::answerBackgroundMisses(bool take) {
+    if (!vm_.document_) return;
+    const std::vector<std::string> operations = take ? std::vector<std::string>{"dnd5e.background_swap"} : std::vector<std::string>{};
+    vm_.step(take ? "Added what the background gives" : "Left out what the background also gives", "features", operations, [&](CharacterDocument& working) {
+        const bool done = take ? giveBackgroundMisses(working, vm_.content()) : declineBackgroundMisses(working, vm_.content());
+        return grimoire::state::OperationResult{done, std::string()};
+    });
+    vm_.refresh();
 }
 
 // ── choices by group, and what a species, a class or a background is ────────────────────────────────────────────────────────
@@ -629,20 +626,14 @@ QVariantList CharacterProgression::choicesOf(const QString& group) const {
     return out;
 }
 
-// levelling: what each class can do next, the classes that could be added, and the choices waiting
-void CharacterProgression::refresh(const OrderedJson& entity, const EffectiveRules& tableRules) {
-    levelTargets_.clear();
-    addableClasses_.clear();
-    pendingChoices_.clear();
-    auto className = [&](const std::string& id) {
-        const OrderedJson* def = vm_.content().findClass(id);
-        return def && def->contains("name") && (*def)["name"].is_string() ? QString::fromStdString((*def)["name"].get<std::string>()) : prettify(id);
-    };
-    struct Held {
-        std::string classId, subclassId;
-        int level;
-    };
-    std::vector<Held> held;
+namespace {
+
+struct HeldClass {
+    std::string classId, subclassId;
+    int level;
+};
+std::vector<HeldClass> heldClasses(const OrderedJson& entity) {
+    std::vector<HeldClass> held;
     const OrderedJson& identity = entity["identity"];
     if (identity.contains("classes") && identity["classes"].is_array() && !identity["classes"].empty()) {
         for (const auto& c : identity["classes"]) {
@@ -655,17 +646,63 @@ void CharacterProgression::refresh(const OrderedJson& entity, const EffectiveRul
                         identity.contains("subclassId") && identity["subclassId"].is_string() ? identity["subclassId"].get<std::string>() : std::string(),
                         characterLevel(entity)});
     }
-    auto dieAt = [&](const OrderedJson& entries, int level) -> int {
-        if (!entries.is_array()) return 0;
-        for (const auto& e : entries) {
-            if (intMember(e, "level") == level) return intMember(e, "hpDie");
+    return held;
+}
+
+int dieAt(const OrderedJson& entries, int level) {
+    if (!entries.is_array()) return 0;
+    for (const auto& e : entries) {
+        if (intMember(e, "level") == level) return intMember(e, "hpDie");
+    }
+    return 0;
+}
+
+QString nameOfClass(const OrderedJson* def, const std::string& id) {
+    return def && def->contains("name") && (*def)["name"].is_string() ? QString::fromStdString((*def)["name"].get<std::string>()) : prettify(id);
+}
+
+}   // namespace
+
+QVariantList CharacterProgression::addableClasses() const {
+    if (addableClasses_) return *addableClasses_;
+    QVariantList out;
+    if (!vm_.document_) return out;
+    const OrderedJson& entity = vm_.document_->entity();
+    const std::vector<HeldClass> held = heldClasses(entity);
+    const EffectiveRules tableRules = vm_.effectiveRules();
+    // a table of single-class characters offers no other class to take a level in
+    if (!held.empty() && tableRules.allowMulticlass) {
+        for (const OrderedJson* def : vm_.content().classesFor(textMember(entity, "rulesetId", "dnd5e-2014"))) {   // an old character has no tag: a 2014 one
+            const std::string id = textMember(*def, "id");
+            if (std::any_of(held.begin(), held.end(), [&](const HeldClass& h) { return h.classId == id; })) continue;
+            const int die = dieAt(classProgression(*def)["entries"], 1);
+            if (die == 0) continue;
+            QVariantMap row;
+            row["classId"] = QString::fromStdString(id);
+            row["name"] = nameOfClass(def, id);
+            row["hpDie"] = die;
+            // what taking this class asks of the character's abilities, when the table asks (the class it would leave counts as much as this one)
+            QStringList needs;
+            if (tableRules.multiclassPrerequisites) {
+                for (const auto& lack : grimoire::multiclassLacks(*vm_.document_, id, vm_.content())) needs << QString::fromStdString(lack.text);
+            }
+            row["needs"] = needs.join(QStringLiteral("; "));
+            out.push_back(row);
         }
-        return 0;
-    };
-    for (const auto& h : held) {
+    }
+    addableClasses_ = out;
+    return out;
+}
+
+// levelling: what each class can do next, and the choices waiting
+void CharacterProgression::refresh(const OrderedJson& entity, const EffectiveRules& tableRules) {
+    levelTargets_.clear();
+    addableClasses_.reset();
+    pendingChoices_.clear();
+    for (const auto& h : heldClasses(entity)) {
         QVariantMap row;
         row["classId"] = QString::fromStdString(h.classId);
-        row["name"] = className(h.classId);
+        row["name"] = nameOfClass(vm_.content().findClass(h.classId), h.classId);
         row["level"] = h.level;
         row["next"] = h.level + 1;
         QString reason;
@@ -689,33 +726,11 @@ void CharacterProgression::refresh(const OrderedJson& entity, const EffectiveRul
         row["canLevel"] = reason.isEmpty();
         levelTargets_.push_back(row);
     }
-    // a table of single-class characters offers no other class to take a level in
-    if (!held.empty() && tableRules.allowMulticlass) {
-        std::string ruleset = textMember(entity, "rulesetId");
-        for (const OrderedJson* def : vm_.content().classesFor(ruleset)) {
-            const std::string id = textMember(*def, "id");
-            bool has = false;
-            for (const auto& h : held) has = has || h.classId == id;
-            if (has) continue;
-            const OrderedJson progression = classProgression(*def);
-            const int die = dieAt(progression["entries"], 1);
-            if (die == 0) continue;
-            QVariantMap row;
-            row["classId"] = QString::fromStdString(id);
-            row["name"] = className(id);
-            row["hpDie"] = die;
-            // what taking this class asks of the character's abilities, when the table asks (the class it would leave counts as much as this one)
-            QStringList needs;
-            if (tableRules.multiclassPrerequisites) {
-                for (const auto& lack : grimoire::multiclassLacks(*vm_.document_, id, vm_.content())) needs << QString::fromStdString(lack.text);
-            }
-            row["needs"] = needs.join(QStringLiteral("; "));
-            addableClasses_.push_back(row);
-        }
-    }
     OrderedJson pending = describePendingChoices(*vm_.document_, vm_.content(), tableRules.featsEnabled, tableRules.skillOverlapMode);
     foldSpellGroups(pending, mergedSpellChoices(*vm_.document_, vm_.content()));
     markCampaignRefusals(pending, vm_.campaignAsk());   // what the campaign's package rules do not allow is shown, and cannot be taken
     addOptionPictures(pending, vm_.content());
     pendingChoices_ = toVariant(pending).toList();
+    backgroundMisses_.clear();
+    for (const auto& line : grimoire::backgroundMisses(entity, vm_.content())) backgroundMisses_ << QString::fromStdString(line);
 }

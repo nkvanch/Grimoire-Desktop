@@ -158,11 +158,19 @@ QString challengeLabel(double cr) {
 QString qsText(const std::string& s) { return QString::fromStdString(s); }
 } // namespace
 
-QVariantList ContentService::monsterSearch(const QString& query) {
+QVariantMap ContentService::originOf(const OrderedJson& record) {
+    if (!record.is_object() || !record.contains("origin")) return {};
+    const QString name = qsText(textMember(record["origin"], "name")).trimmed(), link = qsText(textMember(record["origin"], "link")).trimmed();
+    if (name.isEmpty()) return {};
+    const bool web = link.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive) || link.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive);
+    return {{"name", name}, {"link", web ? link : QString()}};
+}
+
+QVariantList ContentService::monsterSearch(const QString& query, const QString& rulesetId) {
     QVariantList out;
     const QString needle = query.trimmed().toLower();
     std::vector<const OrderedJson*> hits;
-    for (const OrderedJson* m : ContentService::instance().catalog().monstersFor("dnd5e-2014")) {
+    for (const OrderedJson* m : ContentService::instance().catalog().monstersFor(rulesetId.toStdString())) {
         if (needle.isEmpty() || qsText(textMember(*m, "name")).toLower().contains(needle)) hits.push_back(m);
     }
     std::stable_sort(hits.begin(), hits.end(), [](const OrderedJson* a, const OrderedJson* b) {
@@ -171,7 +179,6 @@ QVariantList ContentService::monsterSearch(const QString& query) {
         return ca != cb ? ca < cb : textMember(*a, "name") < textMember(*b, "name");
     });
     for (const OrderedJson* m : hits) {
-        if (out.size() >= 60) break;
         QVariantMap row;
         row["id"] = qsText(textMember(*m, "id"));
         row["name"] = qsText(textMember(*m, "name"));

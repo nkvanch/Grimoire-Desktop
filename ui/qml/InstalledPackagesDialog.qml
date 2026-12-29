@@ -172,10 +172,12 @@ C.Popup {
                 ColumnLayout {
                     width: scroll2.availableWidth
                     spacing: Theme.space3
+                    LongList { id: report; all: installedDialog.reportLines }
                     Repeater {
-                        model: installedDialog.reportLines
+                        model: report.rows
                         delegate: Label { objectName: "reportLine"; required property var modelData; text: modelData; color: Theme.muted; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap; Layout.fillWidth: true }
                     }
+                    LongListMore { list: report }
                 }
             }
             RowLayout {

@@ -76,8 +76,8 @@ Rectangle {
                                 anchors.centerIn: parent
                                 spacing: 0
                                 Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: mini.modelData.toUpperCase(); color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel; font.weight: Font.DemiBold }
-                                Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: builder.scores[mini.modelData]; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge }
-                                Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: builder.modText(builder.scores[mini.modelData]); color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel }
+                                Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: builder.totalScores[mini.modelData]; color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontTitleLarge }
+                                Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: builder.modText(builder.totalScores[mini.modelData]); color: Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontLabel }
                             }
                         }
                     }

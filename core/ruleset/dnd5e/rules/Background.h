@@ -15,15 +15,21 @@ namespace grimoire {
 // exact same pendingChoices/features/Origin-feat/skill-training sequence.
 
 // Queues `background`'s pendingChoices, grants its features, applies `originFeat` (if any — its feature, resources
-// and pending choices, all tagged source.kind=="background"), applies a flexible-ASI pick (if the background offers
-// one via a "flexibleAsi" field and `flexAsiPicks` names 2 abilities for +2/+1 or 3 for +1 each — the only mode this
-// phase compiles, "two_one_or_three_one", the one real content exercises; any other mode is left ungranted, not
-// guessed at), clamped against each ability's current BASE score (not the fully-effective one recomputeDerived would
-// give — a deliberate simplification: this runs mid-grant-sequence, before the entity has a settled derived state to
-// clamp against, unlike applyAsi's own clamp which runs on an already-stable character), then marks the skills its
-// features grant as trained.
+// and pending choices, all tagged source.kind=="background"), raises the abilities in `flexAsiPicks` when they are a whole answer to what the
+// background lets the player raise (OriginPicks.h), each no further than `maxAbilityScore`, then marks the skills its features grant as trained.
 void applyBackgroundGrants(OrderedJson& entity, const OrderedJson& background, const OrderedJson* originFeat, const std::vector<std::string>& flexAsiPicks,
                            std::optional<int> maxAbilityScore, const ItemCatalog& catalog);
+
+// The 2014 rules let a character who gets the same tool from two sources choose another one instead. Asks for it when the background gives a tool the
+// character has from elsewhere, whichever came first, and takes the question and its answer back once the tool is had only once. A tool added by hand
+// does not count: it may stand for the background's own. Called when a background or a class is taken.
+void offerToolsInstead(OrderedJson& entity, const ItemCatalog& catalog);
+
+// What the character's background gives now and did not when they were made (tools, languages and picks of them), in words, one line each; empty when
+// they have it all or said no. The person takes it or says no: nothing is added by itself. False: there was nothing to give or decline.
+std::vector<std::string> backgroundMisses(const OrderedJson& entity, const ItemCatalog& catalog);
+bool giveBackgroundMisses(CharacterDocument& character, const ItemCatalog& catalog);
+bool declineBackgroundMisses(CharacterDocument& character, const ItemCatalog& catalog);
 
 // Every skill the character's CURRENT background's own features grant via grant_proficiency that is not ALSO
 // granted by some other currently-active, non-background feature -- the untrain suggestion a caller shows as an

@@ -40,6 +40,7 @@ ColumnLayout {
         FieldText { Layout.fillWidth: true; label: "Cost"; placeholder: "25 gp"; text: page.draft.cost || ""; onEdited: v => page.setField("cost", v) }
         FieldText { Layout.fillWidth: true; label: "Weight (lb)"; text: page.draft.weight || ""; onEdited: v => page.setField("weight", v) }
     }
+    FieldText { Layout.fillWidth: true; label: "Other properties (comma separated)"; text: page.draft.extraProps || ""; onEdited: v => page.setField("extraProps", v) }
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.space6
@@ -152,10 +153,6 @@ ColumnLayout {
             }
         }
     }
-
-    FieldText { Layout.fillWidth: true; label: "Other properties (comma separated)"; text: page.draft.extraProps || ""; onEdited: v => page.setField("extraProps", v) }
-    Label { visible: !!page.draft.keepOriginalMechanics; text: "This item's mechanics came from a saved record and are kept unless you change the effect below."
-            color: Theme.dim; font.pixelSize: Theme.fontBody; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
     }
     ColumnLayout {
         visible: page.currentStepItem === itemEffect
@@ -168,7 +165,7 @@ ColumnLayout {
         hint: "Layers on top of the weapon damage or armor class above, with the same effects a feat uses. Granted while the item is equipped."
         summary: page.effectSentence
         tint: Theme.items
-        TraitEditor { Layout.fillWidth: true; showHeading: false; rulesetId: page.draft.rulesetId || ""; trait: page.draft.trait || ({}); allowLeveledGrants: false; searchSpells: page.spellSearch; onEdited: next => page.setTrait(next) }
+        TraitEditor { Layout.fillWidth: true; showHeading: false; rulesetId: page.draft.rulesetId || ""; trait: page.draft.trait || ({}); kept: trait.mechanicsSummary || ""; allowLeveledGrants: false; searchSpells: page.spellSearch; onEdited: next => page.setTrait(next) }
     }
     }
 }

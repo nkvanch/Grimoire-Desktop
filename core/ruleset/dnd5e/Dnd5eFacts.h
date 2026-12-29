@@ -103,6 +103,7 @@ struct Dnd5eFacts {
     std::set<std::string> incapacitatingConditions;            // conditions under which a creature can take no action
     std::vector<VocabularyEntry> weaponWords;                  // words in a weapon's name that say its kind when it names no type (id, martial, ranged)
     std::set<std::string> weaponsWithoutBase;                  // weapon types a magic weapon is never built on (lower-case names)
+    std::set<std::string> weaponsOnlyAsWords;                  // weapon types a longer word never ends with: a coronet is no net (lower-case names)
     std::vector<std::string> swordHeadingBases;                // what a "Weapon (Any Sword)" may be: names holding one of these words
     std::vector<std::string> armorNameWords;                   // words that say an item is armour though no type is named
     std::vector<NamedMagicArmor> namedMagicArmor;
@@ -153,6 +154,7 @@ bool isWildShapeClass(const std::string& classId);     // every edition's record
 bool conditionIncapacitates(const std::string& conditionId);   // no actions, no reactions, no bonus actions while it lasts
 const std::vector<VocabularyEntry>& declaredWeaponWords();
 bool isWeaponWithoutBase(const std::string& lowerName);
+bool isWeaponOnlyAsWord(const std::string& lowerName);
 const std::vector<std::string>& declaredSwordHeadingBases();
 const std::vector<std::string>& declaredArmorNameWords();
 const std::vector<NamedMagicArmor>& declaredNamedMagicArmor();

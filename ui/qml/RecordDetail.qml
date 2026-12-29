@@ -174,6 +174,7 @@ Item {
                 }
 
                 // where it comes from
+                SourceLine { Layout.fillWidth: true; Layout.leftMargin: Theme.space13; Layout.rightMargin: Theme.space13; origin: root.detail.origin }
                 Flow {
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.space13

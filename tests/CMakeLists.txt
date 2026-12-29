@@ -22,6 +22,8 @@ add_executable(grimoire_tests
     test_request_changes.cpp
     test_pool_options.cpp
     test_item_customize.cpp
+    test_item_edit.cpp
+    test_item_names.cpp
     test_character_info.cpp
     test_srd51_picks.cpp
     test_background_swap.cpp
@@ -120,6 +122,11 @@ add_executable(grimoire_tests
     test_session_client_view.cpp
     test_rest_hit_dice_con.cpp
     test_class_record_casting.cpp
+    test_infusions.cpp
+    test_ability_bonuses.cpp
+    test_origin_picks.cpp
+    test_browse_facts.cpp
+    test_own_options.cpp
     test_id_source.cpp
     test_dnd5e_facts.cpp
     test_item_base_choice_dnd5e.cpp

@@ -110,8 +110,7 @@ ColumnLayout {
     Label { id: monTraits; text: "Traits and abilities"; color: Theme.muted; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     Label {
         Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
-        text: !!page.draft.keepOriginalMechanics ? "This monster's traits came from a saved record and are kept unless you change them below."
-              : "Passive traits and limited-use abilities. Attacks are written out in the description (for example: Bite. Melee Weapon Attack: +4 to hit, reach 5 ft. Hit: 5 (1d6+2) piercing)."
+        text: "Traits, attacks and limited-use abilities. An attack or a save written as in a stat block rolls in a fight, for example: Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) piercing damage."
         color: Theme.dim; font.pixelSize: Theme.fontBody
     }
     LevelFeatures {

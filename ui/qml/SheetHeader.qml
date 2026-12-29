@@ -123,14 +123,14 @@ Rectangle {
             spacing: Theme.space7
             HitDie {
                 objectName: "hitDie"
-                value: character.hp
-                maximum: character.maxHp
-                Tappable { anchors.fill: parent; ringRadius: Theme.radius4xl; name: "Hit points: " + character.hp + " of " + character.maxHp; description: "Damage or heal"; onClicked: hpDialog.openDialog() }
+                value: character.shownHp
+                maximum: character.shownMaxHp
+                Tappable { anchors.fill: parent; ringRadius: Theme.radius4xl; name: "Hit points: " + character.shownHp + " of " + character.shownMaxHp; description: "Damage or heal"; onClicked: hpDialog.openDialog() }
             }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.space3
-                Label { Layout.fillWidth: true; text: "of " + character.maxHp + " hit points"; color: Theme.muted }
+                Label { Layout.fillWidth: true; text: "of " + character.shownMaxHp + (character.shownMaxHp !== character.maxHp ? " (form)" : " hit points"); color: Theme.muted }
                 Label { visible: character.tempHp > 0; text: "+" + character.tempHp + " temp"; color: Theme.blue; font.weight: Font.DemiBold }
                 PushButton { objectName: "actHp"; text: "Damage or heal…"; implicitHeight: 30; onClicked: hpDialog.openDialog() }
             }

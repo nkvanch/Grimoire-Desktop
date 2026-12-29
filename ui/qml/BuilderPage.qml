@@ -18,6 +18,7 @@ Item {
     // prefilled (e.g. a subrace's parent species already chosen); Main.qml wires this through to HomebrewPage and
     // routes its createdFor(type, id) back into the flow's receiveCreated
     signal requestHomebrewCreate(string type, var prefill)
+    signal requestPackImport()
     // what the builder knows and does (BuilderFlow): the steps and dialogs below show it and change it as `builder`; Main.qml and the
     // window tests reach it as the page's `flow`. (Not called `flow` here: Flow, Grid and GridLayout have a `flow` of their own, which
     // a step's chips would read instead.)
@@ -28,6 +29,7 @@ Item {
         campaigns: page.campaigns
         onCreated: page.created()
         onRequestHomebrewCreate: (type, prefill) => page.requestHomebrewCreate(type, prefill)
+        onRequestPackImport: page.requestPackImport()
         onChoiceDialogWanted: (choice) => choiceDialog.openFor(choice)
     }
     // an unfinished character is offered back the first time the page is shown
@@ -100,7 +102,7 @@ Item {
         onCreateRequested: (kind, state) => {
             builder.pendingChoiceResume = { kind: kind, state: state }
             choiceDialog.close()
-            page.requestHomebrewCreate(kind, { rulesetId: builder.rulesetId })
+            page.requestHomebrewCreate(kind, Object.assign({ rulesetId: builder.rulesetId }, state.prefill || {}))
         }
     }
 
@@ -110,7 +112,7 @@ Item {
 
     // "+ Make a simple custom item" (CRE-10; the phone's "Create Simple Custom Item"): a name, properties and a description; made once in the person's library
     // and taken as extra gear
-    CustomItemDialog { id: customItemDialog; builder: builder }
+    CustomItemDialog { id: customItemDialog; objectName: "customItemDialog"; builder: builder }
 
     PrepareSpellsDialog { id: builderPrepareDialog; objectName: "builderPrepareDialog"; character: page.character }
 

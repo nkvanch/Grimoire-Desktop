@@ -8,6 +8,8 @@
 #include "ui/AppContext.h"
 #include "ui/DeviceIdentity.h"
 #include "ui/CampaignViewModel.h"
+#include "ui/EncounterViewModel.h"
+#include "ui/LiveSession.h"
 #include "ui/RulesetService.h"
 #include "ui/SessionClientService.h"
 #include "ui/SessionService.h"
@@ -29,6 +31,7 @@
 #include <QTemporaryDir>
 #include <QTcpSocket>
 
+#include <climits>
 #include <memory>
 #include <vector>
 
@@ -480,6 +483,148 @@ TEST_CASE("the DM is told when a player's character plays another rules version 
     report(2, "dnd5e-2014");   // the same version as the campaign: nothing to say
     CHECK(waitFor([&] { return noticeOfP1().isEmpty(); }));
     CHECK(room.service.needsAttention() == 0);
+}
+
+// Audit of 2026-12-28, 10 and 14
+TEST_CASE("an area and a set number are asked of a player in the room, and a second room hears its first report", "[app][session][audit]") {
+    SessionClientService::instance().disconnectFromRoom();
+    OpenRoom room;
+    REQUIRE(room.service.running());
+    EncounterViewModel fight;
+    fight.clearEncounter();
+    Encounter seed;
+    Combatant player;
+    player.kind = "player";
+    player.refId = "ch1";
+    player.name = "Aster";
+    player.hp = player.maxHp = 30;
+    seed.add(player);
+    Combatant ogre;
+    ogre.kind = "monster";
+    ogre.name = "Ogre";
+    ogre.hp = ogre.maxHp = 59;
+    seed.add(ogre);
+    emit LiveSession::instance().encounterReplaced(QString::fromStdString(seed.toJson().dump()));
+    auto row = [&](const char* name) {
+        for (const QVariant& c : fight.combatants())
+            if (c.toMap().value("name").toString() == QLatin1String(name)) return c.toMap();
+        return QVariantMap();
+    };
+    REQUIRE(row("Aster").value("hp").toInt() == 30);
+
+    // the hello names the character, as the app's own does
+    const QByteArray hello = helloOf(1).replace("\"nickname\"", "\"characterId\":\"ch1\",\"nickname\"");
+    auto socket = connectedTo(room.service.port());
+    socket->write(hello);
+    REQUIRE(waitFor([&] { return socket->bytesAvailable() > 0; }));
+    auto report = [&](int hp, int revision = 1, int tempHp = 0) {
+        const QJsonObject summary{{"name", "Aster"}, {"hp", hp}, {"maxHp", 30}, {"ac", 12}};
+        const QJsonObject vitals{{"tempHp", tempHp},
+                                 {"speed", 30},
+                                 {"exhaustion", 0},
+                                 {"conditions", QJsonArray()},
+                                 {"concentration", QJsonValue()},
+                                 {"deathSaves", QJsonObject{{"successes", 0}, {"failures", 0}, {"stable", false}}},
+                                 {"resources", QJsonArray()},
+                                 {"spellSlots", QJsonValue()}};
+        const QJsonObject body{{"kind", "player.report_character"}, {"characterId", "ch1"}, {"revision", revision}, {"summary", summary}, {"vitals", vitals}};
+        const QJsonObject op{{"opId", QStringLiteral("p1:%1").arg(revision)}, {"seq", revision}, {"body", body}};
+        socket->write(QJsonDocument(QJsonObject{{"type", "op"}, {"op", op}}).toJson(QJsonDocument::Compact) + '\n');
+    };
+    report(29);
+    REQUIRE(waitFor([&] { return row("Aster").value("hp").toInt() == 29; }));
+
+    const auto target = [&](const char* name, bool saved) { return QVariantMap{{"id", row(name).value("id")}, {"saved", saved}}; };
+    fight.applyArea(20, true, {target("Aster", true), target("Ogre", false)}, QStringLiteral("fire"), QStringLiteral("Fireball"));
+    CHECK(row("Ogre").value("hp").toInt() == 39);
+    CHECK(row("Aster").value("hp").toInt() == 29);   // their app answers and reports: changing it here would be undone by the next report
+    REQUIRE(room.service.requests().size() == 1);
+    CHECK(fight.message().contains(QStringLiteral("Asked Aster to take 10 damage")));
+
+    fight.setHp(row("Aster").value("id").toString(), 5);
+    CHECK(row("Aster").value("hp").toInt() == 29);
+    CHECK(room.service.requests().size() == 2);
+    CHECK(fight.message().contains(QStringLiteral("Asked Aster to take 24 damage")));
+
+    // temporary hit points take damage first, so setting a lower number asks for them too, and setting a higher one does not
+    report(20, 2, 6);
+    REQUIRE(waitFor([&] { return row("Aster").value("hp").toInt() == 20; }));
+    fight.setHp(row("Aster").value("id").toString(), 5);
+    CHECK(fight.message().contains(QStringLiteral("Asked Aster to take 21 damage")));
+    fight.setHp(row("Aster").value("id").toString(), 25);
+    CHECK(fight.message().contains(QStringLiteral("Asked Aster to heal 5")));
+    // the number comes from the player's device: an absurd one stays inside what a hit can carry, one below 0 counts as none
+    report(21, 3, INT_MAX);
+    REQUIRE(waitFor([&] { return row("Aster").value("hp").toInt() == 21; }));
+    fight.setHp(row("Aster").value("id").toString(), 5);
+    CHECK(fight.message().contains(QStringLiteral("Asked Aster to take 2147483647 damage")));
+    report(22, 4, -30);
+    REQUIRE(waitFor([&] { return row("Aster").value("hp").toInt() == 22; }));
+    fight.setHp(row("Aster").value("id").toString(), 5);
+    CHECK(fight.message().contains(QStringLiteral("Asked Aster to take 17 damage")));
+
+    // the next room of the evening: its first report has the number the last room's had
+    socket.reset();
+    room.service.stop();
+    room.service.start(QStringLiteral("Second room"), 0, true, QStringLiteral("host+dm"));
+    REQUIRE(room.service.running());
+    socket = connectedTo(room.service.port());
+    socket->write(hello);
+    REQUIRE(waitFor([&] { return socket->bytesAvailable() > 0; }));
+    report(12);
+    CHECK(waitFor([&] { return row("Aster").value("hp").toInt() == 12; }));
+    fight.clearEncounter();
+}
+
+// Audit of 2026-12-29: only an accepted request told the room before, so the DM read the hit points the character joined with
+TEST_CASE("a joined character's own sheet tells the room when its hit points change", "[app][session][audit]") {
+    SessionClientService::instance().disconnectFromRoom();
+    const QTemporaryDir folder;
+    const EnvFor oneStore("GRIMOIRE_CHARACTER_DB", folder.filePath(QStringLiteral("characters.db")).toUtf8());   // the sheet and the room page read one store
+    CharacterViewModel sheet;   // the character open on its own sheet, as the player plays it
+    REQUIRE(sheet.creation()
+                ->createNew({{"name", "Rowan"},
+                             {"rulesetId", "dnd5e-2014"},
+                             {"classId", "druid"},
+                             {"raceId", "human"},
+                             {"backgroundId", "acolyte"},
+                             {"level", 4},
+                             {"stats", QVariantMap{{"str", 10}, {"dex", 14}, {"con", 14}, {"int", 10}, {"wis", 15}, {"cha", 8}}}})
+                .isEmpty());
+    const int whole = sheet.hp();
+    REQUIRE(whole > 10);
+
+    OpenRoom room;
+    REQUIRE(room.service.running());
+    std::vector<std::pair<int, int>> reports;   // what the DM's side heard: hit points and their maximum
+    QObject listener;
+    QObject::connect(&room.service, &SessionService::characterReported, &listener,
+                     [&](const QString&, int hp, int maxHp, int) { reports.emplace_back(hp, maxHp); });
+
+    App app(QUrl(), QStringLiteral("live"));
+    app.clickText(QStringLiteral("Join a room"));
+    app.clickText(QStringLiteral("Rowan"));
+    app.type(QStringLiteral("joinHost"), QStringLiteral("127.0.0.1"));
+    app.type(QStringLiteral("joinPort"), QString::number(room.service.port()));
+    app.clickText(QStringLiteral("Join"));
+    REQUIRE(waitFor([&] { return !reports.empty(); }));
+    CHECK(reports.back() == std::pair(whole, whole));
+
+    reports.clear();
+    sheet.play()->damage(4, QString());
+    CHECK(waitFor([&] { return !reports.empty() && reports.back() == std::pair(whole - 4, whole); }));
+
+    // in a beast form a hit reaches the form, so its hit points are the ones the DM reads
+    for (const QVariant& card : sheet.play()->actionCards())
+        if (card.toMap().value("featureId").toString() == QStringLiteral("wild_shape"))
+            sheet.play()->useCard(QStringLiteral("wild_shape"), QString(), card.toMap().value("options").toList().first().toMap().value("id").toString(),
+                                  QString(), QString(), QString(), QStringList(), false);
+    REQUIRE(sheet.play()->wildShape().value("active").toBool());
+    REQUIRE(sheet.shownHp() != sheet.hp());
+    CHECK(waitFor([&] { return !reports.empty() && reports.back().first == sheet.shownHp() && reports.back().second == sheet.shownHp(); }));
+
+    SessionClientService::instance().disconnectFromRoom();
+    REQUIRE(waitFor([&] { return !SessionClientService::instance().connected(); }));
 }
 
 TEST_CASE("the DM is told what a player's character holds that the linked campaign does not allow", "[app][session][campaign][packages]") {

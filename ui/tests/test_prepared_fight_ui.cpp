@@ -2,6 +2,7 @@
 #include "ui/tests/AppHarness.h"
 
 #include "ui/CampaignViewModel.h"
+#include "ui/EncounterViewModel.h"
 #include "ui/LiveSession.h"
 #include "core/io/CharacterDocument.h"
 #include "core/io/JsonParse.h"
@@ -62,6 +63,54 @@ TEST_CASE("the Campaigns page prepares a fight from the library and runs it", "[
     CHECK(countShown("fightRun") == 2);
     CHECK(countShown("fightEdit") == 1);
     CHECK(countShown("fightExport") == 1);
+}
+
+// Both pickers start on the campaign's rules, and the other edition's monsters are one click away (2026-12-27).
+TEST_CASE("a fight takes the campaign's edition of a monster, or the edition picked", "[app][prepared-fight][editions]") {
+    App app(QUrl(), QStringLiteral("campaigns"));
+    auto* campaigns = qobject_cast<CampaignViewModel*>(app.wait(QStringLiteral("campaignsPage"))->property("viewModel").value<QObject*>());
+    REQUIRE(campaigns != nullptr);
+    const QString id = campaigns->createCampaign(QStringLiteral("The Ash Road"));
+    campaigns->setSelectedId(id);
+    campaigns->setRules(id, QVariantMap{{"rulesetId", "dnd5e-2024"}});
+    pump(200);
+
+    SECTION("prepared ahead of time") {
+        app.click(app.wait(QStringLiteral("prepareFight")));
+        pump(200);
+        app.type(QStringLiteral("fightSearch"), QStringLiteral("aboleth"));
+        app.click(app.wait(QStringLiteral("fightAddMonster")));
+        app.clickIn(QStringLiteral("monsterEdition"), QStringLiteral("D&D 5e (2014)"));
+        app.click(app.wait(QStringLiteral("fightAddMonster")));
+        app.type(QStringLiteral("fightSearch"), QStringLiteral("no such beast"));
+        CHECK(app.shown(QStringLiteral("noMonsters")));   // said, not an empty box
+        app.click(QStringLiteral("fightSave"));
+        pump(300);
+        const QVariantList fights = campaigns->selected().value("encounters").toList();
+        REQUIRE(fights.size() == 1);
+        QStringList chosen;
+        for (const QVariant& m : campaigns->encounterMonsters(id, fights.at(0).toMap().value("id").toString())) {
+            CHECK(m.toMap().value("installed").toBool());
+            chosen << m.toMap().value("monsterId").toString();
+        }
+        CHECK(chosen == QStringList{QStringLiteral("aboleth_2024"), QStringLiteral("aboleth")});
+    }
+    SECTION("added to the fight in progress") {
+        app.click(app.wait(QStringLiteral("navLiveplay")));
+        auto* enc = app.wait(QStringLiteral("livePlayPage"))->findChild<EncounterViewModel*>();
+        REQUIRE(enc != nullptr);
+        enc->clearEncounter();
+        app.clickText(QStringLiteral("Add combatants"));
+        pump(200);
+        app.type(QStringLiteral("monsterSearch"), QStringLiteral("aboleth"));
+        app.click(app.wait(QStringLiteral("addMonster")));
+        app.clickIn(QStringLiteral("monsterEdition"), QStringLiteral("D&D 5e (2014)"));
+        app.click(app.wait(QStringLiteral("addMonster")));
+        QStringList added;
+        for (const QVariant& c : enc->combatants()) added << c.toMap().value("refId").toString();
+        CHECK(added == QStringList{QStringLiteral("aboleth_2024"), QStringLiteral("aboleth")});
+        enc->clearEncounter();
+    }
 }
 
 // Audit of 2026-12-07, finding 15: "Run" put a prepared fight in the place of the one in progress, and the deletes of a prepared fight, a quest and a
