@@ -1,0 +1,235 @@
+{
+  "source": "Numbers typed from the System Reference Documents 5.1 and 5.2.1 (Wizards of the Coast LLC, CC-BY-4.0), 2026-12-29. NEVER correct this file from what an app shows: open the book.",
+  "proficiencyBonus": [2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6],
+  "5.1": {
+    "concentrationDc": [[1, 10], [21, 10], [22, 11], [41, 20], [62, 31], [100, 50]],
+    "addsToEverySave": {"feature": "Aura of Protection", "class": "paladin", "level": 6, "ability": "cha", "at": {"8": 1, "10": 1, "14": 2, "18": 4}},
+    "classes": {
+      "barbarian": {
+        "hitDie": 12,
+        "second": {"armor": ["shield"], "weapons": ["simple", "martial"], "tools": [], "skills": {"count": 0}, "instruments": 0},
+        "counts": [{"feature": "Rage", "pool": "rage_pool", "uses": [2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, null]}]
+      },
+      "bard": {
+        "hitDie": 8,
+        "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]],
+        "cantrips": [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+        "known": [4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 15, 16, 18, 19, 19, 20, 22, 22, 22],
+        "second": {"armor": ["light"], "weapons": [], "tools": [], "skills": {"count": 1, "from": "any"}, "instruments": 1},
+        "follows": [{"feature": "Bardic Inspiration", "pool": "bardic_inspiration_pool", "level": 1, "ability": "cha", "at": {"8": 1, "10": 1, "12": 1, "14": 2, "16": 3, "20": 5}}]
+      },
+      "cleric": {
+        "hitDie": 8,
+        "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]],
+        "cantrips": [3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+        "second": {"armor": ["light", "medium", "shield"], "weapons": [], "tools": [], "skills": {"count": 0}, "instruments": 0},
+        "counts": [{"feature": "Channel Divinity", "pool": "channel_divinity_pool", "uses": [0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3]}]
+      },
+      "druid": {
+        "hitDie": 8,
+        "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]],
+        "cantrips": [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+        "second": {"armor": ["light", "medium", "shield"], "weapons": [], "tools": [], "skills": {"count": 0}, "instruments": 0},
+        "counts": [{"feature": "Wild Shape", "pool": "wild_shape_pool", "uses": [0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, null]}]
+      },
+      "fighter": {
+        "hitDie": 10,
+        "second": {"armor": ["light", "medium", "shield"], "weapons": ["simple", "martial"], "tools": [], "skills": {"count": 0}, "instruments": 0},
+        "counts": [{"feature": "Second Wind", "pool": "second_wind_pool", "uses": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}, {"feature": "Action Surge", "pool": "action_surge_pool", "uses": [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2]}, {"feature": "Indomitable", "pool": "indomitable_pool", "uses": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3]}]
+      },
+      "monk": {
+        "hitDie": 8,
+        "second": {"armor": [], "weapons": ["simple", "Shortsword"], "tools": [], "skills": {"count": 0}, "instruments": 0},
+        "counts": [{"feature": "Ki", "pool": "ki_pool", "uses": [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}]
+      },
+      "paladin": {
+        "hitDie": 10,
+        "slots": [[], [2], [3], [3], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2], [4, 3, 3], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2]],
+        "second": {"armor": ["light", "medium", "shield"], "weapons": ["simple", "martial"], "tools": [], "skills": {"count": 0}, "instruments": 0},
+        "counts": [{"feature": "Lay on Hands", "pool": "lay_on_hands_pool", "uses": [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100]}],
+        "follows": [{"feature": "Divine Sense", "pool": "divine_sense_pool", "level": 1, "ability": "cha", "at": {"8": 0, "10": 1, "12": 2, "14": 3, "16": 4, "20": 6}}, {"feature": "Cleansing Touch", "pool": "cleansing_touch_pool", "level": 14, "ability": "cha", "at": {"8": 1, "10": 1, "12": 1, "14": 2, "16": 3, "20": 5}}]
+      },
+      "ranger": {
+        "hitDie": 10,
+        "slots": [[], [2], [3], [3], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2], [4, 3, 3], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2]],
+        "known": [0, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11],
+        "second": {"armor": ["light", "medium", "shield"], "weapons": ["simple", "martial"], "tools": [], "skills": {"count": 1, "from": ["Animal Handling", "Athletics", "Insight", "Investigation", "Nature", "Perception", "Stealth", "Survival"]}, "instruments": 0}
+      },
+      "rogue": {
+        "hitDie": 8,
+        "second": {"armor": ["light"], "weapons": [], "tools": ["Thieves' Tools"], "skills": {"count": 1, "from": ["Acrobatics", "Athletics", "Deception", "Insight", "Intimidation", "Investigation", "Perception", "Performance", "Persuasion", "Sleight of Hand", "Stealth"]}, "instruments": 0}
+      },
+      "sorcerer": {
+        "hitDie": 6,
+        "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]],
+        "cantrips": [4, 4, 4, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],
+        "known": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 12, 13, 13, 14, 14, 15, 15, 15, 15],
+        "second": {"armor": [], "weapons": [], "tools": [], "skills": {"count": 0}, "instruments": 0},
+        "counts": [{"feature": "Font of Magic", "pool": "sorcery_points", "uses": [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}]
+      },
+      "warlock": {
+        "hitDie": 8,
+        "pact": [[1, 1], [2, 1], [2, 2], [2, 2], [2, 3], [2, 3], [2, 4], [2, 4], [2, 5], [2, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [4, 5], [4, 5], [4, 5], [4, 5]],
+        "cantrips": [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+        "known": [2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15],
+        "second": {"armor": ["light"], "weapons": ["simple"], "tools": [], "skills": {"count": 0}, "instruments": 0}
+      },
+      "wizard": {
+        "hitDie": 6,
+        "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]],
+        "cantrips": [3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+        "second": {"armor": [], "weapons": [], "tools": [], "skills": {"count": 0}, "instruments": 0}
+      }
+    },
+    "species": {
+      "tiefling": [
+        {"lineage": null, "cantrips": ["thaumaturgy"], "spells": [["hellish_rebuke", 3, 2], ["darkness", 5, 2]]}
+      ]
+    },
+    "subclasses": {
+      "life_domain": {"class": "cleric", "spells": {"1": ["bless", "cure_wounds"], "3": ["lesser_restoration", "spiritual_weapon"], "5": ["beacon_of_hope", "revivify"], "7": ["death_ward", "guardian_of_faith"], "9": ["mass_cure_wounds", "raise_dead"]}},
+      "devotion": {"class": "paladin", "spells": {"3": ["protection_from_evil_and_good", "sanctuary"], "5": ["lesser_restoration", "zone_of_truth"], "9": ["beacon_of_hope", "dispel_magic"], "13": ["freedom_of_movement", "guardian_of_faith"], "17": ["commune", "flame_strike"]}},
+      "circle_land": {
+        "class": "druid",
+        "lands": {
+          "arctic": {"3": ["hold_person", "spike_growth"], "5": ["sleet_storm", "slow"], "7": ["freedom_of_movement", "ice_storm"], "9": ["commune_with_nature", "cone_of_cold"]},
+          "coast": {"3": ["mirror_image", "misty_step"], "5": ["water_breathing", "water_walk"], "7": ["control_water", "freedom_of_movement"], "9": ["conjure_elemental", "scrying"]},
+          "desert": {"3": ["blur", "silence"], "5": ["create_food_and_water", "protection_from_energy"], "7": ["blight", "hallucinatory_terrain"], "9": ["insect_plague", "wall_of_stone"]},
+          "forest": {"3": ["barkskin", "spider_climb"], "5": ["call_lightning", "plant_growth"], "7": ["divination", "freedom_of_movement"], "9": ["commune_with_nature", "tree_stride"]},
+          "grassland": {"3": ["invisibility", "pass_without_trace"], "5": ["daylight", "haste"], "7": ["divination", "freedom_of_movement"], "9": ["dream", "insect_plague"]},
+          "mountain": {"3": ["spider_climb", "spike_growth"], "5": ["lightning_bolt", "meld_into_stone"], "7": ["stone_shape", "stoneskin"], "9": ["passwall", "wall_of_stone"]},
+          "swamp": {"3": ["acid_arrow", "darkness"], "5": ["water_walk", "stinking_cloud"], "7": ["freedom_of_movement", "locate_creature"], "9": ["insect_plague", "scrying"]}
+        }
+      },
+      "fiend": {"class": "warlock", "list": ["burning_hands", "command", "blindness_deafness", "scorching_ray", "fireball", "stinking_cloud", "fire_shield", "wall_of_fire", "flame_strike", "hallow"]}
+    },
+    "dice": [
+      {"trait": "divine_strike_life", "class": "cleric", "subclass": "life_domain", "at": {"8": "1d8", "14": "2d8"}},
+      {"trait": "dragonborn_breath_red", "at": {"1": "2d6", "6": "3d6", "11": "4d6", "16": "5d6"}}
+    ],
+    "saves": {"monk": {"from": 14, "to": ["str", "dex", "con", "int", "wis", "cha"]}, "rogue": {"from": 15, "to": ["dex", "int", "wis"]}},
+    "anyClassSpells": {"class": "bard", "levels": {"10": 2, "14": 2, "18": 2}, "subclass": {"lore": {"6": 2}}}
+  },
+  "5.2.1": {
+    "concentrationDc": [[1, 10], [21, 10], [22, 11], [41, 20], [62, 30], [100, 30]],
+    "addsToEverySave": {"feature": "Aura of Protection", "class": "paladin_2024", "level": 6, "ability": "cha", "at": {"8": 1, "10": 1, "14": 2, "18": 4}},
+    "classes": {
+      "barbarian_2024": {
+        "hitDie": 12,
+        "second": {"armor": ["shield"], "weapons": ["martial"], "tools": [], "skills": {"count": 0}, "instruments": 0},
+        "counts": [{"feature": "Rage", "pool": "rage_pool", "uses": [2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6]}]
+      },
+      "bard_2024": {
+        "hitDie": 8,
+        "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]],
+        "cantrips": [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+        "prepared": [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22],
+        "second": {"armor": ["light"], "weapons": [], "tools": [], "skills": {"count": 1, "from": "any"}, "instruments": 1},
+        "follows": [{"feature": "Bardic Inspiration", "pool": "bardic_inspiration", "level": 1, "ability": "cha", "at": {"8": 1, "10": 1, "12": 1, "14": 2, "16": 3, "20": 5}}]
+      },
+      "cleric_2024": {
+        "hitDie": 8,
+        "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]],
+        "cantrips": [3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+        "prepared": [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22],
+        "second": {"armor": ["light", "medium", "shield"], "weapons": [], "tools": [], "skills": {"count": 0}, "instruments": 0},
+        "counts": [{"feature": "Channel Divinity", "pool": "channel_divinity", "uses": [0, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4]}]
+      },
+      "druid_2024": {
+        "hitDie": 8,
+        "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]],
+        "cantrips": [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+        "prepared": [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22],
+        "second": {"armor": ["light", "shield"], "weapons": [], "tools": [], "skills": {"count": 0}, "instruments": 0},
+        "counts": [{"feature": "Wild Shape", "pool": "wild_shape_pool", "uses": [0, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4]}]
+      },
+      "fighter_2024": {
+        "hitDie": 10,
+        "second": {"armor": ["light", "medium", "shield"], "weapons": ["martial"], "tools": [], "skills": {"count": 0}, "instruments": 0},
+        "counts": [{"feature": "Second Wind", "pool": "second_wind", "uses": [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]}, {"feature": "Action Surge", "pool": "action_surge", "uses": [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2]}, {"feature": "Indomitable", "pool": "indomitable", "uses": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3]}]
+      },
+      "monk_2024": {
+        "hitDie": 8,
+        "second": {"armor": [], "weapons": [], "tools": [], "skills": {"count": 0}, "instruments": 0},
+        "counts": [{"feature": "Monk's Focus", "pool": "focus_points", "uses": [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}]
+      },
+      "paladin_2024": {
+        "hitDie": 10,
+        "slots": [[2], [2], [3], [3], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2], [4, 3, 3], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2]],
+        "prepared": [2, 3, 4, 5, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14, 15, 15],
+        "second": {"armor": ["light", "medium", "shield"], "weapons": ["martial"], "tools": [], "skills": {"count": 0}, "instruments": 0},
+        "counts": [{"feature": "Lay On Hands", "pool": "lay_on_hands", "uses": [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100]}, {"feature": "Channel Divinity", "pool": "channel_divinity", "uses": [0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]}]
+      },
+      "ranger_2024": {
+        "hitDie": 10,
+        "slots": [[2], [2], [3], [3], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2], [4, 3, 3], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2]],
+        "prepared": [2, 3, 4, 5, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14, 15, 15],
+        "second": {"armor": ["light", "medium", "shield"], "weapons": ["martial"], "tools": [], "skills": {"count": 1, "from": ["Animal Handling", "Athletics", "Insight", "Investigation", "Nature", "Perception", "Stealth", "Survival"]}, "instruments": 0},
+        "counts": [{"feature": "Favored Enemy", "pool": "favored_enemy", "uses": [2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6]}],
+        "follows": [{"feature": "Tireless", "pool": "tireless", "level": 10, "ability": "wis", "at": {"8": 1, "10": 1, "12": 1, "14": 2, "16": 3, "20": 5}}, {"feature": "Nature's Veil", "pool": "natures_veil", "level": 14, "ability": "wis", "at": {"8": 1, "10": 1, "12": 1, "14": 2, "16": 3, "20": 5}}]
+      },
+      "rogue_2024": {
+        "hitDie": 8,
+        "second": {"armor": ["light"], "weapons": [], "tools": ["Thieves' Tools"], "skills": {"count": 1, "from": ["Acrobatics", "Athletics", "Deception", "Insight", "Intimidation", "Investigation", "Perception", "Persuasion", "Sleight of Hand", "Stealth"]}, "instruments": 0}
+      },
+      "sorcerer_2024": {
+        "hitDie": 6,
+        "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]],
+        "cantrips": [4, 4, 4, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],
+        "prepared": [2, 4, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22],
+        "second": {"armor": [], "weapons": [], "tools": [], "skills": {"count": 0}, "instruments": 0},
+        "counts": [{"feature": "Font of Magic", "pool": "sorcery_points", "uses": [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]}]
+      },
+      "warlock_2024": {
+        "hitDie": 8,
+        "pact": [[1, 1], [2, 1], [2, 2], [2, 2], [2, 3], [2, 3], [2, 4], [2, 4], [2, 5], [2, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [4, 5], [4, 5], [4, 5], [4, 5]],
+        "cantrips": [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+        "prepared": [2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15],
+        "second": {"armor": ["light"], "weapons": [], "tools": [], "skills": {"count": 0}, "instruments": 0}
+      },
+      "wizard_2024": {
+        "hitDie": 6,
+        "slots": [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]],
+        "cantrips": [3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+        "prepared": [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 18, 19, 21, 22, 23, 24, 25],
+        "second": {"armor": [], "weapons": [], "tools": [], "skills": {"count": 0}, "instruments": 0}
+      }
+    },
+    "species": {
+      "elf_2024": [
+        {"lineage": "drow", "cantrips": ["dancing_lights"], "spells": [["faerie_fire", 3, 1], ["darkness", 5, 2]]},
+        {"lineage": "high_elf", "cantrips": ["prestidigitation"], "spells": [["detect_magic", 3, 1], ["misty_step", 5, 2]]},
+        {"lineage": "wood_elf", "cantrips": ["druidcraft"], "spells": [["longstrider", 3, 1], ["pass_without_trace", 5, 2]]}
+      ],
+      "tiefling_2024": [
+        {"lineage": "abyssal", "cantrips": ["poison_spray", "thaumaturgy"], "spells": [["ray_of_sickness", 3, 1], ["hold_person", 5, 2]]},
+        {"lineage": "chthonic", "cantrips": ["chill_touch", "thaumaturgy"], "spells": [["false_life", 3, 1], ["ray_of_enfeeblement", 5, 2]]},
+        {"lineage": "infernal", "cantrips": ["fire_bolt", "thaumaturgy"], "spells": [["hellish_rebuke", 3, 1], ["darkness", 5, 2]]}
+      ]
+    },
+    "subclasses": {
+      "life_2024": {"class": "cleric_2024", "spells": {"3": ["aid", "bless", "cure_wounds", "lesser_restoration"], "5": ["mass_healing_word", "revivify"], "7": ["aura_of_life", "death_ward"], "9": ["greater_restoration", "mass_cure_wounds"]}},
+      "devotion_2024": {"class": "paladin_2024", "spells": {"3": ["protection_from_evil_and_good", "shield_of_faith"], "5": ["aid", "zone_of_truth"], "9": ["beacon_of_hope", "dispel_magic"], "13": ["freedom_of_movement", "guardian_of_faith"], "17": ["commune", "flame_strike"]}},
+      "fiend_2024": {"class": "warlock_2024", "spells": {"3": ["burning_hands", "command", "scorching_ray", "suggestion"], "5": ["fireball", "stinking_cloud"], "7": ["fire_shield", "wall_of_fire"], "9": ["geas", "insect_plague"]}},
+      "draconic_2024": {"class": "sorcerer_2024", "spells": {"3": ["alter_self", "chromatic_orb", "command", "dragons_breath"], "5": ["fear", "fly"], "7": ["arcane_eye", "charm_monster"], "9": ["legend_lore", "summon_dragon"]}},
+      "land_2024": {
+        "class": "druid_2024",
+        "lands": {
+          "arid": {"3": ["blur", "burning_hands"], "5": ["fireball"], "7": ["blight"], "9": ["wall_of_stone"]},
+          "polar": {"3": ["fog_cloud", "hold_person"], "5": ["sleet_storm"], "7": ["ice_storm"], "9": ["cone_of_cold"]},
+          "temperate": {"3": ["misty_step", "sleep"], "5": ["lightning_bolt"], "7": ["freedom_of_movement"], "9": ["tree_stride"]},
+          "tropical": {"3": ["ray_of_sickness", "web"], "5": ["stinking_cloud"], "7": ["polymorph"], "9": ["insect_plague"]}
+        }
+      }
+    },
+    "dice": [
+      {"trait": "rogue_2024_sneak_attack", "class": "rogue_2024", "at": {"1": "1d6", "3": "2d6", "5": "3d6", "7": "4d6", "9": "5d6", "11": "6d6", "13": "7d6", "15": "8d6", "17": "9d6", "19": "10d6"}},
+      {"trait": "cleric_2024_divine_spark", "class": "cleric_2024", "at": {"2": "1d8", "7": "2d8", "13": "3d8", "18": "4d8"}},
+      {"trait": "cleric_2024_blessed_divine_strike", "class": "cleric_2024", "at": {"7": "1d8", "14": "2d8"}},
+      {"trait": "druid_2024_fury_primal_strike", "class": "druid_2024", "at": {"7": "1d8", "15": "2d8"}},
+      {"trait": "druid_2024_land_lands_aid", "class": "druid_2024", "subclass": "land_2024", "at": {"3": "2d6", "10": "3d6", "14": "4d6"}},
+      {"trait": "dragonborn_2024_ancestry_red", "at": {"1": "1d10", "5": "2d10", "11": "3d10", "17": "4d10"}}
+    ],
+    "saves": {"monk_2024": {"from": 14, "to": ["str", "dex", "con", "int", "wis", "cha"]}, "rogue_2024": {"from": 15, "to": ["dex", "int", "wis", "cha"]}}
+  }
+}

@@ -31,4 +31,8 @@ OrderedJson flexibleBonusFeature(const OrderedJson& entity, const std::string& s
 // neither asks.
 const OrderedJson& speciesAsking(const OrderedJson& species, const OrderedJson* subrace, const char* question);
 
+// The species' own traits this subrace leaves in place (`replacesBaseFeatureIds`). A trait that is replaced takes its later spells with it, traits of
+// their own whose id is "<trait id>_<spell id>".
+std::vector<OrderedJson> speciesTraitsLeft(const OrderedJson& species, const OrderedJson* subrace);
+
 }   // namespace grimoire

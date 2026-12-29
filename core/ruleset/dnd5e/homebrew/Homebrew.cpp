@@ -10,7 +10,9 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <functional>
 #include <regex>
+#include <set>
 #include <sstream>
 
 namespace grimoire {
@@ -1418,7 +1420,14 @@ OrderedJson addSpeciesTraits(const OrderedJson& draft, const std::string& id, Or
 }   // namespace
 
 OrderedJson buildProgressionFromClass(const OrderedJson& cls) {
-    if (cls.contains("rawProgression") && cls["rawProgression"].is_object()) return cls["rawProgression"];
+    if (cls.contains("rawProgression") && cls["rawProgression"].is_object()) {
+        // a level that names no hit die (or 0) has the class's own
+        OrderedJson progression = cls["rawProgression"];
+        if (progression.contains("entries") && progression["entries"].is_array())
+            for (auto& entry : progression["entries"])
+                if (entry.is_object() && intMember(entry, "hpDie") == 0) entry["hpDie"] = intMember(cls, "hitDie");
+        return progression;
+    }
 
     const std::string classId = S(cls, "id");
     auto list = [&](const char* key) { return cls.contains(key) && cls[key].is_array() ? cls[key] : OrderedJson::array(); };
@@ -3011,6 +3020,75 @@ ValidationResult validateSpell(const OrderedJson& spell) {
     return finish(r);
 }
 
+namespace {
+
+bool isHitDie(const OrderedJson& die) {
+    if (!die.is_number()) return false;
+    const double d = die.get<double>();
+    return d == 4 || d == 6 || d == 8 || d == 10 || d == 12;
+}
+
+// what is wrong with one grant of a level; empty when nothing is. Only a feature and a count of uses are described in the grant itself, the rest
+// may name what they give by its id.
+std::string grantProblem(const OrderedJson& grant) {
+    const std::string kind = textMember(grant, "kind");
+    if (kind.empty() || memberOrNull(grant, "value").is_null()) return "must have a kind and a value";
+    if (kind != "feature" && kind != "resource") return {};
+    const OrderedJson& value = grant["value"];
+    if (!value.is_object()) return "must describe the " + kind;
+    if (kind == "resource")
+        return memberOrNull(value, "maximum").is_number() ? std::string() : "must say how many uses \"" + textMember(value, "name") + "\" has";
+    ValidationResult feature;
+    validateFeature(value, "feature", feature);
+    return feature.errors.empty() ? std::string() : "has a feature that is not complete: " + feature.errors.front().substr(std::string("feature.").size());
+}
+
+// What is wrong with the levels of a class or subclass, one by one (the phone app's levelErrors). What may be left out: the hit die (none or 0:
+// the class's is used) and an empty list.
+void levelErrors(const OrderedJson& entries, const std::string& path, bool wholeClass, std::vector<std::string>& errors) {
+    if (!entries.is_array()) {
+        errors.push_back(path + ": must be a list of levels");
+        return;
+    }
+    const size_t before = errors.size();
+    std::set<int> seen;
+    for (size_t i = 0; i < entries.size(); ++i) {
+        const OrderedJson& entry = entries[i];
+        const std::string at = path + "[" + std::to_string(i) + "]";
+        if (!entry.is_object()) {
+            errors.push_back(at + ": must be a level");
+            continue;
+        }
+        const OrderedJson& number = memberOrNull(entry, "level");
+        const int level = number.is_number() && number.get<double>() == std::floor(number.get<double>()) ? number.get<int>() : 0;
+        if (level < 1 || level > 20) {
+            errors.push_back(at + ": the level must be a whole number from 1 to 20");
+            continue;
+        }
+        const std::string of = "level " + std::to_string(level) + ": ";
+        if (!seen.insert(level).second) errors.push_back(of + "is there twice");
+        if (truthyMember(entry, "hpDie") && !isHitDie(entry["hpDie"])) errors.push_back(of + "the hit die must be 4, 6, 8, 10, or 12");
+        const auto list = [&](const char* name, const std::function<std::string(const OrderedJson&)>& problem) {
+            const OrderedJson& items = memberOrNull(entry, name);
+            if (items.is_null()) return;
+            if (!items.is_array()) {
+                errors.push_back(of + name + " must be a list");
+                return;
+            }
+            for (size_t n = 0; n < items.size(); ++n)
+                if (const std::string wrong = problem(items[n]); !wrong.empty()) errors.push_back(of + name + "[" + std::to_string(n) + "] " + wrong);
+        };
+        list("grants", grantProblem);
+        list("choices", [](const OrderedJson& c) {
+            const bool whole = memberOrNull(c, "id").is_string() && memberOrNull(c, "kind").is_string() && memberOrNull(c, "count").is_number();
+            return whole ? std::string() : std::string("must have an id, a kind and a count");
+        });
+    }
+    if (wholeClass && errors.size() == before && !seen.count(1)) errors.push_back(path + ": has no level 1");
+}
+
+}   // namespace
+
 ValidationResult validateClass(const OrderedJson& cls) {
     ValidationResult r;
     if (!cls.is_object()) {
@@ -3019,13 +3097,10 @@ ValidationResult validateClass(const OrderedJson& cls) {
     }
     if (!nonEmptyString(cls, "id")) r.errors.push_back("id: required string");
     if (!nonEmptyString(cls, "name")) r.errors.push_back("name: required string");
-    bool dieOk = false;
-    if (cls.contains("hitDie") && cls["hitDie"].is_number()) {
-        const double d = cls["hitDie"].get<double>();
-        dieOk = d == 4 || d == 6 || d == 8 || d == 10 || d == 12;
-    }
-    if (!dieOk) r.errors.push_back("hitDie: must be 4, 6, 8, 10, or 12");
+    if (!isHitDie(memberOrNull(cls, "hitDie"))) r.errors.push_back("hitDie: must be 4, 6, 8, 10, or 12");
     if (!(cls.contains("features") && cls["features"].is_array())) r.errors.push_back("features: must be an array");
+    if (const OrderedJson& raw = memberOrNull(cls, "rawProgression"); !raw.is_null())
+        levelErrors(memberOrNull(raw, "entries"), "rawProgression.entries", true, r.errors);
     return finish(r);
 }
 
@@ -3055,13 +3130,12 @@ ValidationResult validateSubclass(const OrderedJson& sub) {
     if (!nonEmptyString(sub, "id")) r.errors.push_back("id: required string");
     if (!nonEmptyString(sub, "name")) r.errors.push_back("name: required string");
     if (!nonEmptyString(sub, "classId")) r.errors.push_back("classId: required string");
-    if (!(sub.contains("entries") && sub["entries"].is_array())) {
-        r.errors.push_back("entries: must be an array");
-    } else {
+    const OrderedJson& levels = memberOrNull(sub, "entries");
+    levelErrors(levels, "entries", false, r.errors);
+    if (levels.is_array()) {
         size_t i = 0;
-        for (const auto& e : sub["entries"]) {
+        for (const auto& e : levels) {
             const std::string at = "entries[" + std::to_string(i++) + "]";
-            if (!(e.is_object() && e.contains("level") && e["level"].is_number())) r.errors.push_back(at + ".level: required number");
             if (!(e.is_object() && e.contains("grants") && e["grants"].is_array())) r.warnings.push_back(at + ".grants: missing (using [])");
             if (!(e.is_object() && e.contains("choices") && e["choices"].is_array())) r.warnings.push_back(at + ".choices: missing (using [])");
         }

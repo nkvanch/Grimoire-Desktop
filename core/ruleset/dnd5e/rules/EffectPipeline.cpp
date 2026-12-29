@@ -317,12 +317,11 @@ bool itemMechanicallyActive(const OrderedJson& instance, const OrderedJson* defi
 }
 
 // The levels in the class a feature comes from (Draconic Resilience: per Sorcerer level); nothing for any other feature.
-std::optional<double> ownClassLevel(const OrderedJson& entity, const OrderedJson& source) {
-    const std::string kind = textMember(source, "kind");
+std::optional<double> ownClassLevel(const OrderedJson& entity, const std::string& kind, const std::string& refId) {
     const char* idKey = kind == "class" ? "classId" : kind == "subclass" ? "subclassId" : nullptr;
     if (!idKey) return std::nullopt;
     for (const auto& c : arrayOrEmpty(objectOrEmpty(entity, "identity"), "classes"))
-        if (textMember(c, idKey) == textMember(source, "refId")) return numberOf(c, "level");
+        if (textMember(c, idKey) == refId) return numberOf(c, "level");
     return std::nullopt;
 }
 
@@ -352,11 +351,12 @@ Effects collectAllEffects(const OrderedJson& entity, std::vector<std::string>& u
         const OrderedJson& source = objectOrEmpty(fi, "source");
         const OrderedJson* lvl = anyMember(fi, "level");
         if (textMember(source, "kind") == "race" && lvl && lvl->is_number() && lvl->get<double>() > level) continue;
+        const std::optional<double> ownLevel = ownClassLevel(entity, textMember(source, "kind"), textMember(source, "refId"));
 
         OrderedJson inForce = effectsInForce(fi, entity, id);   // its own, then its active mode's (FeatureModes)
         addMissingHitPoints(inForce, id);
         for (const auto& effect : inForce) {
-            if (truthyMember(effect, "minLevel") && level < numberOf(effect, "minLevel").value_or(0)) continue;
+            if (truthyMember(effect, "minLevel") && ownLevel.value_or(level) < numberOf(effect, "minLevel").value_or(0)) continue;
             const OrderedJson* cond = anyMember(effect, "condition");
             if (cond && !cond->is_null()) {
                 if (!cond->is_string() || !conditionActive(cond->get<std::string>(), entity, activeConditionIds, worn)) continue;
@@ -384,7 +384,7 @@ Effects collectAllEffects(const OrderedJson& entity, std::vector<std::string>& u
                 fx.sourceId = id;
                 fx.appliedAt = (lvl && lvl->is_number()) ? static_cast<int>(lvl->get<double>()) : 0;
                 fx.sourceKind = textMember(source, "kind");
-                fx.ownClassLevel = ownClassLevel(entity, source);
+                fx.ownClassLevel = ownLevel;
                 effects.push_back(std::move(fx));
             }
         skipEffect:;
@@ -495,11 +495,24 @@ Effects collectAllEffects(const OrderedJson& entity, std::vector<std::string>& u
     return effects;
 }
 
-Effects foldKnownBonuses(Effects effects, double level, double pb) {
+// the saving throws the class gives proficiency in
+std::set<std::string> classSaves(const OrderedJson& entity) {
+    std::set<std::string> saves;
+    for (const auto& p : arrayOrEmpty(objectOrEmpty(entity, "proficiencies"), "savingThrows"))
+        if (p.is_string()) saves.insert(p.get<std::string>());
+    return saves;
+}
+
+const std::string kSavePrefix = "savingThrows.";
+
+// The bonuses that depend only on the level, folded into each effect's own number. A saving throw takes the proficiency bonus once, however many
+// sources give the proficiency (`proficient`: the saves that have it already).
+Effects foldKnownBonuses(Effects effects, double level, double pb, std::set<std::string> proficient) {
     for (Fx& ae : effects) {
-        const bool addPb = truthyMember(ae.effect, "addProficiencyBonus");
+        bool addPb = truthyMember(ae.effect, "addProficiencyBonus");
+        if (addPb && ae.target().rfind(kSavePrefix, 0) == 0) addPb = proficient.insert(ae.target().substr(kSavePrefix.size())).second;
         const double perLevel = numberOf(ae.effect, "addPerLevel").value_or(0);
-        if (!addPb && perLevel == 0) continue;
+        if (!truthyMember(ae.effect, "addProficiencyBonus") && perLevel == 0) continue;
         const double base = ae.value().value_or(0);
         ae.setValue(base + (addPb ? pb : 0) + (perLevel != 0 ? perLevel * ae.ownClassLevel.value_or(level) : 0));
     }
@@ -592,6 +605,16 @@ void deriveHitDieTier(DerivedRun& r, NativeDerived& out) {
     out.maxHpBonus = static_cast<int>(std::trunc(resolveForTarget("max_hp", all))) + static_cast<int>(tierBonus);
 }
 
+// "add your <ability> modifier to ..." folded into each effect's own number; `minModifier` is the least it adds ("minimum bonus of +1")
+void foldAbilityModifiers(Effects& effects, const Stats& scores) {
+    for (Fx& ae : effects) {
+        const std::string ab = textMember(ae.effect, "addAbilityModifier");
+        if (ab.empty() || !isAbility(ab)) continue;
+        const double modifier = mod(scores.at(ab));
+        ae.setValue(ae.value().value_or(0) + std::max(modifier, numberOf(ae.effect, "minModifier").value_or(modifier)));
+    }
+}
+
 // the scores every later stage reads: the effects' modifiers; in Wild Shape the beast's physical scores (the mental ones stay); then
 // the overrides; and "add your <ability> modifier to ..." folded into each effect's value
 void settleAbilityScores(DerivedRun& r) {
@@ -621,10 +644,7 @@ void settleAbilityScores(DerivedRun& r) {
         r.overrideByStat[textMember(*o, "stat")] = {textMember(*o, "operation"), numberOf(*o, "value").value_or(0)};
     }
     for (const char* ab : kAbilities) effective[ab] = r.withOverride(effective[ab], ab);
-    for (Fx& ae : all) {
-        const std::string ab = textMember(ae.effect, "addAbilityModifier");
-        if (!ab.empty() && isAbility(ab)) ae.setValue(ae.value().value_or(0) + mod(effective[ab]));
-    }
+    foldAbilityModifiers(all, effective);
 }
 
 // the skills' proficiency and expertise, and the lists of proficiencies the recompute rebuilds (the weapons are the attacks' too)
@@ -635,13 +655,15 @@ struct Proficiencies {
 
 Proficiencies deriveProficiencies(DerivedRun& r, NativeDerived& out) {
     const OrderedJson& entity = r.entity;
-    const double level = r.level;
     Effects& all = r.all;
     const dnd5e::Vocabulary vocabulary = vocabularyFor(r.items);
+    auto inEffectYet = [&](const OrderedJson& e) {
+        const double from = numberOf(e, "minLevel").value_or(0);
+        return from == 0 || ownClassLevel(entity, textMember(e, "sourceKind"), textMember(e, "sourceId")).value_or(r.level) >= from;
+    };
     std::set<std::string> trained, expertise;
     for (const auto& e : arrayOrEmpty(entity, "entitlements")) {
-        const double minLevel = numberOf(e, "minLevel").value_or(0);
-        if (minLevel != 0 && level < minLevel) continue;
+        if (!inEffectYet(e)) continue;
         const std::string kind = textMember(e, "kind");
         if (kind == "skill_proficiency") trained.insert(textMember(e, "key"));
         else if (kind == "skill_expertise") expertise.insert(textMember(e, "key"));
@@ -698,8 +720,7 @@ Proficiencies deriveProficiencies(DerivedRun& r, NativeDerived& out) {
     };
     std::vector<std::string> entArmor, entWeapons, entTools, entLanguages, entSpells, entCantrips;
     for (const auto& e : arrayOrEmpty(entity, "entitlements")) {
-        const double minLevel = numberOf(e, "minLevel").value_or(0);
-        if (minLevel != 0 && level < minLevel) continue;
+        if (!inEffectYet(e)) continue;
         const std::string kind = textMember(e, "kind"), key = textMember(e, "key");
         if (kind == "armor_proficiency") pushUnique(entArmor, key, false);
         else if (kind == "weapon_proficiency") pushUnique(entWeapons, key, false);
@@ -992,10 +1013,7 @@ OrderedJson deriveSavingThrows(DerivedRun& r) {
     Effects& all = r.all;
     Stats& effective = r.effective;
     const Stats saveStats = applyAbilitySubstitutions(effective, all, "saving_throws");
-    std::set<std::string> saveProficiencies;
-    for (const auto& p : arrayOrEmpty(objectOrEmpty(entity, "proficiencies"), "savingThrows")) {
-        if (p.is_string()) saveProficiencies.insert(p.get<std::string>());
-    }
+    const std::set<std::string> saveProficiencies = classSaves(entity);   // one a feature adds is in that effect's own number
     OrderedJson savingThrows = OrderedJson::object();
     for (const char* ab : kAbilities) {
         const double v = mod(saveStats.at(ab)) + (saveProficiencies.count(ab) ? pb : 0) + resolveForTarget(std::string("savingThrows.") + ab, all);
@@ -1340,7 +1358,7 @@ NativeDerived recomputeDerived(const CharacterDocument& character, const ItemCat
     const OrderedJson& entity = character.entity();
     const double level = numberOf(objectOrEmpty(entity, "identity"), "level").value_or(1);
     const double pb = proficiencyBonusForLevel(static_cast<int>(level));
-    DerivedRun r{entity, items, level, pb, foldKnownBonuses(collectAllEffects(entity, out.unsupported, items), level, pb), {}, nullptr, {}};
+    DerivedRun r{entity, items, level, pb, foldKnownBonuses(collectAllEffects(entity, out.unsupported, items), level, pb, classSaves(entity)), {}, nullptr, {}};
 
     // the stages, in the order their overrides are taken and their parts of `out` written
     deriveHitDieTier(r, out);
@@ -1437,6 +1455,19 @@ int characterLevel(const OrderedJson& entity, int whenMissing) {
     return identity.contains("level") && identity["level"].is_number() ? identity["level"].get<int>() : whenMissing;
 }
 
+int sourceLevel(const OrderedJson& entity, const std::string& sourceKind, const std::string& sourceId) {
+    return static_cast<int>(ownClassLevel(entity, sourceKind, sourceId).value_or(characterLevel(entity)));
+}
+
+std::set<std::string> proficientSaves(const OrderedJson& entity, const ItemCatalog* items) {
+    std::set<std::string> saves = classSaves(entity);
+    for (const auto& view : activeEffectsOfEntity(entity, items)) {
+        const std::string target = textMember(view.effect, "target");
+        if (truthyMember(view.effect, "addProficiencyBonus") && target.rfind(kSavePrefix, 0) == 0) saves.insert(target.substr(kSavePrefix.size()));
+    }
+    return saves;
+}
+
 int abilityModifierFromEffects(const CharacterDocument& character, const std::string& ability, const ItemCatalog* items) {
     std::vector<std::string> ignored;
     const Effects all = collectAllEffects(character.entity(), ignored, items);
@@ -1464,6 +1495,21 @@ std::vector<ActiveEffectView> activeEffectsOfEntity(const OrderedJson& entity, c
     return out;
 }
 
+namespace {
+
+// every effect in force with its number worked out (level, proficiency bonus, ability modifier): what an explanation has to be built from
+std::vector<ActiveEffectView> effectsInNumbers(const OrderedJson& entity, const ItemCatalog* items) {
+    std::vector<std::string> unsupported;
+    const double level = characterLevel(entity, 1), pb = proficiencyBonusForLevel(static_cast<int>(level));
+    Effects all = foldKnownBonuses(collectAllEffects(entity, unsupported, items), level, pb, classSaves(entity));
+    foldAbilityModifiers(all, applyStatModifiers(statsOf(entity), all));
+    std::vector<ActiveEffectView> out;
+    for (const Fx& fx : all) out.push_back({fx.effect, fx.sourceName, fx.sourceKind});
+    return out;
+}
+
+}   // namespace
+
 // ── explainability (src/engine/audit.ts) ──────────────────────────────────────────────────────────────────────────────────
 
 std::vector<ValuePart> resolveTargetBreakdown(const std::string& target, const std::vector<ActiveEffectView>& effects) {
@@ -1490,7 +1536,7 @@ std::vector<ValuePart> resolveTargetBreakdown(const std::string& target, const s
             }
         } else if (op == "add") {
             addSum += *v;
-            parts.push_back({label, static_cast<int>(*v)});
+            if (*v != 0) parts.push_back({label, static_cast<int>(*v)});
         } else if (op == "multiply") {
             product *= *v;
             hasMultiply = true;
@@ -1524,7 +1570,7 @@ std::string abilityModifierLabel(const std::string& ability) {
 
 std::optional<std::vector<ValuePart>> explainStat(const CharacterDocument& character, const std::string& stat, const ItemCatalog* items) {
     const OrderedJson& entity = character.entity();
-    const std::vector<ActiveEffectView> effects = activeEffectsOf(character, items);
+    const std::vector<ActiveEffectView> effects = effectsInNumbers(entity, items);
     const int level = characterLevel(entity, 1);
     const int pb = proficiencyBonusForLevel(level);
     auto abilityPart = [&](const std::string& ability) {
@@ -1543,11 +1589,7 @@ std::optional<std::vector<ValuePart>> explainStat(const CharacterDocument& chara
         if (!isAbility(ability)) return std::nullopt;
         std::vector<ValuePart> parts;
         parts.push_back(abilityPart(ability));
-        bool proficient = false;
-        for (const auto& p : arrayOrEmpty(objectOrEmpty(entity, "proficiencies"), "savingThrows")) {
-            if (p.is_string() && p.get<std::string>() == ability) proficient = true;
-        }
-        if (proficient) parts.push_back({"Proficiency bonus", pb});
+        if (classSaves(entity).count(ability)) parts.push_back({"Proficiency bonus", pb});
         for (auto& p : resolveTargetBreakdown("savingThrows." + ability, effects)) parts.push_back(p);
         return parts;
     }

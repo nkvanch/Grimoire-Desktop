@@ -63,4 +63,17 @@ const OrderedJson& speciesAsking(const OrderedJson& species, const OrderedJson* 
     return subrace && subrace->contains(question) && (*subrace)[question].is_object() ? *subrace : species;
 }
 
+std::vector<OrderedJson> speciesTraitsLeft(const OrderedJson& species, const OrderedJson* subrace) {
+    const auto replaced = [&](const std::string& trait) {
+        if (!subrace) return false;
+        for (const auto& id : arrayOrEmpty(*subrace, "replacesBaseFeatureIds"))
+            if (id.is_string() && (trait == id.get<std::string>() || trait.rfind(id.get<std::string>() + "_", 0) == 0)) return true;
+        return false;
+    };
+    std::vector<OrderedJson> left;
+    for (const auto& trait : arrayOrEmpty(species, "features"))
+        if (!replaced(textMember(trait, "id"))) left.push_back(trait);
+    return left;
+}
+
 }   // namespace grimoire

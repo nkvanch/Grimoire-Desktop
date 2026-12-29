@@ -1,5 +1,6 @@
 #include "core/ruleset/dnd5e/rules/ItemCustomize.h"
 #include "core/io/JsonMembers.h"
+#include "core/ruleset/dnd5e/rules/Leveling.h"
 
 #include <algorithm>
 #include <cctype>
@@ -188,10 +189,8 @@ ItemEdits itemEditsOf(const OrderedJson& item) {
 bool usesEditable(const OrderedJson& item) {
     if (!item.contains("resources") || !item["resources"].is_array() || item["resources"].empty()) return true;
     const OrderedJson& pool = item["resources"][0];
-    for (const char* key : {"perProficiencyBonus", "perAbilityModifier", "perLevel", "maxFormula"}) {
-        if (pool.contains(key) && !pool[key].is_null() && !(pool[key].is_boolean() && !pool[key].get<bool>())) return false;
-    }
-    return true;
+    return !truthyMember(pool, "maxFormula") &&
+           std::none_of(std::begin(kCountFormula), std::end(kCountFormula), [&](const char* key) { return truthyMember(pool, key); });
 }
 
 bool hasEdits(const OrderedJson& item, const ItemEdits& edits) {

@@ -152,14 +152,7 @@ std::vector<std::string> summaryRows(const CharacterDocument& before, const Char
         }
     }
 
-    auto savesOf = [](const OrderedJson& entity) {
-        std::set<std::string> out;
-        for (const auto& s : arrayOrEmpty(entity.at("proficiencies"), "savingThrows")) {
-            if (s.is_string()) out.insert(s.get<std::string>());
-        }
-        return out;
-    };
-    const auto bSaves = savesOf(be), aSaves = savesOf(ae);
+    const auto bSaves = proficientSaves(be, &catalog), aSaves = proficientSaves(ae, &catalog);
     for (const char* ab : kAbilities) {
         if (!bSaves.count(ab) && aSaves.count(ab)) rows.push_back(upper(ab) + " saving throws: proficient");
     }
@@ -320,9 +313,9 @@ void previewMonster(PreviewResult& result, const OrderedJson& record, const Item
     result.rows.push_back("Passive Perception: " + numberText2(e["derived"], "passivePerception"));
     result.rows.push_back("Passive Investigation: " + numberText2(e["derived"], "passiveInvestigation"));
     result.rows.push_back("Passive Insight: " + numberText2(e["derived"], "passiveInsight"));
-    for (const auto& ab : e["proficiencies"]["savingThrows"]) {
-        if (!ab.is_string()) continue;
-        const std::string key = ab.get<std::string>();
+    const std::set<std::string> saves = proficientSaves(e, &catalogIn);
+    for (const std::string key : kAbilities) {
+        if (!saves.count(key)) continue;
         const int bonus = e["derived"]["savingThrows"].contains(key) ? e["derived"]["savingThrows"][key].get<int>() : 0;
         std::string upper = key;
         for (auto& c : upper) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));

@@ -17,8 +17,9 @@ int sum(int a, int b) { return static_cast<int>(std::clamp<long long>(static_cas
 
 } // namespace
 
-void applyRequestedChanges(CharacterDocument& character, const OrderedJson& changes, const ItemCatalog* items, bool deathSavesPersist) {
-    if (!changes.is_array()) return;
+std::string applyRequestedChanges(CharacterDocument& character, const OrderedJson& changes, const ItemCatalog* items, bool deathSavesPersist) {
+    std::string reminder;
+    if (!changes.is_array()) return reminder;
     OrderedJson& entity = character.entity();
 
     for (const auto& change : changes) {
@@ -32,8 +33,10 @@ void applyRequestedChanges(CharacterDocument& character, const OrderedJson& chan
             } else if (delta < 0) {
                 const int damage = delta == INT_MIN ? INT_MAX : -delta;
                 const OrderedJson& form = memberOrNull(entity, "wildShapeState");
-                if (form.is_object() && flagMember(form, "active", false)) applyWildShapeDamage(character, damage, {}, false, items, deathSavesPersist);
-                else applyDamage(character, damage, {}, items, deathSavesPersist);
+                const bool inForm = form.is_object() && flagMember(form, "active", false);
+                const HpChange hit = inForm ? applyWildShapeDamage(character, damage, {}, false, items, deathSavesPersist)
+                                            : applyDamage(character, damage, {}, items, deathSavesPersist);
+                if (!hit.reminder.empty()) reminder += (reminder.empty() ? "" : ". ") + hit.reminder;
             }
         } else if (kind == "max_hp") {
             OrderedJson& hp = entity["resources"]["hp"];
@@ -68,6 +71,7 @@ void applyRequestedChanges(CharacterDocument& character, const OrderedJson& chan
     }
 
     reconcileEntity(character, items);
+    return reminder;
 }
 
 } // namespace grimoire

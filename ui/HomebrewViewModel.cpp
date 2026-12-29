@@ -413,6 +413,15 @@ OrderedJson compileMonster(const OrderedJson& draft, const std::string& id, cons
     return compileMonsterFields(draft, id, featureFor, &pools, record.contains("skills") ? &record["skills"] : nullptr);
 }
 
+// What taking the class as a second class gives: the form writes its armor, weapons and tools, the rest (languages, choices) stays as the record had it.
+void keepSecondClass(OrderedJson& fields, const OrderedJson& before) {
+    OrderedJson all = objectOrEmpty(before, "multiclassProficiencies");
+    for (const char* key : {"armor", "weapons", "tools"}) all.erase(key);
+    for (const auto& [key, value] : objectOrEmpty(fields, "multiclassProficiencies").items()) all[key] = value;
+    if (all.empty()) fields.erase("multiclassProficiencies");
+    else fields["multiclassProficiencies"] = all;
+}
+
 // What a builder's draft becomes: the compiled fields laid over the record being edited (what the compile controls is replaced, the rest
 // stays), checked. Save keeps the result; Test applies it to a scratch character.
 struct Assembled {
@@ -443,6 +452,7 @@ Assembled assemble(const std::string& kind, const OrderedJson& json, const std::
         verdict = validateItem(fields);
     } else if (kind == "class") {
         fields = compileClassFields(json, id, installedVocabulary());
+        if (existing) keepSecondClass(fields, existing->json);
         OrderedJson shown = fields;
         shown["features"] = existing && existing->json.contains("features") ? existing->json["features"] : OrderedJson::array();
         verdict = validateClass(shown);

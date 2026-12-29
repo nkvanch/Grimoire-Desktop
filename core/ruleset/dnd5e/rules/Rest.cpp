@@ -332,30 +332,37 @@ void syncHpThresholdConditions(OrderedJson& entity) {
     }
 }
 
-// syncFormulaResources: pools that follow an ability modifier or the level
-void syncFormulaResources(OrderedJson& entity, const NativeDerived& nd, int level) {
+// The maximum a count's formula gives now, or nothing when it has none and the number is the rule (the phone app's countNow).
+std::optional<int> countNow(const OrderedJson& entity, const NativeDerived& nd, const OrderedJson& count) {
+    if (const std::string formula = textMember(count, "maxFormula"); !formula.empty()) {
+        // a formula that cannot be worked out (or comes to dice) leaves the maximum where it was; so does a result past 10000, a mistake in it
+        const auto value = evaluateFormula(formula, formulaInputsFrom(entity, nd.abilityScores));
+        if (!value || !value->isPlainNumber() || value->flat >= 10000) return std::nullopt;
+        return std::max(0, static_cast<int>(std::floor(value->flat)));
+    }
+    const int plus = intMember(count, "maximumPlus");
+    // "1 + your Charisma modifier" can come down to none; the modifier alone is at least 1
+    if (const std::string ability = textMember(count, "perAbilityModifier"); !ability.empty() && nd.abilityScores.contains(ability))
+        return std::max(plus ? 0 : 1, plus + abilityModifier(nd.abilityScores[ability].get<int>()));
+    if (truthyMember(count, "perLevel"))
+        return std::max(
+            0, plus + static_cast<int>(numberMember(count, "perLevel") * sourceLevel(entity, textMember(count, "sourceKind"), textMember(count, "sourceId"))));
+    if (truthyMember(count, "perProficiencyBonus"))   // true counts as 1
+        return plus + static_cast<int>(numberMember(count, "perProficiencyBonus", 1) * proficiencyBonusForLevel(characterLevel(entity)));
+    return std::nullopt;
+}
+
+// keeps every count with a formula at what the formula gives; what is spent stays spent
+void syncFormulaResources(OrderedJson& entity, const NativeDerived& nd) {
     OrderedJson& res = entity["resources"];
-    if (res.contains("custom") && res["custom"].is_array()) {
-        for (auto& r : res["custom"]) {
-            const std::string ability = textMember(r, "perAbilityModifier");
-            const double perLevel = r.contains("perLevel") && r["perLevel"].is_number() ? r["perLevel"].get<double>() : 0;
-            int target = -1;
-            if (r.contains("maxFormula") && r["maxFormula"].is_string()) {
-                // a formula that cannot be worked out (or comes to dice) leaves the maximum where it was
-                const auto value = evaluateFormula(r["maxFormula"].get<std::string>(), formulaInputsFrom(entity, nd.abilityScores));
-                // a result past 10000 is a mistake in the formula, not a number of uses: the maximum stays where it was
-                if (value && value->isPlainNumber() && value->flat < 10000) target = std::max(0, static_cast<int>(std::floor(value->flat)));
-            } else if (!ability.empty() && nd.abilityScores.contains(ability)) {
-                target = std::max(1, abilityModifier(nd.abilityScores[ability].get<int>()));
-            } else if (perLevel != 0) {
-                target = std::max(0, static_cast<int>(perLevel * level));
-            }
-            if (target < 0 || intMember(r, "maximum") == target) continue;
-            const int spent = std::max(0, intMember(r, "maximum") - intMember(r, "current"));
-            r["maximum"] = target;
-            r["baseMaximum"] = target;
-            r["current"] = std::max(0, target - spent);
-        }
+    if (!res.contains("custom") || !res["custom"].is_array()) return;
+    for (auto& r : res["custom"]) {
+        const auto target = countNow(entity, nd, r);
+        if (!target || intMember(r, "maximum") == *target) continue;
+        const int spent = std::max(0, intMember(r, "maximum") - intMember(r, "current"));
+        r["maximum"] = *target;
+        r["baseMaximum"] = *target;
+        r["current"] = std::max(0, *target - spent);
     }
 }
 
@@ -421,19 +428,6 @@ void reconcileEntity(CharacterDocument& character, const ItemCatalog* items) {
     // a companion's hit point maximum follows the owner's current level, same "recompute at the chokepoint" approach (G08)
     syncCompanionFromOwner(entity, level);
 
-    // syncProficiencyResources: a pool that follows the proficiency bonus
-    if (OrderedJson& res = entity["resources"]; res.contains("custom") && res["custom"].is_array()) {
-        const int pb = proficiencyBonusForLevel(level);
-        for (auto& r : res["custom"]) {
-            if (!truthyMember(r, "perProficiencyBonus") || r.contains("maxFormula")) continue;   // a formula is the maximum's one rule
-            if (intMember(r, "maximum") == pb) continue;
-            const int spent = std::max(0, intMember(r, "maximum") - intMember(r, "current"));
-            r["maximum"] = pb;
-            r["baseMaximum"] = pb;
-            r["current"] = std::max(0, pb - spent);
-        }
-    }
-
     syncTransformation(entity);   // a homebrew form whose feature went ends, before its numbers are worked out (core/ruleset/dnd5e/rules/Transformation)
     const NativeDerived nd = recomputeDerived(character, items);
 
@@ -464,7 +458,7 @@ void reconcileEntity(CharacterDocument& character, const ItemCatalog* items) {
     // state being asked for), so calling this on every reconcile, not just when HP actually changes, is safe.
     syncHpThresholdConditions(entity);
 
-    syncFormulaResources(entity, nd, level);
+    syncFormulaResources(entity, nd);
 
     // summons (core/ruleset/dnd5e/rules/Summons): one whose feature is gone goes, the maximums follow their formulas
     syncSummons(entity, formulaInputsFrom(entity, nd.abilityScores));
@@ -657,6 +651,7 @@ void dropConcentration(OrderedJson& entity) {
     entity["features"] = features;
     sc["concentrating"] = nullptr;
     sc.erase("concentratingDuration");
+    entity.erase("concentrationDue");   // the saves the phone app still held open for it
     if (!entity["conditionMonitor"].is_object()) entity["conditionMonitor"] = OrderedJson::object();
     if (!entity["conditionMonitor"]["flags"].is_object()) entity["conditionMonitor"]["flags"] = OrderedJson::object();
     entity["conditionMonitor"]["flags"]["concentrating"] = false;

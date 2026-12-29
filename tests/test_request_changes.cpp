@@ -5,6 +5,7 @@
 #include "tests/TestSupport.h"
 #include "core/ruleset/dnd5e/content/Items.h"
 #include "core/io/CharacterDocument.h"
+#include "core/ruleset/dnd5e/rules/Hitpoints.h"
 #include "core/ruleset/dnd5e/rules/RequestChanges.h"
 #include "core/ruleset/dnd5e/rules/WildShape.h"
 
@@ -142,6 +143,30 @@ TEST_CASE("condition_add and condition_remove go through the real catalog", "[re
 
     applyRequestedChanges(doc, OrderedJson::array({OrderedJson{{"kind", "condition_remove"}, {"conditionId", "poisoned"}}}), &srdItems());
     CHECK_FALSE(hasPoisoned());
+}
+
+TEST_CASE("a hit says what save it leaves for someone who concentrates, on the sheet and in a room alike", "[requestchanges][concentration][audit]") {
+    // SRD 5.1, Concentration: DC 10 or half the damage taken, whichever is higher; being incapacitated ends it
+    CharacterDocument doc = fighter();
+    doc.entity()["resources"]["hp"] = OrderedJson{{"current", 60}, {"maximum", 60}, {"temp", 0}};
+    const auto send = [&](int delta) { return applyRequestedChanges(doc, OrderedJson::array({OrderedJson{{"kind", "hp"}, {"delta", delta}}}), &srdItems()); };
+    CHECK(send(-24).empty());   // nobody concentrates
+
+    doc.entity()["spellcasting"]["concentrating"] = "bless";
+    CHECK(send(-7) == "Concentration: Constitution save, DC 10");
+    CHECK(applyDamage(doc, 24, {}, &srdItems()).reminder == "Concentration: Constitution save, DC 12");
+    CHECK(send(-1).ends_with("DC 10"));
+    CHECK(send(3).empty());   // healing
+    CHECK(send(-24) == "At 0 hit points concentration ends");
+}
+
+TEST_CASE("a hit that ends a beast form is one concentration save, for the whole hit", "[requestchanges][concentration][audit]") {
+    CharacterDocument doc = loadCharacter("synthetic/sheet-ws-damage-absorbed.json");
+    doc.entity()["spellcasting"]["concentrating"] = "bless";
+    doc.entity()["resources"]["hp"] = OrderedJson{{"current", 90}, {"maximum", 90}, {"temp", 0}};
+    doc.entity()["wildShapeState"]["beastHp"] = 6;
+    CHECK(applyWildShapeDamage(doc, 46, {}, false, &srdItems()).reminder == "Concentration: Constitution save, DC 23");
+    CHECK(doc.entity()["resources"]["hp"]["current"] == 50);
 }
 
 TEST_CASE("concentration_break actually ends a real active concentration", "[requestchanges][req-G21]") {

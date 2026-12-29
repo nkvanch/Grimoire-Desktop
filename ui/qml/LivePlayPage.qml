@@ -41,13 +41,17 @@ Item {
     }
     // a DM's accepted change that could not be applied to the attached character: said, not dropped (found 2026-11-16)
     property string acceptedChangeError: ""
+    property string acceptedChangeReminder: ""   // what an accepted hit leaves to do: the concentration save
     function applyAccepted(accepted) {
         const failed = []
+        const reminders = []
         for (const a of accepted) {
             const result = joinCharacter.play.applyRequestedChanges(a.changes)
+            if (result.reminder) reminders.push(result.reminder)
             if (!result.ok) failed.push(result.error || "A change the DM accepted could not be applied.")
         }
         if (accepted.length > 0) acceptedChangeError = failed.join(" ")
+        if (reminders.length > 0) acceptedChangeReminder = reminders.join(". ")   // stays until it is dismissed: the save is still owed
     }
     property bool reportedCharacter: false
     property string reportedPolicy: ""   // the room's campaign rules the last report was made against
@@ -203,9 +207,9 @@ Item {
             }
         }
 
-        // a DM's accepted change that could not be applied: across the page, under the header, whatever part of the page is showing; Dismiss clears it
+        // a DM's accepted change that could not be applied, or leaves a save to make: across the page, under the header, whatever part of the page is showing; Dismiss clears it
         RowLayout {
-            visible: page.acceptedChangeError.length > 0
+            visible: page.acceptedChangeError.length > 0 || page.acceptedChangeReminder.length > 0
             Layout.fillWidth: true
             Layout.leftMargin: Theme.space14
             Layout.rightMargin: Theme.space14
@@ -214,10 +218,10 @@ Item {
             Label {
                 objectName: "acceptedChangeError"
                 Layout.fillWidth: true
-                text: page.acceptedChangeError
-                color: Theme.red; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap; elide: Text.ElideNone
+                text: [page.acceptedChangeError, page.acceptedChangeReminder].filter(t => t.length > 0).join(" ")
+                color: page.acceptedChangeError.length > 0 ? Theme.red : Theme.text; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap; elide: Text.ElideNone
             }
-            PushButton { text: "Dismiss"; implicitHeight: 28; onClicked: page.acceptedChangeError = "" }
+            PushButton { text: "Dismiss"; implicitHeight: 28; onClicked: { page.acceptedChangeError = ""; page.acceptedChangeReminder = "" } }
         }
         // reinforcements still waiting: they join with their own initiative when the DM says. Across the page, so a fight whose monsters are all in waves
         // (nobody in the order yet) can still be deployed

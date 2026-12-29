@@ -66,6 +66,11 @@ int estimateHitPoints(int die, int level, int abilityModifier, const std::string
 // before the character exists. Zero for a class that is not installed. A subclass's own choices are not counted: none opens an improvement.
 int improvementChoicesAhead(const std::string& classId, int level, const ItemCatalog& catalog, const LevelRules& rules);
 
+// What a count follows when the rules say "equal to your ...": the proficiency bonus (or that many times it), an ability's modifier (at least 1),
+// that much for every level (in the class that gives it), and a number added to it ("1 + your Charisma modifier"). Its `maximum` is then only
+// the value it starts from; without one of these the count stays that number for ever.
+inline constexpr const char* kCountFormula[] = {"perProficiencyBonus", "perAbilityModifier", "perLevel", "maximumPlus"};
+
 // Where a grant comes from, for the ownership records that let a source be removed later.
 struct GrantSource {
     std::string kind;   // "class" | "subclass" | "race" | "feature" | "manual" | ...
@@ -118,6 +123,14 @@ LevelUpResult levelUpClass(CharacterDocument& character, IdSource& ids, const st
 // so it goes to applyStartingItem with the id source (only a class's levels carry starting items, in every pack and in what the homebrew
 // compiler writes).
 void applyGrant(OrderedJson& entity, const OrderedJson& grant, int atLevel, const std::string& classId, const GrantSource* source, const ItemCatalog* items);
+
+// The spells a feature teaches (its grant_spell effects), owned by the feature's own source, so they go when it goes. A character that casts nothing yet
+// gets a spellcasting block without slots.
+void grantFeatureSpells(OrderedJson& entity, const OrderedJson& feature, const ItemCatalog* items);
+
+// What a class gives when it is not the character's first (its record's `multiclassProficiencies`): fixed proficiencies, and the `choices` the
+// player makes ("one skill of your choice"). Safe to repeat: a proficiency is held once, a choice is asked once.
+void grantSecondClass(OrderedJson& entity, const OrderedJson& classRecord, const ItemCatalog& catalog);
 
 // A class level's starting item ({"kind": "starting_item", "value": itemId}): one carried copy, its instance id from `ids`.
 void applyStartingItem(OrderedJson& entity, const OrderedJson& grant, IdSource& ids);

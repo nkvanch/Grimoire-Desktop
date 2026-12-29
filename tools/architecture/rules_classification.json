@@ -237,7 +237,9 @@
    "proficiencyBonusForLevel": "L3",
    "abilityModifierFromEffects": "L3",
    "hitDieTierOf": "L3",
-   "abilityModifier": "L3"
+   "abilityModifier": "L3",
+   "sourceLevel": "L3",
+   "proficientSaves": "L3"
   },
   "core/ruleset/dnd5e/rules/Hitpoints.h": {
    "applyDamage": "L3",
@@ -267,7 +269,9 @@
    "settleSpellSlots": "L3",
    "repairSpellSlots": "L3",
    "classTableEntry": "L3",
-   "classTableNumber": "L3"
+   "classTableNumber": "L3",
+   "grantFeatureSpells": "L3",
+   "grantSecondClass": "L3"
   },
   "core/ruleset/dnd5e/rules/Monster.h": {
    "spawnMonster": "L3"
@@ -341,11 +345,16 @@
   "abilitiesRaised": "L3",
   "abilityBonusSentence": "L3"
  },
+ "core/ruleset/dnd5e/rules/OlderCharacter.h": {
+  "correctOlderCharacter": "L3",
+  "speaksOfTheProgram": "L3"
+ },
  "core/ruleset/dnd5e/rules/OriginPicks.h": {
   "flexibleBonusOf": "L3",
   "isWholeAnswer": "L3",
   "flexibleBonusFeature": "L3",
-  "speciesAsking": "L3"
+  "speciesAsking": "L3",
+  "speciesTraitsLeft": "L3"
  },
  "core/ruleset/dnd5e/rules/BrowseFacts.h": {
   "givesDarkvision": "L3",

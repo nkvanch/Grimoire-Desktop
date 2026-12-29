@@ -46,7 +46,11 @@ Words speciesGives(const std::vector<OrderedJson>& records) {
         if (type == "grant_proficiency") found.insert("proficiencies");
         if (type == "grant_spell") found.insert("spells");
     };
-    const auto one = [&](const OrderedJson& feature) { eachEffect(OrderedJson{{"features", OrderedJson::array({feature})}}, effect); };
+    const auto one = [&](const OrderedJson& feature) {
+        eachEffect(OrderedJson{{"features", OrderedJson::array({feature})}}, effect);
+        for (const auto& does : arrayOrEmpty(feature, "abilityEffects"))   // a trait that casts a spell by itself gives one too
+            if (textMember(does, "type") == "cast_spell") found.insert("spells");
+    };
     const auto pick = [&](const OrderedJson& choice) {
         const std::string kind = textMember(choice, "kind");
         if (kind == "skill" || kind == "tool") found.insert("proficiencies");
@@ -54,10 +58,11 @@ Words speciesGives(const std::vector<OrderedJson>& records) {
         for (const auto& option : arrayOrEmpty(choice, "pool")) one(objectOrEmpty(option, "value"));   // a cantrip picked from a list
     };
     for (const auto& record : records) {
-        eachEffect(record, effect);
+        for (const auto& feature : arrayOrEmpty(record, "features")) one(feature);
         for (const auto& c : arrayOrEmpty(record, "pendingChoices")) pick(c);
         for (const auto& option : arrayOrEmpty(objectOrEmpty(record, "ancestryChoice"), "options")) {
             one(objectOrEmpty(option, "feature"));
+            for (const auto& feature : arrayOrEmpty(option, "features")) one(feature);
             pick(objectOrEmpty(option, "pendingChoice"));
         }
     }

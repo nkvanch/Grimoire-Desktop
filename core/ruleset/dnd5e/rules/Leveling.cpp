@@ -363,6 +363,16 @@ void grantEntitlement(OrderedJson& entity, const OrderedJson& record, const Item
     if (!hasSpellcasting(entity)) entity["spellcasting"] = nullptr;
 }
 
+namespace {
+
+// what the player took off of what a species or subclass gives by itself: opening the character does not give it again (OlderCharacter)
+void rememberTakenOff(OrderedJson& entity, const std::string& id) {
+    if (!isArray(entity, "takenOff")) entity["takenOff"] = OrderedJson::array();
+    entity["takenOff"].push_back(id);
+}
+
+}   // namespace
+
 bool forgetSpell(OrderedJson& entity, const std::string& spellId, const ItemCatalog* items) {
     if (!hasSpellcasting(entity)) return false;
     auto in = [&](const OrderedJson& list) {
@@ -383,12 +393,17 @@ bool forgetSpell(OrderedJson& entity, const std::string& spellId, const ItemCata
         return out;
     };
     OrderedJson kept = OrderedJson::array();
+    bool always = false;   // a class or subclass gives it outright, so it has to be remembered
     for (const auto& e : entity.value("entitlements", OrderedJson::array())) {
-        const std::string kind = textMember(e, "kind");
-        if (textMember(e, "key") == spellId && (kind == "spell_access" || kind == "cantrip_access")) continue;
+        const std::string kind = textMember(e, "kind"), source = textMember(e, "sourceKind");
+        if (textMember(e, "key") == spellId && (kind == "spell_access" || kind == "cantrip_access")) {
+            always = always || (textMember(e, "choiceId").empty() && (source == "class" || source == "subclass"));
+            continue;
+        }
         kept.push_back(e);
     }
     entity["entitlements"] = kept;
+    if (always) rememberTakenOff(entity, spellId);
     for (const char* list : {"cantrips", "known", "prepared"})
         if (entity["spellcasting"].contains(list)) entity["spellcasting"][list] = without(entity["spellcasting"][list]);
     if (isArray(entity, "choices")) {
@@ -407,6 +422,45 @@ void queueChoice(OrderedJson& entity, const OrderedJson& choice, int atLevel, co
     const bool waits = choice.is_object() && choice.contains("unlockedBy") && choice["unlockedBy"].is_array() && !choice["unlockedBy"].empty();
     mechanics::queueChoice(entity, waits ? "lockedChoices" : "choices", choice, atLevel, originId, source ? &from : nullptr);
     if (waits) syncChoiceChains(entity);
+}
+
+void grantFeatureSpells(OrderedJson& entity, const OrderedJson& feature, const ItemCatalog* items) {
+    // grant_spell effects open spellcasting for a character that has none, and own the spell they grant
+    if (isArray(feature, "effects")) {
+        for (const auto& eff : feature["effects"]) {
+            if (textMember(eff, "type") != "grant_spell") continue;
+            std::string ability;
+            const std::string from = textMember(eff, "spellcastingAbilityFrom");
+            if (!from.empty()) {
+                for (const char* ab : {"int", "wis", "cha"}) {
+                    const std::string wanted = from + "_" + ab;
+                    for (const auto& f : entity["features"]) {
+                        if (textMember(f, "id") == wanted && !(f.contains("isActive") && f["isActive"].is_boolean() && !f["isActive"].get<bool>())) {
+                            ability = ab;
+                            break;
+                        }
+                    }
+                    if (!ability.empty()) break;
+                }
+            }
+            if (ability.empty()) ability = textMember(eff, "spellcastingAbility");
+            if (ability.empty()) ability = "con";
+            if (!hasSpellcasting(entity)) entity["spellcasting"] = emptySpellcasting(ability);
+            const std::string srcKind = textMember(objectOrEmpty(feature, "source"), "kind"), srcId = textMember(objectOrEmpty(feature, "source"), "refId");
+            const int minLevel = truthyMember(eff, "minLevel") ? intMember(eff, "minLevel") : 0;
+            auto addAll = [&](const char* listKey, const char* recordKind) {
+                if (!isArray(eff, listKey)) return;
+                for (const auto& id : eff[listKey]) {
+                    if (!id.is_string()) continue;
+                    OrderedJson r = recordOf(recordKind, id.get<std::string>(), srcKind, srcId);
+                    if (minLevel) r["minLevel"] = minLevel;
+                    grantEntitlement(entity, r, items);
+                }
+            };
+            addAll("cantripIds", "cantrip_access");
+            addAll("spellIds", "spell_access");
+        }
+    }
 }
 
 // ── applyGrant ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -455,43 +509,7 @@ void grantFeature(const GrantCall& g) {
     features.push_back(feature);
     entity["features"] = features;
 
-    // grant_spell effects open spellcasting for a character that has none, and own the spell they grant
-    const OrderedJson none = OrderedJson::array();
-    if (isArray(feature, "effects")) {
-        for (const auto& eff : feature["effects"]) {
-            if (textMember(eff, "type") != "grant_spell") continue;
-            std::string ability;
-            const std::string from = textMember(eff, "spellcastingAbilityFrom");
-            if (!from.empty()) {
-                for (const char* ab : {"int", "wis", "cha"}) {
-                    const std::string wanted = from + "_" + ab;
-                    for (const auto& f : entity["features"]) {
-                        if (textMember(f, "id") == wanted && !(f.contains("isActive") && f["isActive"].is_boolean() && !f["isActive"].get<bool>())) {
-                            ability = ab;
-                            break;
-                        }
-                    }
-                    if (!ability.empty()) break;
-                }
-            }
-            if (ability.empty()) ability = textMember(eff, "spellcastingAbility");
-            if (ability.empty()) ability = "con";
-            if (!hasSpellcasting(entity)) entity["spellcasting"] = emptySpellcasting(ability);
-            const std::string srcKind = textMember(feature["source"], "kind"), srcId = textMember(feature["source"], "refId");
-            const int minLevel = truthyMember(eff, "minLevel") ? intMember(eff, "minLevel") : 0;
-            auto addAll = [&](const char* listKey, const char* recordKind) {
-                if (!isArray(eff, listKey)) return;
-                for (const auto& id : eff[listKey]) {
-                    if (!id.is_string()) continue;
-                    OrderedJson r = recordOf(recordKind, id.get<std::string>(), srcKind, srcId);
-                    if (minLevel) r["minLevel"] = minLevel;
-                    grantEntitlement(entity, r, items);
-                }
-            };
-            addAll("cantripIds", "cantrip_access");
-            addAll("spellIds", "spell_access");
-        }
-    }
+    grantFeatureSpells(entity, feature, items);
 
     // choices this feature opens
     if (isArray(feature, "grantsChoices")) {
@@ -554,9 +572,8 @@ void grantResources(const GrantCall& g) {
         r["current"] = intMember(value, "maximum", 0);
         r["maximum"] = intMember(value, "maximum", 0);
         if (value.contains("recharge")) r["recharge"] = value["recharge"];
-        if (truthyMember(value, "perProficiencyBonus")) r["perProficiencyBonus"] = true;
-        if (truthyMember(value, "perAbilityModifier")) r["perAbilityModifier"] = value["perAbilityModifier"];
-        if (truthyMember(value, "perLevel")) r["perLevel"] = value["perLevel"];
+        for (const char* key : kCountFormula)
+            if (truthyMember(value, key)) r[key] = value[key];
         if (value.contains("maxFormula") && value["maxFormula"].is_string()) r["maxFormula"] = value["maxFormula"];
         if (value.contains("giftable") && value["giftable"].is_object()) r["giftable"] = value["giftable"];
         if (hasSource) {
@@ -797,10 +814,17 @@ void removeFeature(OrderedJson& entity, const std::string& featureId) {
 
     if (isArray(entity, "features")) {
         OrderedJson kept = OrderedJson::array();
+        bool givenByItself = false;
         for (const auto& f : entity["features"]) {
-            if (textMember(f, "id") != featureId) kept.push_back(f);
+            if (textMember(f, "id") != featureId) {
+                kept.push_back(f);
+                continue;
+            }
+            const std::string from = textMember(objectOrEmpty(f, "source"), "kind");
+            givenByItself = from == "race" || from == "subclass";
         }
         entity["features"] = kept;
+        if (givenByItself) rememberTakenOff(entity, featureId);
     }
 
     auto sourcedByThisFeature = [&](const OrderedJson& record) {
@@ -1029,6 +1053,32 @@ std::optional<std::string> gainHitPoints(CharacterDocument& work, const ItemCata
     addHitDie(entity["resources"], die);
     return std::nullopt;
 }
+
+}   // namespace
+
+void grantSecondClass(OrderedJson& entity, const OrderedJson& classRecord, const ItemCatalog& catalog) {
+    if (!isObject(classRecord, "multiclassProficiencies")) return;
+    const std::string classId = textMember(classRecord, "id");
+    const GrantSource classSource{"class", classId, ""};
+    OrderedJson fixed = classRecord["multiclassProficiencies"];
+    const OrderedJson choices = isArray(fixed, "choices") ? fixed["choices"] : OrderedJson::array();
+    fixed.erase("choices");
+    applyGrant(entity, OrderedJson{{"kind", "proficiency"}, {"value", fixed}}, 1, classId, nullptr, &catalog);
+    for (const auto& choice : choices) {
+        const auto asked = [&](const char* list) {
+            if (!isArray(entity, list)) return false;
+            return std::any_of(entity[list].begin(), entity[list].end(), [&](const OrderedJson& c) {
+                return isObject(c, "definition") && textMember(c["definition"], "id") == textMember(choice, "id");
+            });
+        };
+        if (asked("choices") || asked("lockedChoices")) continue;
+        OrderedJson queued = choice;
+        queued["forClassId"] = classId;
+        queueChoice(entity, queued, 1, classId, &classSource);
+    }
+}
+
+namespace {
 
 // the level's choices: settled at once when nothing is left to decide, else queued (an improvement as the table's rule has it)
 void queueLevelChoices(OrderedJson& entity, const OrderedJson& entry, const ItemCatalog& catalog, const LevelRules& rules, const std::string& classId,
@@ -1344,7 +1394,7 @@ LevelUpResult levelUpClass(CharacterDocument& character, IdSource& ids, const st
         }
     }
     const std::string hpAbility = textMember(classProgressionJson, "hpAbility").empty() ? std::string("con") : textMember(classProgressionJson, "hpAbility");
-    const int die = intMember(entry, "hpDie");
+    const int die = intMember(entry, "hpDie") > 0 ? intMember(entry, "hpDie") : intMember(*cls, "hitDie");   // a level only its subclass has names none
 
     if (rules.hpMode == "rolled" && !isVeryFirstLevel && !manualHpRoll) {
         return refuse("Hit points are rolled in this campaign: enter the number rolled on the hit die.");
@@ -1366,9 +1416,7 @@ LevelUpResult levelUpClass(CharacterDocument& character, IdSource& ids, const st
         if (!entity.contains("proficiencies") || !entity["proficiencies"].is_object()) entity["proficiencies"] = OrderedJson::object();
         entity["proficiencies"]["savingThrows"] = stringList(*cls, "savingThrows");
     }
-    if (isReducedMulticlassEntry && isObject(*cls, "multiclassProficiencies")) {
-        applyGrant(entity, OrderedJson{{"kind", "proficiency"}, {"value", (*cls)["multiclassProficiencies"]}}, newClassLevel, classId, nullptr, &catalog);
-    }
+    if (isReducedMulticlassEntry) grantSecondClass(entity, *cls, catalog);
 
     if (isArray(entry, "grants")) {
         for (const auto& grant : entry["grants"]) {

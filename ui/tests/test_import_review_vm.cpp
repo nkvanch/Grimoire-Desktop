@@ -249,23 +249,24 @@ TEST_CASE("an imported subclass with no homebrewDraft is editable, and an untouc
         {"id", "order_of_x"},
         {"name", "Order of X"},
         {"classId", "cleric"},
-        {"entries",
-         OrderedJson::array({
-             OrderedJson{{"level", 1},
-                         {"choices", OrderedJson::array()},
-                         {"grants", OrderedJson::array({
-                                        OrderedJson{{"kind", "feature"},
-                                                    {"value", OrderedJson{{"id", "order_of_x_l1"},
-                                                                          {"name", "Channel the Order"},
-                                                                          {"description", "You channel the order's power."},
-                                                                          {"effects", OrderedJson::array()},
-                                                                          {"actions", OrderedJson::array()},
-                                                                          {"choices", OrderedJson::array()},
-                                                                          {"passive", true}}}},
-                                        OrderedJson{{"kind", "resource"}, {"value", OrderedJson{{"id", "order_pool"}, {"name", "Order Points"}, {"max", 3}}}},
-                                    })},
-                         {"hpDie", 8}},
-         })}};
+        {"entries", OrderedJson::array({
+                        OrderedJson{{"level", 1},
+                                    {"choices", OrderedJson::array()},
+                                    {"grants", OrderedJson::array({
+                                                   OrderedJson{{"kind", "feature"},
+                                                               {"value", OrderedJson{{"id", "order_of_x_l1"},
+                                                                                     {"name", "Channel the Order"},
+                                                                                     {"description", "You channel the order's power."},
+                                                                                     {"source", OrderedJson{{"kind", "subclass"}, {"refId", "order_of_x"}}},
+                                                                                     {"effects", OrderedJson::array()},
+                                                                                     {"actions", OrderedJson::array()},
+                                                                                     {"choices", OrderedJson::array()},
+                                                                                     {"passive", true}}}},
+                                                   OrderedJson{{"kind", "resource"},
+                                                               {"value", OrderedJson{{"resourceId", "order_pool"}, {"name", "Order Points"}, {"maximum", 3}}}},
+                                               })},
+                                    {"hpDie", 8}},
+                    })}};
     library().save("subclass", compiled);
 
     HomebrewViewModel vm;
@@ -279,6 +280,7 @@ TEST_CASE("an imported subclass with no homebrewDraft is editable, and an untouc
     REQUIRE(draft.value("levelFeatures").toList().size() == 1);
 
     const QVariantMap result = vm.save(QStringLiteral("subclass"), draft, QStringLiteral("order_of_x"));
+    INFO(result.value("errors").toStringList().join(" ").toStdString());
     CHECK(result.value("ok").toBool());
 
     const auto saved = library().load("subclass", "order_of_x");
@@ -298,8 +300,8 @@ TEST_CASE("an imported subclass with no homebrewDraft is editable, and an untouc
     CHECK((*level1)["grants"][0]["kind"] == "feature");
     CHECK((*level1)["grants"][0]["value"]["name"] == "Channel the Order");
     CHECK((*level1)["grants"][1]["kind"] == "resource");
-    CHECK((*level1)["grants"][1]["value"]["id"] == "order_pool");
-    CHECK((*level1)["grants"][1]["value"]["max"] == 3);
+    CHECK((*level1)["grants"][1]["value"]["resourceId"] == "order_pool");
+    CHECK((*level1)["grants"][1]["value"]["maximum"] == 3);
     clearLibrary();
 }
 
@@ -307,11 +309,17 @@ TEST_CASE("an imported subclass with no homebrewDraft is editable, and an untouc
 // no row, and a save left that level out: renaming someone's subclass took away its level 3 choice.
 TEST_CASE("an imported subclass keeps its levels that grant no feature through a rename, a save and a second edit", "[ui][homebrew][req-G18]") {
     clearLibrary();
-    const OrderedJson feature = OrderedJson{
-        {"kind", "feature"}, {"value", OrderedJson{{"id", "order_of_z_l1"}, {"name", "Channel the Order"}, {"description", "Power."}, {"passive", true}}}};
+    const OrderedJson feature = OrderedJson{{"kind", "feature"},
+                                            {"value", OrderedJson{{"id", "order_of_z_l1"},
+                                                                  {"name", "Channel the Order"},
+                                                                  {"description", "Power."},
+                                                                  {"source", OrderedJson{{"kind", "subclass"}, {"refId", "order_of_z"}}},
+                                                                  {"effects", OrderedJson::array()},
+                                                                  {"passive", true}}}};
     const OrderedJson toolChoice =
         OrderedJson{{"id", "order_of_z_l3_tool"}, {"kind", "tool"}, {"count", 1}, {"from", OrderedJson::array({"smiths_tools", "brewers_supplies"})}};
-    const OrderedJson pool = OrderedJson{{"kind", "resource"}, {"value", OrderedJson{{"id", "order_z_pool"}, {"name", "Order Points"}, {"max", 2}}}};
+    const OrderedJson pool =
+        OrderedJson{{"kind", "resource"}, {"value", OrderedJson{{"resourceId", "order_z_pool"}, {"name", "Order Points"}, {"maximum", 2}}}};
     const OrderedJson compiled =
         OrderedJson{{"id", "order_of_z"},
                     {"name", "Order of Z"},
@@ -332,7 +340,9 @@ TEST_CASE("an imported subclass keeps its levels that grant no feature through a
     for (const char* name : {"Order of Z, Renamed", "Order of Z, Again"}) {   // the second edit opens the draft the first save kept
         QVariantMap draft = vm.draftFor(QStringLiteral("subclass"), QStringLiteral("order_of_z"));
         draft["name"] = QString::fromLatin1(name);
-        REQUIRE(vm.save(QStringLiteral("subclass"), draft, QStringLiteral("order_of_z")).value("ok").toBool());
+        const QVariantMap result = vm.save(QStringLiteral("subclass"), draft, QStringLiteral("order_of_z"));
+        INFO(result.value("errors").toStringList().join(" ").toStdString());
+        REQUIRE(result.value("ok").toBool());
         const auto saved = library().load("subclass", "order_of_z");
         REQUIRE(saved.has_value());
         INFO(name);
@@ -342,8 +352,8 @@ TEST_CASE("an imported subclass keeps its levels that grant no feature through a
         CHECK(level3["choices"][0]["id"] == "order_of_z_l3_tool");
         const OrderedJson level6 = levelOf(saved->json, 6);
         REQUIRE(grimoire::arrayOrEmpty(level6, "grants").size() == 1);
-        CHECK(level6["grants"][0]["value"]["id"] == "order_z_pool");
-        CHECK(level6["grants"][0]["value"]["max"] == 2);
+        CHECK(level6["grants"][0]["value"]["resourceId"] == "order_z_pool");
+        CHECK(level6["grants"][0]["value"]["maximum"] == 2);
         CHECK(grimoire::arrayOrEmpty(levelOf(saved->json, 1), "grants").size() == 1);
     }
     clearLibrary();

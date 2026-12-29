@@ -172,7 +172,9 @@ std::vector<CastingContext> resolveSpellCastingContexts(const OrderedJson& entit
         for (size_t i = 0; i < effects.size(); ++i) {
             const OrderedJson& eff = effects[i];
             if (textMember(eff, "type") != "grant_spell") continue;
-            if (truthyMember(eff, "minLevel") && level < numberMember(eff, "minLevel")) continue;
+            if (truthyMember(eff, "minLevel") && sourceLevel(entity, textMember(objectOrEmpty(f, "source"), "kind"),
+                                                             textMember(objectOrEmpty(f, "source"), "refId")) < numberMember(eff, "minLevel"))
+                continue;
             if (!listHas(arrayOrEmpty(eff, "cantripIds"), spellId) && !listHas(arrayOrEmpty(eff, "spellIds"), spellId)) continue;
             const std::string granted = grantedSpellAbility(entity, eff);
             const std::string ability = !granted.empty() ? granted : spellcastingAbilityOf(entity);
@@ -193,7 +195,7 @@ std::vector<CastingContext> resolveSpellCastingContexts(const OrderedJson& entit
     for (const auto& s : arrayOrEmpty(entity, "entitlements")) {
         const std::string kind = textMember(s, "kind");
         if (!(kind == "spell_access" || kind == "cantrip_access") || textMember(s, "key") != spellId) continue;
-        if (truthyMember(s, "minLevel") && level < numberMember(s, "minLevel")) continue;
+        if (truthyMember(s, "minLevel") && sourceLevel(entity, textMember(s, "sourceKind"), textMember(s, "sourceId")) < numberMember(s, "minLevel")) continue;
         const bool isCantrip = kind == "cantrip_access";
         const std::string sourceKind = textMember(s, "sourceKind"), sourceId = textMember(s, "sourceId"), choiceId = textMember(s, "choiceId");
 
@@ -824,15 +826,26 @@ OrderedJson featureCard(const OrderedJson& feature, const OrderedJson& entity, c
                  capitalize(type);
     }
     card["layer1"] = layer1;
-    // dice written as a formula show what they come to for this character ("Temporary hit points 3d6"); plain dice stay as they were
+    // dice written as a formula show what they come to for this character ("Temporary hit points 3d6"), and dice that grow with the level (the
+    // level in the class that gives them) the step it has reached; plain dice stay in the text
     {
         std::string computed;
+        const OrderedJson& source = objectOrEmpty(feature, "source");
+        const int level = sourceLevel(entity, textMember(source, "kind"), textMember(source, "refId"));
         for (const auto& e : arrayOrEmpty(feature, "abilityEffects")) {
             const std::string kind = textMember(e, "type");
             const char* label = kind == "temp_hp" ? "Temporary hit points" : kind == "heal" ? "Healing" : kind == "damage" ? "Damage" : nullptr;
             if (!label || !hasStr(e, "dice")) continue;
-            if (const auto text = computedDiceText(textMember(e, "dice"), formulas))
-                computed += std::string(computed.empty() ? "" : " • ") + label + " " + *text;
+            std::string dice = textMember(e, "dice");
+            const OrderedJson& steps = arrayOrEmpty(e, "diceByLevel");
+            int reached = 0;
+            for (const auto& step : steps)
+                if (const int from = intMember(step, "level"); from <= level && from > reached) {
+                    reached = from;
+                    dice = textMember(step, "dice");
+                }
+            const auto text = computedDiceText(dice, formulas);
+            if (text || !steps.empty()) computed += std::string(computed.empty() ? "" : " • ") + label + " " + text.value_or(dice);
         }
         if (!computed.empty()) card["layer2"] = layer1 + " • " + computed;
     }

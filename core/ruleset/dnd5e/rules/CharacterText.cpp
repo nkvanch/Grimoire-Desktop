@@ -168,9 +168,7 @@ std::string characterMarkdown(const CharacterDocument& character, const ItemCata
     const int pb = intMember(nd.derived, "proficiencyBonus", 2);
     auto score = [&](const std::string& ability) { return intMember(nd.abilityScores, ability.c_str(), 10); };
     auto modifier = [&](const std::string& ability) { return static_cast<int>(std::floor((score(ability) - 10) / 2.0)); };
-    std::set<std::string> savingThrows;
-    for (const auto& s : memberOrNull(memberOrNull(entity, "proficiencies"), "savingThrows"))
-        if (s.is_string()) savingThrows.insert(s.get<std::string>());
+    const std::set<std::string> savingThrows = proficientSaves(entity, &catalog);
 
     std::string out;
     auto line = [&](const std::string& text = std::string()) { out += text + "\n"; };
@@ -430,9 +428,7 @@ OrderedJson characterSheetModel(const CharacterDocument& character, const ItemCa
         for (auto& c : t) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
         return t;
     };
-    std::set<std::string> savingThrows;
-    for (const auto& s : memberOrNull(memberOrNull(entity, "proficiencies"), "savingThrows"))
-        if (s.is_string()) savingThrows.insert(s.get<std::string>());
+    const std::set<std::string> savingThrows = proficientSaves(entity, &catalog);
 
     OrderedJson model = OrderedJson::object();
     const std::string raceName = nameOr(catalog.findRecord("race", textMember(identity, "raceId")), textMember(identity, "raceId"));

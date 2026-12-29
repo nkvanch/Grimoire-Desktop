@@ -13,6 +13,7 @@ struct HpChange {
     bool changed = false;     // anything on the character was altered
     int applied = 0;          // damage that actually landed (after resistance), or hit points restored
     std::string note;         // plain-language summary for the window
+    std::string reminder;     // what the hit leaves for the table to do: the concentration save and its DC. Empty: nothing
     std::vector<mechanics::Restriction> blockedBy;   // when nothing was changed: what stood in the way that a person may overrule
     std::vector<mechanics::Restriction> overruled;   // when it was changed: what was in the way and was overruled
 };
@@ -20,6 +21,7 @@ struct HpChange {
 // Damage, as the phone app applies it (combat.ts applyDamage): resistance, immunity and vulnerability by damage type, a flat
 // per-hit reduction, temporary hit points first, the death-save bookkeeping at 0, the damage log and features that switch off on
 // damage of a type. Updates the character document in place. `damageType` may be empty ("unspecified").
+// A character who still concentrates owes a save against the damage taken: `reminder` says so, here and for a form, so no caller works it out.
 // `deathSavesPersist` is the campaign's house rule (EffectiveRules): a drop to 0 then keeps the failures already counted instead of
 // starting the count again (successes always start again, and healing still clears both, as combat.ts does).
 // `reductionFirst`: a flat reduction is taken before resistance or vulnerability, as the SRD orders it; false is the order before revision 2 of the

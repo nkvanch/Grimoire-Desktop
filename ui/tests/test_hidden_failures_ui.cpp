@@ -36,6 +36,20 @@ TEST_CASE("a DM's accepted change that cannot be applied is said on the Live pla
     CHECK(app.wait(QStringLiteral("acceptedChangeError"))->property("text").toString().contains(QStringLiteral("No character is open")));
 }
 
+TEST_CASE("an accepted hit on someone who concentrates says which save it leaves", "[app][live][concentration][audit]") {
+    App app(QUrl(), QStringLiteral("live"));
+    QQuickItem* page = app.wait(QStringLiteral("livePlayPage"));
+    auto* joined = page->findChild<CharacterViewModel*>();
+    REQUIRE(joined != nullptr);
+    joined->openFile(QUrl::fromLocalFile(QStringLiteral(GRIMOIRE_FIXTURES_DIR "/synthetic/cards-concentration.json")));
+    REQUIRE(joined->loaded());
+    const QVariantList accepted{QVariantMap{{"requestId", "r1"}, {"changes", QVariantList{QVariantMap{{"kind", "hp"}, {"delta", -1}}}}}};
+    REQUIRE(QMetaObject::invokeMethod(page, "applyAccepted", Q_ARG(QVariant, accepted)));
+    pump(200);
+    REQUIRE(app.shown(QStringLiteral("acceptedChangeError")));
+    CHECK(app.wait(QStringLiteral("acceptedChangeError"))->property("text").toString() == QStringLiteral("Concentration: Constitution save, DC 10"));
+}
+
 TEST_CASE("a homebrew problem is filed under the step its field is on, not a word inside the sentence", "[app][homebrew][failures]") {
     App app(QUrl(), QStringLiteral("homebrew"));
     QQuickItem* page = app.wait(QStringLiteral("homebrewPage"));

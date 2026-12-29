@@ -355,15 +355,9 @@ void CharacterPlay::damageForm(int amount, const QString& damageType, bool nonma
     if (!vm_.document_) return;
     const std::string type = damageType.trimmed().toLower().toStdString();
     const bool deathSavesPersist = vm_.effectiveRules().deathSavesPersist;
-    // a character who is concentrating is reminded of the check, as the phone app prompts for it
     const auto tell = [&](const HpChange& change) {
         vm_.message_ = QString::fromStdString(change.note.empty() ? "No damage" : change.note);
-        const OrderedJson& entity = vm_.document_->entity();
-        if (change.changed && change.applied > 0 && entity.contains("spellcasting") && entity["spellcasting"].is_object() &&
-            entity["spellcasting"].contains("concentrating") && !entity["spellcasting"]["concentrating"].is_null()) {
-            vm_.message_ +=
-                QStringLiteral(". Concentration: Constitution save, DC %1").arg(concentrationSaveDc(change.applied, textMember(entity, "rulesetId")));
-        }
+        if (!change.reminder.empty()) vm_.message_ += QStringLiteral(". ") + QString::fromStdString(change.reminder);
         vm_.refresh();
     };
     // in a beast form the damage goes to the form first
@@ -565,11 +559,13 @@ QVariantMap CharacterPlay::applyRequestedChanges(const QVariantList& changes) {
         return out;
     }
     const bool deathSavesPersist = vm_.effectiveRules().deathSavesPersist;
+    std::string reminder;
     vm_.step("Change accepted from the DM", "other", {}, [&](CharacterDocument& working) {
-        grimoire::applyRequestedChanges(working, json, &vm_.content(), deathSavesPersist);
+        reminder = grimoire::applyRequestedChanges(working, json, &vm_.content(), deathSavesPersist);
         return grimoire::state::OperationResult{true, std::string()};
     });
     vm_.refresh();
+    out["reminder"] = QString::fromStdString(reminder);
     out["ok"] = true;
     return out;
 }

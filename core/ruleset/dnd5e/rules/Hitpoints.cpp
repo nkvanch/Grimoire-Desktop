@@ -70,6 +70,15 @@ void suspendForDamage(OrderedJson& entity, const std::string& type) {
     }
 }
 
+// After a hit: someone who still concentrates makes a Constitution save against the damage taken. At 0 hit points the spell ends with no save.
+std::string concentrationReminder(const OrderedJson& entity, int taken) {
+    const OrderedJson& held = memberOrNull(memberOrNull(entity, "spellcasting"), "concentrating");
+    if (taken <= 0 || !held.is_string() || held.get<std::string>().empty()) return {};
+    if (!formHasHitPoints(entity) && intMember(memberOrNull(memberOrNull(entity, "resources"), "hp"), "current") == 0)
+        return "At 0 hit points concentration ends";
+    return "Concentration: Constitution save, DC " + std::to_string(concentrationSaveDc(taken, textMember(entity, "rulesetId")));
+}
+
 } // namespace
 
 HpChange applyDamage(CharacterDocument& character, int amount, const std::string& damageType, const ItemCatalog* items, bool deathSavesPersist,
@@ -119,6 +128,7 @@ HpChange applyDamage(CharacterDocument& character, int amount, const std::string
     result.note = "Took " + std::to_string(resolved) + (damageType.empty() ? "" : " " + damageType) + " damage";
     if (resolved != amount) result.note += " (from " + std::to_string(amount) + ")";
     if (newCurrent == 0 && !wasAtZero) result.note += ". Down: roll death saves";
+    result.reminder = concentrationReminder(entity, resolved);
     return result;
 }
 
@@ -174,6 +184,7 @@ HpChange applyWildShapeDamage(CharacterDocument& character, int amount, const st
     if (hpDamage < beastHp) {
         result.note = "The form took " + std::to_string(resolved) + (damageType.empty() ? "" : " " + damageType) + " damage";
         reconcileEntity(character, items);
+        result.reminder = concentrationReminder(entity, resolved);
         return result;
     }
 
@@ -185,6 +196,7 @@ HpChange applyWildShapeDamage(CharacterDocument& character, int amount, const st
         result.note += ". " + rest.note;
         reconcileEntity(character, items);
     }
+    result.reminder = concentrationReminder(entity, resolved);   // one save for the whole hit, not for what was left of it
     return result;
 }
 

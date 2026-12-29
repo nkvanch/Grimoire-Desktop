@@ -2,6 +2,7 @@
 #include "ui/CharacterViewModelParts.h"
 #include "core/io/JsonMembers.h"
 #include "core/ruleset/dnd5e/homebrew/Preview.h"
+#include "core/ruleset/dnd5e/rules/OlderCharacter.h"
 #include "ui/AppContext.h"
 
 using namespace grimoire;
@@ -86,7 +87,9 @@ bool CharacterViewModel::show(CharacterDocument next, bool fromFile) {
             completeCharacterShape(next.entity());   // a file can come from anywhere: the members every character has
             moveToCurrentOperations(next.entity(), operationRegistry());   // a character from a file plays by the corrected rules too (decision 1)
         }
-        repairSpellSlots(next.entity(), ContentService::instance().catalog());
+        const ItemCatalog& catalog = ContentService::instance().catalog();
+        repairSpellSlots(next.entity(), catalog);
+        if (correctOlderCharacter(next.entity(), catalog)) reconcileEntity(next, &catalog);
         document_ = std::move(next);
         refresh();
         return true;

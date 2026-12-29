@@ -649,6 +649,10 @@ std::vector<HeldClass> heldClasses(const OrderedJson& entity) {
     return held;
 }
 
+bool hasLevel(const OrderedJson& entries, int level) {
+    return entries.is_array() && std::any_of(entries.begin(), entries.end(), [&](const OrderedJson& e) { return intMember(e, "level") == level; });
+}
+
 int dieAt(const OrderedJson& entries, int level) {
     if (!entries.is_array()) return 0;
     for (const auto& e : entries) {
@@ -717,7 +721,7 @@ void CharacterProgression::refresh(const OrderedJson& entity, const EffectiveRul
             if (!h.subclassId.empty()) {
                 const OrderedJson* sub = vm_.content().findSubclass(h.classId, h.subclassId);
                 if (!sub) reason = QStringLiteral("Its subclass is not in the installed content packs.");
-                else if (die == 0 && sub->contains("entries")) die = dieAt((*sub)["entries"], h.level + 1);
+                else if (die == 0 && hasLevel(arrayOrEmpty(*sub, "entries"), h.level + 1)) die = intMember(*def, "hitDie");   // a level only its subclass has
             }
             if (reason.isEmpty() && die == 0) reason = QStringLiteral("Highest level reached.");
         }

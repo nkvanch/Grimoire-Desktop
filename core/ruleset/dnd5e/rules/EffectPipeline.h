@@ -4,6 +4,7 @@
 #include "core/io/CharacterDocument.h"
 
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -100,5 +101,9 @@ int abilityModifier(int score);            // floor((score - 10) / 2)
 // is asked: 0 for "how many levels does it have" (a character being made has none), 1 where a rule needs at least a first level (the proficiency
 // bonus, the level shown). Backlog "constitution and level are read in more than one way" (found 2026-11-16): each place read it its own way.
 int characterLevel(const OrderedJson& entity, int whenMissing = 0);
+// The level something a class or subclass gives is measured by ("at 5th level" in its text): that class's own. Anything else goes by the character's.
+int sourceLevel(const OrderedJson& entity, const std::string& sourceKind, const std::string& sourceId);
+// The saving throws a character is proficient in: its class's own, and what a feature adds (Slippery Mind).
+std::set<std::string> proficientSaves(const OrderedJson& entity, const ItemCatalog* items = nullptr);
 
 } // namespace grimoire

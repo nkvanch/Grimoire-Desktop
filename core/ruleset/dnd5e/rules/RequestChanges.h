@@ -3,6 +3,8 @@
 #include "core/ruleset/dnd5e/content/Items.h"
 #include "core/io/CharacterDocument.h"
 
+#include <string>
+
 namespace grimoire {
 
 // Applying a DM's change request once a joined player has accepted or modified it (G21 part 2a; src/session/
@@ -21,7 +23,7 @@ namespace grimoire {
 //   {kind:"stabilize"}                          resources.deathSaves reset, stable
 //   {kind:"heroic_inspiration"}                 entity.heroicInspiration = true (the same field Rest.cpp's long-rest grant sets)
 // No resistance math and no override record: the DM's side has already taken the defenses off, so a hit carries no damage type.
-// Finishes with reconcileEntity, like every other mutator.
-void applyRequestedChanges(CharacterDocument& character, const OrderedJson& changes, const ItemCatalog* items, bool deathSavesPersist = false);
+// Finishes with reconcileEntity, like every other mutator. Returns what a hit leaves for the table to do (HpChange::reminder); empty: nothing.
+std::string applyRequestedChanges(CharacterDocument& character, const OrderedJson& changes, const ItemCatalog* items, bool deathSavesPersist = false);
 
 } // namespace grimoire

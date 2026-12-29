@@ -119,6 +119,7 @@ add_library(grimoire_dnd5e STATIC
     ruleset/dnd5e/rules/Monster.cpp
     ruleset/dnd5e/rules/MulticlassRules.cpp
     ruleset/dnd5e/rules/AbilityBonuses.cpp
+    ruleset/dnd5e/rules/OlderCharacter.cpp
     ruleset/dnd5e/rules/OriginPicks.cpp
     ruleset/dnd5e/rules/BrowseFacts.cpp
     ruleset/dnd5e/rules/OptionLists.cpp

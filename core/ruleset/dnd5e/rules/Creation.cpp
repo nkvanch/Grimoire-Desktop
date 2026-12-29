@@ -179,15 +179,7 @@ CreationResult build(const CharacterSpec& spec, IdSource& ids, const ItemCatalog
     entity["resources"]["hp"] = OrderedJson{{"current", rules.startingHitPoints}, {"maximum", rules.startingHitPoints}, {"temp", 0}};
 
     // species: its features, resource pools and queued picks
-    // a subrace can replace base features of the species (a variant's own score increase for the flat one)
-    std::set<std::string> replaced;
-    if (subrace) {
-        for (const auto& id : arrayOrEmpty(*subrace, "replacesBaseFeatureIds")) {
-            if (id.is_string()) replaced.insert(id.get<std::string>());
-        }
-    }
-    for (const auto& feature : arrayOrEmpty(*race, "features")) {
-        if (replaced.count(textMember(feature, "id"))) continue;
+    for (const auto& feature : speciesTraitsLeft(*race, subrace)) {
         applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", active(feature)}}, levelOf(feature), "", nullptr, &catalog);
     }
     for (const auto& resource : arrayOrEmpty(*race, "resources")) {
@@ -207,6 +199,9 @@ CreationResult build(const CharacterSpec& spec, IdSource& ids, const ItemCatalog
     if (ancestry) {
         const OrderedJson feature = objectOrEmpty(*ancestry, "feature"), question = objectOrEmpty(*ancestry, "pendingChoice");
         if (!feature.empty()) applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", active(feature)}}, levelOf(feature), "", nullptr, &catalog);
+        for (const auto& more : arrayOrEmpty(*ancestry, "features")) {   // the spells of later levels
+            applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", active(more)}}, levelOf(more), "", nullptr, &catalog);
+        }
         if (!question.empty()) queue(entity, question, 0, nullptr);
     }
     if (!spec.speciesAbilities.empty()) {
