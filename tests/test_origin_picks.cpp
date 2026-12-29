@@ -20,7 +20,6 @@ CharacterSpec halfElf() {
     spec.raceId = "half_elf";
     spec.backgroundId = "acolyte";
     spec.stats = {{"str", 8}, {"dex", 14}, {"con", 13}, {"int", 10}, {"wis", 12}, {"cha", 15}};
-    spec.ancestryId = "skill_versatility";
     spec.speciesAbilities = {"dex", "con"};
     return spec;
 }
@@ -57,6 +56,11 @@ TEST_CASE("an answer that does not fit the question is refused", "[creation][ori
     spec = halfElf();
     spec.ancestryId = "black";   // a dragonborn's
     CHECK_FALSE(refusal(spec).empty());
+    spec.raceId = "dragonborn";
+    spec.speciesAbilities.clear();
+    CHECK(refusal(spec).empty());
+    spec.ancestryId = "none_such";
+    CHECK_FALSE(refusal(spec).empty());
     spec = halfElf();
     spec.backgroundAbilities = {"wis", "cha"};   // a 2014 background raises nothing
     CHECK_FALSE(refusal(spec).empty());
@@ -69,7 +73,6 @@ TEST_CASE("the abilities raised stop at the cap, and follow the scores of a draf
     spec.classId = "fighter_2024";
     spec.raceId = "human_2024";
     spec.backgroundId = "soldier_2024";
-    spec.ancestryId.clear();
     spec.speciesAbilities.clear();
     spec.backgroundAbilities = {"str", "con"};
     spec.stats["str"] = 19;

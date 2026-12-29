@@ -8,4 +8,5 @@ They are kept for two tests that need a pack with those gaps:
 - the operation fingerprints (`tests/test_operation_verification_dnd5e.cpp`), which run on a fixed pack so that a fingerprint changes only when an
   operation does, not when the shipped content does.
 
-The current packs are in `content/packs`. Do not edit these.
+The current packs are in `content/packs`. Do not edit these. One exception so far: on 2026-12-29 the half-elf's six traits that are not in the SRD
+were taken out of the 5.1 pack (and its signature with them, which no longer fits), because this repository's public copy holds SRD content only.

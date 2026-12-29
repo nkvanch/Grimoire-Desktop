@@ -28,7 +28,19 @@ void begin(QObject* flow, const char* ruleset, const char* race, const char* cla
 
 }   // namespace
 
-TEST_CASE("a half-elf picks a trait and two abilities, and the character has them", "[app][builder][origin]") {
+TEST_CASE("a dragonborn picks an ancestry before going on", "[app][builder][origin]") {
+    App app(QUrl(), QStringLiteral("builder"));
+    QObject* flow = builderFlow(app);
+    begin(flow, "dnd5e-2014", "dragonborn", "fighter", "acolyte");
+    CHECK_FALSE(flow->property("ready").toBool());
+    flow->setProperty("stepId", "species");
+    pump(200);
+    app.clickIn(QStringLiteral("ancestryChips"), QStringLiteral("Black"));
+    CHECK(flow->property("ready").toBool());
+    CHECK(flow->property("stateJson").toString().contains(QStringLiteral("\"ancestryId\":\"black\"")));
+}
+
+TEST_CASE("a half-elf picks two abilities, and the character has them", "[app][builder][origin]") {
     App app(QUrl(), QStringLiteral("builder"));
     QObject* flow = builderFlow(app);
     begin(flow, "dnd5e-2014", "half_elf", "bard", "acolyte");
@@ -41,7 +53,7 @@ TEST_CASE("a half-elf picks a trait and two abilities, and the character has the
     CHECK(flow->property("stepId").toString() == QStringLiteral("species"));
     CHECK(flow->property("error").toString().startsWith(QStringLiteral("Finish the choices of your race")));
 
-    app.clickIn(QStringLiteral("ancestryChips"), QStringLiteral("Skill Versatility"));
+    CHECK_FALSE(app.shown(QStringLiteral("ancestryChips")));   // its one trait is simply had
     QQuickItem* raise = app.wait(QStringLiteral("speciesRaise"));
     CHECK(app.findText(QStringLiteral("CHA"), raise) == nullptr);   // raised by the species already
     app.clickIn(QStringLiteral("speciesRaise"), QStringLiteral("DEX"));
@@ -56,7 +68,6 @@ TEST_CASE("a half-elf picks a trait and two abilities, and the character has the
 
     // the builder keeps them with its own state
     const QString state = flow->property("stateJson").toString();
-    CHECK(state.contains(QStringLiteral("\"ancestryId\":\"skill_versatility\"")));
     CHECK(state.contains(QStringLiteral("\"abilities\":[\"dex\",\"con\"]")));
 
     QMetaObject::invokeMethod(flow, "create");
