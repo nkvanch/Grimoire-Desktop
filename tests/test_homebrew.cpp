@@ -1100,6 +1100,21 @@ TEST_CASE("the Test lists what a feat changes on a throwaway character", "[homeb
         REQUIRE(r.ok);
         CHECK(hasRow(r, "STR: 10 " + kArrow + " 12"));
     }
+    SECTION("a bonus to a saving throw, and not the change its ability score already says") {
+        const auto effectOf = [&](const char* target, int value) {
+            auto feat = featWith([](OrderedJson& t) {
+                t["effectKind"] = "ability_score";
+                t["abilityTarget"] = "int";
+                t["abilityAmount"] = "2";
+            });
+            OrderedJson& effect = feat["feature"]["effects"][0];
+            effect["target"] = target;
+            effect["value"] = value;
+            return previewHomebrew("feat", feat, catalog);
+        };
+        CHECK(hasRow(effectOf("savingThrows.wis", 1), "WIS save: +0 " + kArrow + " +1"));
+        CHECK_FALSE(hasRow(effectOf("int", 2), "INT save: +0 " + kArrow + " +1"));
+    }
     SECTION("a defence and a sense, which no number shows") {
         const auto resist = featWith([](OrderedJson& t) {
             t["effectKind"] = "damage_resistance";

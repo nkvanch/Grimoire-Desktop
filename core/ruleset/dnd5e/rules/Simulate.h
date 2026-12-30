@@ -34,15 +34,14 @@ struct PreviewRow {
 // resources, exhaustion. `mutator` should call takeRest/takeDawn on the copy it's given.
 std::vector<PreviewRow> buildRestPreviewRows(const SimulationResult& result);
 
-// Equipment preview (EquipmentPreviewModal.tsx's buildEquipmentSummaryRows): AC and speed from `derived`, plus any resistance/
-// immunity/vulnerability that changed (walked via activeEffectsOf, the same primitive explainStat already uses).
+// Equipment preview (EquipmentPreviewModal.tsx's buildEquipmentSummaryRows): what was taken off, every row of buildBackgroundSwapPreviewRows,
+// and the senses, resistances, vulnerabilities and immunities that changed. No row means the item changes nothing the app counts.
 std::vector<PreviewRow> buildEquipmentPreviewRows(const SimulationResult& result, const ItemCatalog* items);
 
 // Background-swap preview (src/components/sheet/featureGrantRows.ts's buildFeatureGrantRows, a narrower native
 // subset — see the Phase 8 plan for what's deferred): the 6 ability scores, AC/speed/passives/saves from `derived`,
 // each skill's trained/expertise flip, max HP, and any custom resource added or removed. Does NOT diff the full
-// effect set (resistances/senses/movement/advantage states/gear & language proficiencies) — deferred, matching
-// buildEquipmentPreviewRows's own already-accepted narrower (resistances-only) scope.
+// effect set (resistances/senses/movement/advantage states/gear & language proficiencies) — deferred.
 std::vector<PreviewRow> buildBackgroundSwapPreviewRows(const SimulationResult& result);
 
 // Level-up preview (src/components/sheet/LevelUpPreviewModal.tsx's buildLevelUpSummaryRows): `mutator` raises a class by one level (or

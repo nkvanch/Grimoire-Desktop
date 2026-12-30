@@ -208,26 +208,25 @@ std::vector<PreviewRow> buildEquipmentPreviewRows(const SimulationResult& result
         takenOff += (takenOff.empty() ? "" : ", ") + (definition ? textMember(*definition, "name") : textMember(i, "itemId"));
     }
     if (!takenOff.empty()) rows.push_back({"Taken off", "", takenOff});
-    addRowIfChanged(rows, "Armor Class", intMember(result.before.derived, "ac", 10), intMember(result.after.derived, "ac", 10));
-    addRowIfChanged(rows, "Speed", intMember(result.before.derived, "speed", 30), intMember(result.after.derived, "speed", 30));
+    for (auto& row : buildBackgroundSwapPreviewRows(result)) rows.push_back(std::move(row));   // every number, skill and pool
 
-    auto resistanceMap = [](const CharacterDocument& doc, const ItemCatalog* cat) {
-        std::map<std::string, std::string> byType;
-        for (const auto& view : activeEffectsOf(doc, cat)) {
-            if (textMember(view.effect, "type") != "grant_resistance") continue;
-            byType[textMember(view.effect, "target")] = textMember(view.effect, "operation");
+    // what no number shows: label -> how much of it. The senses are read from the result, where the ones that add to another are added up.
+    const auto factsOf = [items](const CharacterDocument& doc, const OrderedJson& derived) {
+        std::map<std::string, std::string> facts;
+        for (const auto& s : arrayOrEmpty(derived, "senses")) facts[prettifyWord(textMember(s, "type"))] = std::to_string(intMember(s, "range")) + " ft";
+        for (const auto& view : activeEffectsOf(doc, items)) {
+            const std::string type = textMember(view.effect, "type"), target = prettifyWord(textMember(view.effect, "target"));
+            if (type == "grant_resistance") facts.emplace(target + " damage", prettifyWord(textMember(view.effect, "operation")));
+            else if (type == "grant_immunity") facts[target + " damage"] = "Immunity";
+            else if (type == "condition_immunity") facts[target + " (condition)"] = "Immunity";
         }
-        return byType;
+        return facts;
     };
-    const auto before = resistanceMap(result.beforeDocument, items);
-    const auto after = resistanceMap(result.afterDocument, items);
-    std::set<std::string> damageTypes;
-    for (const auto& [type, op] : before) damageTypes.insert(type);
-    for (const auto& [type, op] : after) damageTypes.insert(type);
-    for (const auto& type : damageTypes) {
-        const std::string beforeOp = before.count(type) ? before.at(type) : "none";
-        const std::string afterOp = after.count(type) ? after.at(type) : "none";
-        if (beforeOp != afterOp) rows.push_back({prettifyWord(type) + " damage", prettifyWord(beforeOp), prettifyWord(afterOp)});
+    auto before = factsOf(result.beforeDocument, result.before.derived), after = factsOf(result.afterDocument, result.after.derived);
+    for (const auto& [label, value] : before) after.emplace(label, "None");
+    for (const auto& [label, value] : after) {
+        const std::string was = before.emplace(label, "None").first->second;
+        if (was != value) rows.push_back({label, was, value});
     }
     return rows;
 }

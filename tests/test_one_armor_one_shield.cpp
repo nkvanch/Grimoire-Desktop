@@ -99,6 +99,60 @@ TEST_CASE("a belt named with hide is not armor and takes nothing off", "[armor][
     CHECK(idsIn(doc, "equipped") == std::vector<std::string>{"chain_mail", "t_dragonhide_belt"});
 }
 
+// 2026-12-30: the preview of the Goggles of Night listed nothing, and darkvision went from 60 ft to 120 ft
+TEST_CASE("the equip preview names a sense, an ability score, a saving throw and an immunity", "[armor][simulate][equip-preview]") {
+    const auto effectItem = [](const char* id, OrderedJson effect) {
+        return OrderedJson{{"id", id},
+                           {"name", id},
+                           {"weight", 0},
+                           {"cost", ""},
+                           {"properties", OrderedJson::array()},
+                           {"features", OrderedJson::array({OrderedJson{{"id", std::string(id) + "_f"},
+                                                                        {"name", id},
+                                                                        {"description", ""},
+                                                                        {"source", {{"kind", "item"}, {"refId", id}}},
+                                                                        {"level", nullptr},
+                                                                        {"effects", OrderedJson::array({std::move(effect)})},
+                                                                        {"actions", OrderedJson::array()},
+                                                                        {"choices", OrderedJson::array()},
+                                                                        {"passive", true}}})}};
+    };
+    const auto sense = [](const char* how) {
+        OrderedJson e{{"type", "grant_sense"}, {"target", "senses"}, {"operation", "add"}, {"value", nullptr}, {"condition", nullptr}};
+        e["senseType"] = "darkvision";
+        e["senseRange"] = 60;
+        if (std::string(how) == "extends") e["senseExtends"] = 60;
+        return e;
+    };
+    const auto modifier = [](const char* target, const char* operation, int value) {
+        return OrderedJson{{"type", "stat_modifier"}, {"target", target}, {"operation", operation}, {"value", value}, {"condition", nullptr}};
+    };
+    ItemCatalog catalog = catalogWithBelt();
+    catalog.setHomebrew("item", effectItem("t_eyes", sense("grants")));
+    catalog.setHomebrew("item", effectItem("t_goggles", sense("extends")));
+    catalog.setHomebrew("item", effectItem("t_gauntlets", modifier("str", "set", 19)));
+    catalog.setHomebrew("item", effectItem("t_ring", modifier("savingThrows.wis", "add", 1)));
+    catalog.setHomebrew(
+        "item",
+        effectItem("t_amulet",
+                   OrderedJson{{"type", "grant_immunity"}, {"target", "poison"}, {"operation", "immunity"}, {"value", nullptr}, {"condition", nullptr}}));
+    CharacterDocument doc = carrying(catalog, {"t_eyes", "t_goggles", "t_gauntlets", "t_ring", "t_amulet"});
+    const auto rowsFor = [&](const std::string& itemId) {
+        const SimulationResult result =
+            simulate(doc, &catalog, [&](CharacterDocument& d) { (void)equipItem(d, testsupport::ids(), itemId, "i-" + itemId, &catalog); });
+        std::vector<std::string> out;
+        for (const auto& row : buildEquipmentPreviewRows(result, &catalog)) out.push_back(row.label + ": " + row.before + " > " + row.after);
+        return out;
+    };
+    const auto has = [](const std::vector<std::string>& rows, const std::string& row) { return std::count(rows.begin(), rows.end(), row) == 1; };
+    CHECK(rowsFor("t_eyes") == std::vector<std::string>{"Darkvision: None > 60 ft"});
+    CHECK(has(rowsFor("t_gauntlets"), "STR: 16 > 19"));
+    CHECK(rowsFor("t_ring") == std::vector<std::string>{"Wis save: 0 > 1"});
+    CHECK(rowsFor("t_amulet") == std::vector<std::string>{"Poison damage: None > Immunity"});
+    REQUIRE(equipItem(doc, testsupport::ids(), "t_eyes", "i-t_eyes", &catalog).changed);
+    CHECK(rowsFor("t_goggles") == std::vector<std::string>{"Darkvision: 60 ft > 120 ft"});
+}
+
 TEST_CASE("the equip preview says what will be taken off, and nothing of the kind when nothing is", "[armor][one-armor][simulate]") {
     const ItemCatalog catalog = catalogWithBelt();
     CharacterDocument doc = carrying(catalog, {"chain_mail", "plate_mail", "shield"});

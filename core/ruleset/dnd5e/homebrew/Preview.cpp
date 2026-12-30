@@ -156,13 +156,22 @@ std::vector<std::string> summaryRows(const CharacterDocument& before, const Char
     for (const char* ab : kAbilities) {
         if (!bSaves.count(ab) && aSaves.count(ab)) rows.push_back(upper(ab) + " saving throws: proficient");
     }
+    // a bonus to the save itself; what only follows its ability score or a proficiency is said by those
+    const auto signedText = [](const OrderedJson* v) { return (v && v->is_number() && v->get<double>() >= 0 ? "+" : "") + numberText(v); };
+    for (const char* ab : kAbilities) {
+        if (bSaves.count(ab) != aSaves.count(ab) || numberText(anyMember(b.abilityScores, ab)) != numberText(anyMember(a.abilityScores, ab))) continue;
+        const std::string from = signedText(anyMember(objectOrEmpty(bd, "savingThrows"), ab)),
+                          to = signedText(anyMember(objectOrEmpty(ad, "savingThrows"), ab));
+        if (from != to) rows.push_back(upper(ab) + " save: " + from + " \xE2\x86\x92 " + to);
+    }
 
     const double bHp = numberOr(be.at("resources").at("hp"), "maximum", 0), aHp = numberOr(ae.at("resources").at("hp"), "maximum", 0);
     if (bHp != aHp) rows.push_back("Max HP: " + std::to_string(static_cast<long long>(bHp)) + " \xE2\x86\x92 " + std::to_string(static_cast<long long>(aHp)));
 
     const auto bFacts = factsOf(before, catalog);
     for (const auto& [key, label] : factsOf(after, catalog)) {
-        if (!bFacts.count(key)) rows.push_back(label);
+        const auto was = bFacts.find(key);
+        if (was == bFacts.end() || was->second != label) rows.push_back(label);   // one that only changed its range too (effectDiff.ts)
     }
 
     std::set<std::string> beforeAttacks;
