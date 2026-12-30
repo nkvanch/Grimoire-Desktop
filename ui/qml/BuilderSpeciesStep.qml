@@ -140,32 +140,10 @@ ColumnLayout {
         }
     }
     // what the species, or the subrace in its place, asks: an ancestry (a dragonborn's dragon, an elf's lineage) and the abilities raised
-    ColumnLayout {
-        id: ancestryPicks
-        readonly property var asked: builder.speciesAsks.ancestry || null
-        readonly property var picked: asked ? asked.options.find(o => o.id === builder.ancestryId) : undefined
-        visible: !!asked
-        Layout.fillWidth: true
-        spacing: Theme.space3
-        Label {
-            Layout.fillWidth: true
-            text: ancestryPicks.asked ? ancestryPicks.asked.prompt : ""
-            color: Theme.muted; font.pixelSize: Theme.fontBody; wrapMode: Text.Wrap; elide: Text.ElideNone
-        }
-        Chips {
-            objectName: "ancestryChips"
-            Layout.fillWidth: true; pills: true
-            label: "Ancestry"
-            options: ancestryPicks.asked ? ancestryPicks.asked.options.map(o => ({ id: o.id, label: o.name })) : []
-            value: builder.ancestryId
-            onPicked: id => { builder.ancestryId = id }
-        }
-        Label {
-            visible: text.length > 0
-            Layout.fillWidth: true
-            text: ancestryPicks.picked ? ancestryPicks.picked.text : ""
-            color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone
-        }
+    AncestryPicks {
+        asked: builder.speciesAsks.ancestry || null
+        value: builder.ancestryId
+        onPicked: id => { builder.ancestryId = id }
     }
     AbilityPicks {
         objectName: "speciesRaise"

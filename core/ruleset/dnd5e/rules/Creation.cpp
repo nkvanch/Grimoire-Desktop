@@ -7,6 +7,7 @@
 #include "core/ruleset/dnd5e/rules/Choices.h"
 #include "core/ruleset/dnd5e/rules/OriginPicks.h"
 #include "core/ruleset/dnd5e/rules/Rest.h"
+#include "core/ruleset/dnd5e/rules/SpeciesPicks.h"
 #include "core/ruleset/dnd5e/rules/ToolsAndLanguages.h"
 
 #include <algorithm>
@@ -139,15 +140,8 @@ CreationResult build(const CharacterSpec& spec, IdSource& ids, const ItemCatalog
         }
         if (!subrace) return fail("The subrace \"" + spec.subraceId + "\" is not offered by that species.");
     }
-    const OrderedJson* ancestry = nullptr;
-    if (!spec.ancestryId.empty()) {
-        if (const OrderedJson* asked = objectMember(speciesAsking(*race, subrace, "ancestryChoice"), "ancestryChoice")) {
-            for (const auto& option : arrayOrEmpty(*asked, "options")) {
-                if (textMember(option, "id") == spec.ancestryId) ancestry = &option;
-            }
-        }
-        if (!ancestry) return fail("The ancestry \"" + spec.ancestryId + "\" is not offered by that species.");
-    }
+    if (!spec.ancestryId.empty() && !ancestryOf(*race, subrace, spec.ancestryId))
+        return fail("The ancestry \"" + spec.ancestryId + "\" is not offered by that species.");
     const auto speciesRaises = flexibleBonusOf(speciesAsking(*race, subrace, "flexibleAsi")), backgroundRaises = flexibleBonusOf(*background);
     const auto fits = [](const std::optional<FlexibleBonus>& asked, const std::vector<std::string>& picks) {
         return picks.empty() || (asked && isWholeAnswer(*asked, picks));
@@ -196,18 +190,7 @@ CreationResult build(const CharacterSpec& spec, IdSource& ids, const ItemCatalog
         }
     }
     // the ancestry picked, with its feature or a question of its own, and the abilities the player raises
-    if (ancestry) {
-        const OrderedJson feature = objectOrEmpty(*ancestry, "feature"), question = objectOrEmpty(*ancestry, "pendingChoice");
-        if (!feature.empty()) applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", active(feature)}}, levelOf(feature), "", nullptr, &catalog);
-        for (const auto& more : arrayOrEmpty(*ancestry, "features")) {   // the spells of later levels
-            applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", active(more)}}, levelOf(more), "", nullptr, &catalog);
-        }
-        if (!question.empty()) queue(entity, question, 0, nullptr);
-    }
-    if (!spec.speciesAbilities.empty()) {
-        const OrderedJson raised = flexibleBonusFeature(entity, "race", spec.raceId, *speciesRaises, spec.speciesAbilities, rules.maxAbilityScore);
-        applyGrant(entity, OrderedJson{{"kind", "feature"}, {"value", raised}}, 0, "", nullptr, &catalog);
-    }
+    applySpeciesPicks(entity, *race, subrace, {spec.ancestryId, spec.speciesAbilities}, rules.maxAbilityScore, catalog);
     // the languages the species speaks, or its subrace when that names its own, and the picks both ask for
     const SpokenLanguages speaks = spokenLanguagesOf(*race, subrace);
     if (const auto spoken = spokenLanguageIds(speaks.names, vocabularyFor(&catalog)); !spoken.empty()) {

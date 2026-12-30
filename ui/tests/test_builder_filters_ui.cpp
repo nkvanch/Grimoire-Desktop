@@ -164,6 +164,43 @@ TEST_CASE("a filter that is on shows as a chip that takes it off", "[app][builde
     CHECK(flow->property("activeFilterCount").toInt() == 0);
 }
 
+TEST_CASE("what is there for the other rules only is said under the list", "[app][builder][filters][audit]") {
+    const auto of2024 = [](const char* text) {
+        OrderedJson record = OrderedJson::parse(text);
+        record["rulesetId"] = "dnd5e-2024";
+        return record.dump();
+    };
+    const std::string fixed = of2024(kFixed), parent = of2024(kParent), background = of2024(kBackground);
+    const Own own({{"race", fixed.c_str()}, {"race", parent.c_str()}, {"race", kChooser}, {"background", background.c_str()}});
+    App app(QUrl(), QStringLiteral("builder"));
+    QObject* flow = builderFlow(app);
+    flow->setProperty("stepId", QStringLiteral("species"));
+    pump(250);
+    CHECK(app.text(QStringLiteral("forOtherRules")) == QStringLiteral("2 more of your own or imported are for D&D 5e (2024) and not shown here."));
+    flow->setProperty("stepId", QStringLiteral("background"));
+    pump(250);
+    CHECK(app.text(QStringLiteral("forOtherRules")) == QStringLiteral("1 more of your own or imported is for D&D 5e (2024) and not shown here."));
+    flow->setProperty("stepId", QStringLiteral("class"));
+    pump(250);
+    CHECK_FALSE(app.shown(QStringLiteral("forOtherRules")));   // the book's own classes of the other rules are no surprise
+}
+
+TEST_CASE("a homebrew class stands under the casting style it was given", "[ui][builder][filters][audit]") {
+    const Own own({{"class", R"({"id":"own_half","name":"Half Class","hitDie":8,"spellcastingAbility":"int","spellcastingStyle":"half","features":[]})"},
+                   {"class", R"({"id":"own_pact","name":"Pact Class","hitDie":8,"spellcastingAbility":"cha","spellcastingStyle":"pact","features":[]})"},
+                   {"class", R"({"id":"own_full","name":"Full Class","hitDie":8,"spellcastingAbility":"int","features":[]})"},
+                   {"class", kClass}});
+    CharacterViewModel vm;
+    QMap<QString, QString> type;
+    for (const QVariant& c : vm.creation()->creationOptions(QStringLiteral("dnd5e-2014")).value("classes").toList())
+        type[c.toMap().value("id").toString()] = c.toMap().value("casterType").toString();
+    CHECK(type.value("own_half") == "Half Caster");
+    CHECK(type.value("own_pact") == "Pact Magic");
+    CHECK(type.value("own_full") == "Full Caster");
+    CHECK(type.value("own_class") == "Martial");
+    CHECK(type.value("warlock") == "Pact Magic");
+}
+
 TEST_CASE("no short line of a species, subrace or background says only that abilities increase", "[ui][builder][filters]") {
     const Own own({{"race", kFixed}, {"race", kParent}, {"subrace", kChild}, {"background", kBackground}});
     CharacterViewModel vm;

@@ -23,6 +23,23 @@ std::vector<std::string> knownIds(const OrderedJson& entity) {
     return out;
 }
 
+// the words of a text in small letters, each without a final s
+std::set<std::string> wordsOf(const std::string& text) {
+    std::set<std::string> out;
+    std::string word;
+    for (const char c : text + " ") {
+        const char small = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+        if (small >= 'a' && small <= 'z') {
+            word += small;
+            continue;
+        }
+        if (!word.empty() && word.back() == 's') word.pop_back();
+        if (!word.empty()) out.insert(word);
+        word.clear();
+    }
+    return out;
+}
+
 bool knows(const OrderedJson& entity, const std::string& id) {
     const auto ids = knownIds(entity);
     return std::find(ids.begin(), ids.end(), id) != ids.end();
@@ -166,6 +183,24 @@ bool itemEffectReached(const OrderedJson& effect, const OrderedJson& feature, co
     if (from <= 0) return true;
     const bool ofAnInfusion = textMember(feature, "id").rfind("infusion_", 0) == 0;
     return (ofAnInfusion ? infusionLevel(entity, catalog) : characterLevel(entity)) >= from;
+}
+
+bool infusionFits(const std::string& itemType, const OrderedJson* item, const dnd5e::Vocabulary* vocabulary) {
+    static const std::set<std::string> kNotAKind = {"wondrou", "item", "suit", "the", "with", "property", "and", "that"};
+    const std::set<std::string> said = wordsOf(itemType);
+    if (said.empty() || said.count("any")) return true;
+    if (!item) return false;
+    const ItemEntry entry = itemEntryOf(*item);
+    if (armorWeightOf(entry, vocabulary) != ArmorWeight::None) return said.count("armor") > 0;
+    if (isShield(entry)) return said.count("shield") > 0;
+    if (isWeapon(entry, vocabulary)) {
+        const auto has = [&](const std::string& property) {
+            return std::any_of(entry.properties.begin(), entry.properties.end(), [&](const std::string& p) { return wordsOf(p).count(property) > 0; });
+        };
+        return said.count("weapon") && (!said.count("ammunition") || has("ammunition")) && (!said.count("thrown") || has("thrown"));
+    }
+    const std::set<std::string> named = wordsOf(entry.name);
+    return std::any_of(said.begin(), said.end(), [&](const std::string& w) { return w.size() > 2 && !kNotAKind.count(w) && named.count(w); });
 }
 
 ChoiceResult applyInfusionChoice(CharacterDocument& character, const std::string& choiceId, const std::vector<std::string>& infusionIds,

@@ -4,6 +4,7 @@
 // and what is hidden from the table never reaches the phone.
 //
 // It needs the phone app's checkout (GRIMOIRE_PHONE_REPO, default: Grimoire two folders above this repository) with its node_modules, and Node. Without them the cases are skipped, and say so.
+#include "ui/CharacterViewModel.h"
 #include "ui/SessionClientService.h"
 #include "ui/tests/TestRoom.h"
 
@@ -309,7 +310,10 @@ TEST_CASE("this app's player joins a table the phone app hosts, follows it, answ
     // backlog "the phone-hosted room interop case fails in the full suite": what the client saw, when it did not get in
     INFO("status: " << client.status().toStdString() << " | error: " << client.error().toStdString());
     REQUIRE(joined);
-    client.reportCharacter(QVariantMap{{"name", "Pat"}, {"hp", 20}, {"maxHp", 20}, {"ac", 15}});
+    CharacterViewModel character;
+    character.openFile(QUrl::fromLocalFile(QStringLiteral(GRIMOIRE_FIXTURES_DIR "/synthetic/room-report.json")));
+    REQUIRE(character.loaded());
+    client.reportCharacter(character.play()->roomReport());
     REQUIRE(phone.waitFor("joined", e));
 
     // act as a player would, as things arrive, until the phone's DM has seen it all
@@ -344,6 +348,8 @@ TEST_CASE("this app's player joins a table the phone app hosts, follows it, answ
     bool persona = false;
     for (const auto& c : held["characters"]) persona = persona || c.value("persona", nlohmann::json::object()).value("enabled", false);
     CHECK(persona);
+    CHECK(held["characters"].begin().value()["vitals"]["passives"]["perception"].is_number());   // the phone's DM can run a hidden check on this player
+    CHECK(held["characters"].begin().value()["vitals"]["defenses"]["vulnerabilities"] == nlohmann::json::array({"thunder"}));
     CHECK(held["participants"].size() == 2);
     // and this app follows the phone's host with its own reducers
     REQUIRE(pump([&] { return !client.activeEncounter().isEmpty() && !client.sessionLog().isEmpty(); }));

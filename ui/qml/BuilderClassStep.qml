@@ -31,7 +31,7 @@ ColumnLayout {
             title: "Caster type"
             Chips {
                 Layout.fillWidth: true; pills: true
-                options: ["Full Caster", "Half Caster", "Martial"]
+                options: ["Full Caster", "Half Caster", "Pact Magic", "Martial"]
                 value: builder.casterFilter
                 onPicked: (id) => { builder.casterFilter = builder.casterFilter === id ? "" : id }
             }

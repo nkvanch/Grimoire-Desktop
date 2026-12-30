@@ -356,6 +356,13 @@
   "speciesAsking": "L3",
   "speciesTraitsLeft": "L3"
  },
+ "core/ruleset/dnd5e/rules/SpeciesPicks.h": {
+  "ancestryOf": "L3",
+  "applySpeciesPicks": "L3",
+  "speciesMisses": "L3",
+  "giveSpeciesMisses": "L3",
+  "declineSpeciesMisses": "L3"
+ },
  "core/ruleset/dnd5e/rules/BrowseFacts.h": {
   "givesDarkvision": "L3",
   "movementTypesOf": "L3",
@@ -374,6 +381,7 @@
   "infusionCapacity": "L3",
   "infusedItemCount": "L3",
   "infusionLimit": "L3",
+  "infusionFits": "L3",
   "knownInfusions": "L3",
   "learnableInfusions": "L3",
   "itemEffectReached": "L3",

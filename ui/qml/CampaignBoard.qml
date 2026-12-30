@@ -34,12 +34,11 @@ Item {
         }
         return null
     }
-    // a new window in the middle of what is seen, each a little further than the last; a page or a list that is there already is only brought to the front
+    // a new window in the middle of what is seen, or beside the ones that are there; a page or a list that is there already is only brought to the front
     function put(kind, ref) {
         const there = kind === "note" ? null : windowOf(kind, ref)
         if (there) { raise(there); bringIntoView(there); return }
-        const shift = windows.count % 6 * beside
-        addAt(kind, ref, (width / 2 - world.x) / zoom - 180 + shift, (height / 2 - world.y) / zoom - 200 + shift)
+        addAt(kind, ref, (width / 2 - world.x) / zoom - 180, (height / 2 - world.y) / zoom - 200)
     }
     function openBeside(window, id) {
         const there = windowOf("page", id)
@@ -47,7 +46,7 @@ Item {
         addAt("page", id, window.x + window.width + beside, window.y)
     }
     function addAt(kind, ref, x, y) {
-        const id = pages.addWindow(kind, ref, Math.round(x), Math.round(y))
+        const id = pages.layWindow(kind, ref, Math.round(x), Math.round(y))
         for (let i = 0; i < windows.count; ++i) if (windows.itemAt(i).modelData.id === id) bringIntoView(windows.itemAt(i))
     }
     function zoomAt(px, py, to) {

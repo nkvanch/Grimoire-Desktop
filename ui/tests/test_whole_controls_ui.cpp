@@ -583,7 +583,13 @@ TEST_CASE("no control is cut off, at the window sizes people have", "[ui][whole]
         flow->setProperty("level", 5);
         for (const char* step : {"basics", "species", "class", "background", "scores", "skills", "equipment", "spells"}) {
             QMetaObject::invokeMethod(flow, "goTo", Q_ARG(QVariant, QString::fromLatin1(step)));
-            atRealSizes(app, step, [&](const QString& where) { check(where); });
+            atRealSizes(app, step, [&](const QString& where) {
+                check(where);
+                for (const QString& line : whole.look()) {
+                    INFO(where.toStdString() << ": " << line.toStdString());
+                    CHECK_FALSE(line.startsWith(QStringLiteral("DOTS")));
+                }
+            });
         }
     }
     SECTION("the homebrew forms, with the preview beside them") {
@@ -594,8 +600,26 @@ TEST_CASE("no control is cut off, at the window sizes people have", "[ui][whole]
             REQUIRE(QMetaObject::invokeMethod(page, "startNew", Q_ARG(QVariant, QString::fromLatin1(type))));
             pump(200);
             if (!page->property("showPreview").toBool()) app.clickText(QStringLiteral("Show preview"));   // it stays on for the next form
-            atRealSizes(app, type, [&](const QString& where) { check(where); });
+            atRealSizes(app, type, [&](const QString& where) {
+                check(where);
+                CHECK_FALSE(app.wait(QStringLiteral("kindLine"))->property("truncated").toBool());
+            });
         }
+    }
+    SECTION("whose turn it is, in a fight of many with long names") {
+        go(app, "navLiveplay");
+        auto* fight = app.wait(QStringLiteral("livePlayPage"))->findChild<EncounterViewModel*>();
+        REQUIRE(fight);
+        fight->addMonster(QStringLiteral("goblin"), 17);
+        fight->rollInitiative(false);
+        fight->nextTurn();
+        atRealSizes(app, "a fight", [&](const QString& where) {
+            check(where);
+            QQuickItem* line = app.wait(QStringLiteral("fightLine"));
+            INFO(line->property("text").toString().toStdString());
+            CHECK_FALSE(line->property("truncated").toBool());
+            CHECK(line->mapToItem(line->parentItem()->parentItem(), QPointF(0, line->height())).y() <= line->parentItem()->parentItem()->height());
+        });
     }
     SECTION("a fight being prepared, with reinforcements in waves") {   // the monster's buttons were pushed off the side by the names of the waves
         fillCampaign(app);

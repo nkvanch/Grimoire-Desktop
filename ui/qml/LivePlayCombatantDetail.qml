@@ -150,7 +150,7 @@ C.ScrollView {
             }
         }
 
-        // what the player's phone reports beyond hit points and armor class
+        // what the player's device reports beyond hit points and armor class
         Rectangle {
             id: vitalsCard
             readonly property var v: {
@@ -168,7 +168,7 @@ C.ScrollView {
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                 anchors.margins: Theme.space7
                 spacing: Theme.space4
-                SectionTitle { text: "From their phone" }
+                SectionTitle { text: "From their device" }
                 Label {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
                     text: {

@@ -120,6 +120,9 @@ public:
     // applies a DM-approved live-session change request to this OPEN character (G21 part 2a); changes is the
     // wire's CharacterChange[] (already validated host-side); {ok, error}
     Q_INVOKABLE QVariantMap applyRequestedChanges(const QVariantList& changes);
+    // what the room is told of this character: its name, the hit points a hit reaches (a beast form's own while in one), AC, rules version and `vitals`
+    // (core CharacterVitals); SessionClientService::reportCharacter sends it
+    Q_INVOKABLE QVariantMap roomReport() const;
 
     // ── conditions and death saves ──
     // rounds 0 = until it is removed

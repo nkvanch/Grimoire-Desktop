@@ -61,6 +61,15 @@ QString homebrewType(const QString& category) {
     return QStringLiteral("condition");
 }
 
+// where an entry comes from: the person's own, the SRD, or the pack that brought it, by its name
+QString sourceOf(const ItemCatalog& catalog, const QString& category, const std::string& id, const QString& ruleset) {
+    const std::string type = homebrewType(category).toStdString();
+    if (catalog.isHomebrew(type, id)) return QStringLiteral("Homebrew");
+    const auto* pack = catalog.packOf(type, id, ruleset.toStdString());
+    const bool srd = !pack || pack->name.empty() || pack->id == "grimoire.srd.5.1" || pack->id == "grimoire.srd.5.2.1";
+    return srd ? rulesetSource(ruleset) : QString::fromStdString(pack->name);
+}
+
 QString categoryLabel(const QString& category) {
     if (category == QStringLiteral("spells")) return QStringLiteral("Spells");
     if (category == QStringLiteral("items")) return QStringLiteral("Items");
@@ -245,7 +254,7 @@ QVariantMap rowOf(const ItemCatalog& catalog, const QString& category, const QSt
     row["c"] = c;
     const bool own = catalog.isHomebrew(homebrewType(category).toStdString(), id);
     row["homebrew"] = own;
-    row["source"] = own ? QStringLiteral("Homebrew") : rulesetSource(ruleset);
+    row["source"] = sourceOf(catalog, category, id, ruleset);
     row["favorite"] = favorites.contains(category + QLatin1Char(':') + QString::fromStdString(id));
     return row;
 }
@@ -418,7 +427,7 @@ QVariantMap detailOf(const ItemCatalog& catalog, const QString& category, const 
     out["abilities"] = abilities;
     out["sections"] = sections;
     out["tags"] = tags;
-    out["source"] = own ? QStringLiteral("Homebrew") : rulesetSource(ruleset);
+    out["source"] = sourceOf(catalog, category, id.toStdString(), ruleset);
     out["homebrew"] = own;
     out["origin"] = ContentService::originOf(r);
     return out;

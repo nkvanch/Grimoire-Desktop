@@ -11,6 +11,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <map>
+
 using testsupport::rulesets;
 
 using namespace grimoire;
@@ -50,6 +52,14 @@ TEST_CASE("the D&D operations are named, in the ruleset's own namespace, and run
     CHECK(registry.find("dnd5e.apply_damage") != nullptr);
     CHECK(registry.find("dnd5e.wild_shape_damage") != nullptr);
     CHECK(registry.find("dnd5e.ability_modifier") != nullptr);
+}
+
+TEST_CASE("the phone app has the same operations at the same revisions, so a character takes its steps in both", "[parity][pinning][dnd5e]") {
+    // written by the phone app (parityExport.test.ts); a step one app has at a lower revision is refused there to a character of the other
+    const auto phone = testsupport::readJsonFixture("parity/operations.json").get<std::map<std::string, int>>();
+    std::map<std::string, int> desktop;
+    for (const auto& info : dnd5eOperations().all()) desktop[info.id] = info.current;
+    CHECK(desktop == phone);
 }
 
 TEST_CASE("the ruleset declarations carry a revision", "[pinning][dnd5e][mig018]") {

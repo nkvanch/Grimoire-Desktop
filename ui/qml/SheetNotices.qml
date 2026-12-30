@@ -9,6 +9,7 @@ Item {
     // what it uses from the page it sits in
     property var character
     property var previewDialog
+    property var speciesPicksDialog
     property var root
     height: noticeBar.implicitHeight > 0 ? noticeBar.implicitHeight + 16 : 0
     ColumnLayout {
@@ -84,6 +85,34 @@ Item {
                 text: "No, thanks"
                 implicitHeight: 26
                 onClicked: character.progression.answerBackgroundMisses(false)
+            }
+        }
+        // what the species lets the player choose, for a character made before the app asked: chosen now or left out, never picked by itself
+        Label {
+            objectName: "speciesMisses"
+            readonly property var asks: character.loaded ? character.progression.speciesMisses : ({})
+            readonly property var prompts: [asks.ancestry, asks.raises].filter(a => !!a).map(a => a.prompt)
+            visible: prompts.length > 0
+            text: "Your species also lets you choose. " + prompts.join(" ") + " This character was made before the app asked."
+            color: Theme.gold
+            font.pixelSize: Theme.fontBody
+            wrapMode: Text.Wrap
+            Layout.fillWidth: true
+        }
+        Row {
+            visible: character.loaded && Object.keys(character.progression.speciesMisses).length > 0
+            spacing: Theme.space2
+            PushButton {
+                objectName: "takeSpeciesMisses"
+                text: "Choose…"
+                implicitHeight: 26
+                onClicked: noticeArea.speciesPicksDialog.openDialog()
+            }
+            PushButton {
+                objectName: "declineSpeciesMisses"
+                text: "No, thanks"
+                implicitHeight: 26
+                onClicked: character.progression.declineSpeciesMisses()
             }
         }
         // the table's own notes (reminder-only rules): told here, since the app resolves no attacks and counts no actions

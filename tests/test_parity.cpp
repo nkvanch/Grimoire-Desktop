@@ -3,6 +3,7 @@
 #include "tests/TestSupport.h"
 #include "core/io/CharacterDocument.h"
 #include "core/ruleset/dnd5e/content/Items.h"
+#include "core/ruleset/dnd5e/live/CharacterVitals.h"
 #include "core/ruleset/dnd5e/rules/EffectPipeline.h"
 #include "core/ruleset/dnd5e/rules/SpellSlots.h"
 
@@ -57,6 +58,11 @@ TEST_CASE("the whole derived block matches what TypeScript computes", "[parity][
             CHECK(actualChecks.value(skill, nlohmann::json()) == value);
         }
         CHECK(actualChecks.size() == expectedChecks.size());
+
+        // what this character's device tells the DM of a room
+        const nlohmann::json vitals = nlohmann::json::parse(characterVitals(doc.entity(), mine.derived, &srdItems()).dump());
+        INFO("vitals: " << nlohmann::json::diff(c["expected"]["vitals"], vitals).dump(1));
+        CHECK(vitals == c["expected"]["vitals"]);
         ++compared;
     }
     CHECK(compared >= 6);

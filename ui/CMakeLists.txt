@@ -156,6 +156,8 @@ set(GRIMOIRE_UI_QML
     qml/HitPointRecalcDialog.qml
     qml/ReplacePoolOptionDialog.qml
     qml/ChangeBackgroundDialog.qml
+    qml/AncestryPicks.qml
+    qml/SpeciesPicksDialog.qml
     qml/PackageBuilderDialog.qml
     qml/InstalledPackagesDialog.qml
     qml/VersionHistoryDialog.qml
@@ -366,6 +368,7 @@ qt_add_executable(grimoire_ui_app_tests
     tests/test_builder_equipment_extras_ui.cpp
     tests/test_hit_point_notice_ui.cpp
     tests/test_background_misses_ui.cpp
+    tests/test_species_picks_ui.cpp
     tests/test_prepare_spells_ui.cpp
     tests/test_multiclass_overrule_ui.cpp
     tests/test_session_host_ui.cpp

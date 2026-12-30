@@ -157,7 +157,7 @@ Item {
         // title, whose turn it is, and what the DM does most
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 88
+            Layout.preferredHeight: Math.max(88, titleBlock.implicitHeight + Theme.space6)
             color: "transparent"
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
             RowLayout {
@@ -166,6 +166,7 @@ Item {
                 anchors.rightMargin: Theme.space14
                 spacing: Theme.space6
                 ColumnLayout {
+                    id: titleBlock
                     spacing: Theme.space1
                     Layout.fillWidth: true
                     Layout.minimumWidth: 120
@@ -186,10 +187,11 @@ Item {
                         onEditingFinished: enc.name = text
                     }
                     Label {
+                        objectName: "fightLine"
                         Layout.fillWidth: true
                         text: enc.combatants.length === 0 ? "No one in the fight yet"
                               : (page.started ? "Round " + enc.round + " · " + enc.activeName + "'s turn · " : "Not started · ") + enc.combatants.length + " combatants"
-                        color: Theme.muted; font.pixelSize: Theme.fontBodyLarge
+                        color: Theme.muted; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap; elide: Text.ElideNone
                     }
                 }
                 Item { Layout.fillWidth: true }

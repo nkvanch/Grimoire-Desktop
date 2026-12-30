@@ -100,6 +100,25 @@ TEST_CASE("a pack for the character's own ruleset is the one it needs", "[diagno
     CHECK(race2024);
 }
 
+TEST_CASE("a record is from the pack its rules get it from", "[diagnostics]") {
+    ItemCatalog catalog = catalogWith("srd", "1.0.0", "dnd5e-2014");
+    catalog.addPack(OrderedJson::parse(R"({"manifest":{"id":"mine","version":"1.0.0","name":"My pack","ruleset":"dnd5e-2014"},
+        "homebrew":{"races":[{"id":"elf_t","name":"Elf T"}],"monsters":[{"id":"mossling","name":"Mossling"}],"conditions":[{"id":"soaked","name":"Soaked"}]}})"));
+    catalog.addPack(OrderedJson::parse(
+        R"({"manifest":{"id":"new","version":"1.0.0","name":"New rules","ruleset":"dnd5e-2024"},"homebrew":{"races":[{"id":"elf_t","name":"Elf T"}]}})"));
+    const auto from = [&](const char* type, const char* id, const char* ruleset) {
+        const auto* pack = catalog.packOf(type, id, ruleset);
+        return pack ? pack->id : std::string("none");
+    };
+    CHECK(from("race", "elf_t", "dnd5e-2014") == "mine");   // the later pack's record is the one read
+    CHECK(from("race", "elf_t", "dnd5e-2024") == "new");
+    CHECK(from("class", "wiz_t", "dnd5e-2014") == "srd");
+    CHECK(from("class", "wiz_t", "dnd5e-2024") == "none");
+    CHECK(from("monster", "mossling", "dnd5e-2014") == "mine");
+    CHECK(from("condition", "soaked", "dnd5e-2014") == "mine");
+    CHECK(from("monster", "nobody", "dnd5e-2014") == "none");
+}
+
 TEST_CASE("a clean character has no issues", "[diagnostics]") { CHECK(validateCharacter(character(), catalogWith("pk1", "1.0.0")).empty()); }
 
 TEST_CASE("content that is gone is reported with the phone's codes and severities", "[diagnostics]") {

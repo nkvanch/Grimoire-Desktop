@@ -76,6 +76,7 @@ add_library(grimoire_dnd5e STATIC
     ruleset/dnd5e/live/Campaign.cpp
     ruleset/dnd5e/live/CampaignMarkdown.cpp
     ruleset/dnd5e/live/CampaignPages.cpp
+    ruleset/dnd5e/live/CharacterVitals.cpp
     ruleset/dnd5e/live/DmChallenge.cpp
     ruleset/dnd5e/live/Encounter.cpp
     ruleset/dnd5e/live/EncounterBridge.cpp
@@ -121,6 +122,7 @@ add_library(grimoire_dnd5e STATIC
     ruleset/dnd5e/rules/AbilityBonuses.cpp
     ruleset/dnd5e/rules/OlderCharacter.cpp
     ruleset/dnd5e/rules/OriginPicks.cpp
+    ruleset/dnd5e/rules/SpeciesPicks.cpp
     ruleset/dnd5e/rules/BrowseFacts.cpp
     ruleset/dnd5e/rules/OptionLists.cpp
     ruleset/dnd5e/rules/Overrides.cpp

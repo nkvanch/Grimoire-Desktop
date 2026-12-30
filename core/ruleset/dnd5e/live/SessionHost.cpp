@@ -26,6 +26,7 @@ bool isObj(const OrderedJson& j) { return j.is_object(); }
 constexpr size_t kMaxShortText = 200;     // a name, a label, a kind
 constexpr size_t kMaxLongText = 2000;     // a note, a log line, a description
 constexpr size_t kMaxListEntries = 64;    // resistances, immunities, effects of a reported character
+constexpr size_t kMaxRowBytes = 240;      // one of them: 80 letters of up to three bytes (the phone counts letters, not bytes)
 constexpr size_t kMaxIdText = 100;        // an id in a request's changes
 constexpr size_t kMaxChanges = 20;        // the changes one request asks for
 constexpr size_t kMaxCombatantList = 20;  // a combatant's conditions, its resources
@@ -69,7 +70,7 @@ bool validHpState(const OrderedJson& v) { return v.is_string() && (v == "healthy
 bool validStrings(const OrderedJson& v, size_t maxCount) {
     if (!v.is_array() || v.size() > maxCount) return false;
     for (const auto& s : v) {
-        if (!s.is_string() || s.get<std::string>().size() > 80) return false;
+        if (!s.is_string() || s.get<std::string>().size() > kMaxRowBytes) return false;
     }
     return true;
 }

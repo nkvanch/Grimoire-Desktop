@@ -640,7 +640,8 @@ TEST_CASE("the lists carry what the filters narrow them by", "[ui][builder][deta
     for (const auto& c : options.value("classes").toList()) {
         const QVariantMap m = c.toMap();
         const QString type = m.value("casterType").toString();
-        CHECK((type == "Full Caster" || type == "Half Caster" || type == "Martial"));
+        CHECK((type == "Full Caster" || type == "Half Caster" || type == "Pact Magic" || type == "Martial"));
+        CHECK((type == "Pact Magic") == (m.value("id") == "warlock"));
         if (type == "Full Caster") anyCaster = true;
         if (type == "Martial") anyMartial = true;
         CHECK_FALSE(m.value("saves").toStringList().isEmpty());

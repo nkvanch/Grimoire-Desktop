@@ -7,6 +7,8 @@
 #include <QDir>
 #include <QFile>
 #include <QLocale>
+#include <QPoint>
+#include <QRect>
 #include <QSaveFile>
 #include <QSet>
 #include <QSize>
@@ -465,6 +467,29 @@ QString CampaignPagesModel::addWindow(const QString& kind, const QString& ref, i
     if (!id.isEmpty()) owner_.save();
     rebuild();
     return id;
+}
+
+QString CampaignPagesModel::layWindow(const QString& kind, const QString& ref, int x, int y) {
+    constexpr int kBeside = 20;   // between two windows, as CampaignBoard.qml
+    const QPoint wanted(x, y);
+    std::vector<QRect> taken;
+    std::vector<QPoint> places = {wanted};
+    if (const Campaign* c = campaign())
+        for (const BoardWindow& w : c->board) {
+            taken.emplace_back(w.x, w.y, w.w, w.h);
+            places.emplace_back(w.x + w.w + kBeside, w.y);
+            places.emplace_back(w.x, w.y + w.h + kBeside);
+        }
+    const auto isFree = [&](const QPoint& at) {
+        const QRect here(at, sizeFor(kind));
+        return std::none_of(taken.begin(), taken.end(), [&](const QRect& r) { return r.intersects(here); });
+    };
+    std::erase_if(places, [&](const QPoint& at) { return !isFree(at); });
+    // never empty with a window there: nothing is right of the one that ends last
+    const auto nearest = std::min_element(places.begin(), places.end(),
+                                          [&](const QPoint& a, const QPoint& b) { return (a - wanted).manhattanLength() < (b - wanted).manhattanLength(); });
+    const QPoint at = nearest == places.end() ? wanted : *nearest;
+    return addWindow(kind, ref, at.x(), at.y());
 }
 
 bool CampaignPagesModel::editWindow(const QString& id, const std::function<void(BoardWindow&)>& change) {

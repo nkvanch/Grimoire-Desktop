@@ -338,20 +338,24 @@ ColumnLayout {
             }
         }
     }
-    // What the DM reads of the character: its name, the hit points a hit reaches (a beast form's own while in one) and AC. A change on the character's own
-    // sheet is told to the room too; one made here is told below, before this runs.
-    readonly property string looks: [joinCharacter.name, joinCharacter.shownHp, joinCharacter.shownMaxHp, joinCharacter.armorClass].join("/")
+    // A change of anything the DM reads of the character (roomReport) made on the character's own sheet is told to the room too; one made here is told
+    // below, before this runs.
     property string reportedLooks: ""
-    onLooksChanged: Qt.callLater(reportNewLooks)
+    Connections {
+        target: joinCharacter
+        function onChanged() { Qt.callLater(reportNewLooks) }
+    }
     function reportNewLooks() {
-        if (RoomClientService.connected && page.selectedJoinCharacterId.length > 0 && page.reportedCharacter && looks !== reportedLooks) reportCharacter()
+        if (RoomClientService.connected && page.selectedJoinCharacterId.length > 0 && page.reportedCharacter
+            && JSON.stringify(joinCharacter.play.roomReport()) !== reportedLooks) reportCharacter()
     }
     function reportCharacter() {
-        reportedLooks = looks
+        const report = joinCharacter.play.roomReport()
+        reportedLooks = JSON.stringify(report)
         page.reportedPolicy = JSON.stringify(RoomClientService.campaignPolicy)
         const held = joinCharacter.kept.roomPolicyIssues(page.selectedJoinCharacterId, RoomClientService.campaignPolicy)
-        RoomClientService.reportCharacter({ name: joinCharacter.name, hp: joinCharacter.shownHp, maxHp: joinCharacter.shownMaxHp, ac: joinCharacter.armorClass,
-                                            rulesetId: joinCharacter.rulesetId, notAllowed: held.map(i => ({ type: i.type, id: i.id, name: i.name })) })
+        report.notAllowed = held.map(i => ({ type: i.type, id: i.id, name: i.name }))
+        RoomClientService.reportCharacter(report)
     }
     // once the host confirms a response, apply it to the attached character and tell
     // the room what it now looks like, so the next request's staleness check means something

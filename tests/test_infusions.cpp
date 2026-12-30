@@ -77,6 +77,25 @@ TEST_CASE("the pick of infusions offers those of the class's level that are not 
     CHECK(doc.entity()["knownInfusionIds"].empty());
 }
 
+TEST_CASE("the kind of item an infusion says it goes on is read as the phone app reads it", "[parity][infusions]") {
+    const auto cases = testsupport::readJsonFixture("parity/cases.json");
+    int checked = 0;
+    for (const auto& c : cases["cases"]) {
+        if (c["kind"] != "infusion-fits") continue;
+        for (const auto& row : c["expected"])
+            for (const auto& item : row["items"]) {
+                const std::string id = item["id"].get<std::string>(), itemType = row["itemType"].get<std::string>();
+                const OrderedJson* definition = withInfusions().find(id);
+                INFO(id << " for \"" << itemType << "\"");
+                REQUIRE(definition);
+                CHECK(infusionFits(itemType, definition) == item["fits"].get<bool>());
+                ++checked;
+            }
+    }
+    CHECK(checked == 110);
+    CHECK_FALSE(infusionFits("weapon", nullptr));   // an item no installed pack knows
+}
+
 TEST_CASE("a refused infusion says why", "[infusions][sheet]") {
     CharacterDocument doc = gearwright("no-more-than-two");
     const ItemCatalog* catalog = &withInfusions();

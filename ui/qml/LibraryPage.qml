@@ -233,11 +233,11 @@ Item {
                         Rectangle {
                             visible: list.width >= 440
                             Layout.preferredHeight: 24
-                            Layout.preferredWidth: Math.max(78, sourceText.implicitWidth + 20)   // one width for "Homebrew" and "SRD 5.1": the columns before it line up
+                            Layout.preferredWidth: Math.min(190, Math.max(78, Math.ceil(sourceText.implicitWidth) + 20))   // one width for "Homebrew" and "SRD 5.1": the columns before it line up
                             radius: Theme.radiusMd
                             color: row.modelData.homebrew ? Qt.rgba(Theme.homebrew.r, Theme.homebrew.g, Theme.homebrew.b, 0.14) : Theme.surfaceHigh
                             border.color: row.modelData.homebrew ? Theme.homebrew : Theme.border
-                            Text { textFormat: Text.PlainText; id: sourceText; anchors.centerIn: parent; text: row.modelData.source; color: row.modelData.homebrew ? Theme.homebrew : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
+                            Text { textFormat: Text.PlainText; id: sourceText; anchors.centerIn: parent; width: Math.min(Math.ceil(implicitWidth), parent.width - 20); elide: Text.ElideRight; text: row.modelData.source; color: row.modelData.homebrew ? Theme.homebrew : Theme.muted; font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
                         }
                     }
                     Tappable { id: rowArea; objectName: "libraryRowTap"; anchors.fill: parent; hoverEnabled: true; reachedByArrows: true; activeFocusOnTab: row.rowIndex === Math.min(page.keyRow, list.count - 1); name: row.modelData.name; checkable: true; checked: page.selectedId === row.modelData.id; onClicked: { page.selectedId = row.modelData.id; page.keyRow = row.rowIndex }

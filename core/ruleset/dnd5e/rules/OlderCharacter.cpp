@@ -76,6 +76,8 @@ CurrentRules currentRulesFor(const OrderedJson& entity, const ItemCatalog& catal
         readRecord(*rules.race, rules);
         if (rules.subrace) readRecord(*rules.subrace, rules);
     }
+    for (const auto& id : arrayOrEmpty(entity, "knownInfusionIds"))
+        if (const OrderedJson* infusion = id.is_string() ? catalog.findInfusion(id.get<std::string>()) : nullptr) readRecord(*infusion, rules);
     std::set<std::string> feats;
     for (const auto& f : arrayOrEmpty(entity, "features"))
         if (const OrderedJson& source = objectOrEmpty(f, "source"); textMember(source, "kind") == "feat") feats.insert(textMember(source, "refId"));
@@ -100,13 +102,18 @@ bool growsWithLevel(const OrderedJson& feature) {
     return std::any_of(does.begin(), does.end(), [](const OrderedJson& a) { return a.is_object() && truthyMember(a, "diceByLevel"); });
 }
 
+bool addsToASense(const OrderedJson& feature) {
+    const OrderedJson& effects = arrayOrEmpty(feature, "effects");
+    return std::any_of(effects.begin(), effects.end(), [](const OrderedJson& e) { return truthyMember(e, "senseExtends"); });
+}
+
 const OrderedJson& costOf(const OrderedJson& feature) { return objectOrEmpty(objectOrEmpty(feature, "activation"), "resourceCost"); }
 
 // an old copy that speaks about the program, or lacks what makes the trait do what its text says
 bool isBehind(const OrderedJson& held, const OrderedJson& now) {
     return (speaksOfTheProgram(textMember(held, "description")) && !speaksOfTheProgram(textMember(now, "description"))) ||
            (empty(held, "effects") && !empty(now, "effects")) || (empty(held, "abilityEffects") && !empty(now, "abilityEffects")) ||
-           (costOf(held).empty() && !costOf(now).empty()) || (!growsWithLevel(held) && growsWithLevel(now));
+           (costOf(held).empty() && !costOf(now).empty()) || (!growsWithLevel(held) && growsWithLevel(now)) || (!addsToASense(held) && addsToASense(now));
 }
 
 // the count a trait spends, when the character does not have it yet
@@ -148,6 +155,22 @@ void giveTodaysTraits(OrderedJson& entity, const CurrentRules& rules, const Item
     for (const auto& trait : renewed) {
         grantFeatureSpells(entity, trait, &catalog);
         giveUses(entity, trait, rules, catalog);
+    }
+}
+
+// An infused item holds a copy too. The damage type it was made for is in that copy, so only what it lacks is taken over.
+void giveTodaysInfusions(OrderedJson& entity, const CurrentRules& rules) {
+    for (const char* place : {"equipped", "carried"}) {
+        if (!arrayMember(objectOrEmpty(entity, "inventory"), place)) continue;
+        for (auto& item : entity["inventory"][place]) {
+            if (textMember(item, "infusedWith").empty() || !arrayMember(item, "features")) continue;
+            for (auto& held : item["features"]) {
+                const auto now = rules.traits.find(traitKey(held));
+                if (now == rules.traits.end() || addsToASense(held) || !addsToASense(now->second)) continue;
+                held["description"] = textMember(now->second, "description");
+                held["effects"] = now->second["effects"];
+            }
+        }
     }
 }
 
@@ -324,6 +347,7 @@ bool correctOlderCharacter(OrderedJson& entity, const ItemCatalog& catalog) {
     const CurrentRules rules = currentRulesFor(entity, catalog);
     giveCountFormulas(entity, rules);
     giveTodaysTraits(entity, rules, catalog);
+    giveTodaysInfusions(entity, rules);
     giveSpeciesSpells(entity, rules, catalog);
     giveSubclassSpells(entity, rules, catalog);
     giveSecondClasses(entity, catalog);

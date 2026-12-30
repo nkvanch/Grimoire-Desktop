@@ -253,7 +253,9 @@ void ItemCatalog::addPack(const OrderedJson& pack) {
                                                                                         {"background", "backgrounds"},
                                                                                         {"feat", "feats"},
                                                                                         {"spell", "spells"},
-                                                                                        {"item", "items"}}) {
+                                                                                        {"item", "items"},
+                                                                                        {"monster", "monsters"},
+                                                                                        {"condition", "conditions"}}) {
             const auto list = hb->find(key);
             if (list == hb->end() || !list->is_array()) continue;
             for (const auto& r : *list) {
@@ -412,6 +414,12 @@ std::vector<const ItemCatalog::PackInfo*> ItemCatalog::packsCarrying(const std::
     if (owners == byType->second.end()) return out;
     for (const size_t index : owners->second) out.push_back(&packs_[index]);
     return out;
+}
+
+const ItemCatalog::PackInfo* ItemCatalog::packOf(const std::string& type, const std::string& id, const std::string& rulesetId) const {
+    const auto carrying = packsCarrying(type, id);
+    const auto it = std::find_if(carrying.rbegin(), carrying.rend(), [&](const PackInfo* p) { return p->ruleset.empty() || p->ruleset == rulesetId; });
+    return it == carrying.rend() ? nullptr : *it;
 }
 
 bool ItemCatalog::packHasRecord(const std::string& type, const std::string& id) const {

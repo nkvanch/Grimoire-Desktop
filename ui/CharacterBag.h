@@ -52,6 +52,8 @@ public:
     Q_INVOKABLE void forgetInfusion(const QString& infusionId);
     Q_INVOKABLE void swapInfusion(const QString& infusionId, const QString& otherId);
     Q_INVOKABLE void infuseItem(const QString& instanceId, const QString& infusionId, const QString& damageType);
+    // the owned copies (their `instanceId`) of the kind an infusion says it goes on (core infusionFits)
+    Q_INVOKABLE QStringList fittingItems(const QString& itemType) const;
     Q_INVOKABLE void takeInfusionOff(const QString& instanceId);
     // sets one kind of coin ("pp", "gp", "ep", "sp", "cp")
     Q_INVOKABLE void setCoin(const QString& kind, int amount);

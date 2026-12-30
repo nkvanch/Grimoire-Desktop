@@ -193,7 +193,7 @@ QtObject {
         spellcasting: "Spells", size_override: "Size" })
     readonly property var addWords: ({ spellcasting: "Spellcasting", expands_spell_list: "Wider spell list", armor_prof: "Armor", weapon_prof: "Weapons",
         skill_prof: "Skills", tool_prof: "Tools" })
-    property string casterFilter: ""            // class: Full Caster | Half Caster | Martial
+    property string casterFilter: ""            // class: Full Caster | Half Caster | Pact Magic | Martial
     property int dieFilter: 0                   // class: 6 | 8 | 10 | 12
     property var saveFilter: []                 // class: saving throws
     property var skillFilter: []                // background: skills it trains

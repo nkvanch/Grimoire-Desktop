@@ -891,6 +891,7 @@ void SessionClientService::reportCharacter(const QVariantMap& report) {
     if (!peer_) return;
     QVariantMap summary = report;
     const std::string rulesetId = summary.take(QStringLiteral("rulesetId")).toString().toStdString();   // beside the summary, not in it
+    const QVariant vitalsMap = summary.take(QStringLiteral("vitals"));
     const QVariant notAllowedRows = summary.take(QStringLiteral("notAllowed"));
     OrderedJson notAllowed = nullptr;
     if (notAllowedRows.isValid()) {
@@ -902,14 +903,15 @@ void SessionClientService::reportCharacter(const QVariantMap& report) {
                                   {"name", r.value("name").toString().toStdString()}});
         }
     }
-    const QByteArray bytes = QJsonDocument::fromVariant(summary).toJson(QJsonDocument::Compact);
-    OrderedJson json;
+    const auto jsonOf = [](const QVariant& map) { return grimoire::parseJson(QJsonDocument::fromVariant(map).toJson(QJsonDocument::Compact).toStdString()); };
+    OrderedJson json, vitals = nullptr;
     try {
-        json = grimoire::parseJson(bytes.toStdString());
+        json = jsonOf(summary);
+        if (vitalsMap.isValid()) vitals = jsonOf(vitalsMap);
     } catch (const std::exception&) {
         return;
     }
-    sendFrame(peer_->reportCharacterFrame(json, nullptr, rulesetId, notAllowed));
+    sendFrame(peer_->reportCharacterFrame(json, vitals, rulesetId, notAllowed));
     emit changed();
 }
 

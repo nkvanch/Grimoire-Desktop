@@ -3,6 +3,7 @@
 #include "ui/CharacterViewModelParts.h"
 #include "ui/RulesetService.h"
 #include "core/io/JsonMembers.h"
+#include "core/ruleset/dnd5e/rules/SpeciesPicks.h"
 
 using namespace grimoire;
 
@@ -522,6 +523,24 @@ void CharacterProgression::answerBackgroundMisses(bool take) {
     vm_.refresh();
 }
 
+void CharacterProgression::takeSpeciesMisses(const QString& ancestryId, const QStringList& abilities) {
+    if (!vm_.document_) return;
+    const EffectiveRules effective = resolveEffectiveRules(vm_.document_->entity(), vm_.allRuleProfiles(), vm_.rules_->hpMode().toStdString());
+    const SpeciesPicks picks{ancestryId.toStdString(), toStdStringVector(abilities)};
+    vm_.step("Added what the species lets you choose", "features", {"dnd5e.choice_resolution"}, [&](CharacterDocument& working) {
+        return grimoire::state::OperationResult{giveSpeciesMisses(working, picks, effective.maxAbilityScore, vm_.content()), std::string()};
+    });
+    vm_.refresh();
+}
+
+void CharacterProgression::declineSpeciesMisses() {
+    if (!vm_.document_) return;
+    vm_.step("Left out what the species also lets you choose", "features", {}, [&](CharacterDocument& working) {
+        return grimoire::state::OperationResult{grimoire::declineSpeciesMisses(working, vm_.content()), std::string()};
+    });
+    vm_.refresh();
+}
+
 // ── choices by group, and what a species, a class or a background is ────────────────────────────────────────────────────────
 
 namespace {
@@ -737,4 +756,12 @@ void CharacterProgression::refresh(const OrderedJson& entity, const EffectiveRul
     pendingChoices_ = toVariant(pending).toList();
     backgroundMisses_.clear();
     for (const auto& line : grimoire::backgroundMisses(entity, vm_.content())) backgroundMisses_ << QString::fromStdString(line);
+    speciesMisses_.clear();
+    if (const grimoire::SpeciesMisses misses = grimoire::speciesMisses(entity, vm_.content()); misses.ancestry || misses.abilities) {
+        const OrderedJson& identity = objectOrEmpty(entity, "identity");
+        speciesMisses_ =
+            vm_.creation()->speciesAsks(QString::fromStdString(textMember(identity, "raceId")), QString::fromStdString(textMember(identity, "subRaceId")));
+        if (!misses.ancestry) speciesMisses_.remove("ancestry");
+        if (!misses.abilities) speciesMisses_.remove("raises");
+    }
 }

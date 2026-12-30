@@ -27,6 +27,8 @@ class CharacterProgression : public QObject {
     Q_PROPERTY(QVariantList pendingChoices READ pendingChoices NOTIFY changed)
     // what the character's background gives now and did not when they were made, one line each (core/ruleset/dnd5e/rules/Background.h)
     Q_PROPERTY(QStringList backgroundMisses READ backgroundMisses NOTIFY changed)
+    // what the character's species lets them choose and never asked (SpeciesPicks.h), as CharacterCreation::speciesAsks gives it; empty when nothing
+    Q_PROPERTY(QVariantMap speciesMisses READ speciesMisses NOTIFY changed)
 
 public:
     explicit CharacterProgression(CharacterViewModel& vm);
@@ -35,6 +37,7 @@ public:
     QVariantList addableClasses() const;   // worked out when asked for: a library can hold thousands of classes
     QVariantList pendingChoices() const { return pendingChoices_; }
     QStringList backgroundMisses() const { return backgroundMisses_; }
+    QVariantMap speciesMisses() const { return speciesMisses_; }
     // works the properties out again for the open character `entity` under `tableRules` (the view model's refresh())
     void refresh(const grimoire::OrderedJson& entity, const grimoire::EffectiveRules& tableRules);
 
@@ -93,6 +96,9 @@ public:
     Q_INVOKABLE QString changeBackground(const QString& newBackgroundId, const QStringList& flexAsiPicks, const QVariantMap& skillRetrainOverrides);
     // takes what backgroundMisses lists, or says no to it for good
     Q_INVOKABLE void answerBackgroundMisses(bool take);
+    // answers all of speciesMisses, or says no to it for good
+    Q_INVOKABLE void takeSpeciesMisses(const QString& ancestryId, const QStringList& abilities);
+    Q_INVOKABLE void declineSpeciesMisses();
 
 signals:
     void changed();   // whenever the view model's changes
@@ -104,5 +110,6 @@ private:
     CharacterViewModel& vm_;   // the open character, its steps, rules and refusals to overrule
     QVariantList levelTargets_, pendingChoices_;
     QStringList backgroundMisses_;
+    QVariantMap speciesMisses_;
     mutable std::optional<QVariantList> addableClasses_;   // empty until asked for, and again after every refresh()
 };

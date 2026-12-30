@@ -28,8 +28,11 @@ public:
         std::string id, version, name, ruleset;
     };
     const std::vector<PackInfo>& packs() const { return packs_; }
-    // The packs that carry a record of this type ("race", "subrace", "class", "subclass", "background", "feat", "spell", "item") and id, in the order added.
+    // The packs that carry a record of this type ("race", "subrace", "class", "subclass", "background", "feat", "spell", "item",
+    // "monster", "condition") and id, in the order added.
     std::vector<const PackInfo*> packsCarrying(const std::string& type, const std::string& id) const;
+    // The one whose record a ruleset gets: the last of them that serves it; null when no pack carries it.
+    const PackInfo* packOf(const std::string& type, const std::string& id, const std::string& rulesetId) const;
     const OrderedJson* find(const std::string& id) const;
     size_t size() const { return items_.size(); }
 

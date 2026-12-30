@@ -84,6 +84,9 @@ TEST_CASE("an infusion is put on an item, named on it, and taken off again", "[a
     App app(gearwright("weapon"));
     CharacterViewModel* vm = viewModelOf(app);
     app.click(app.wait("infusionPut_keen_edge"));
+    app.wait("infuseTarget_i-b");
+    CHECK_FALSE(app.shown("infuseOthers"));   // all there is are weapons, what this one goes on
+    CHECK(vm->bag()->fittingItems("weapon").size() == 3);
     app.click(app.wait("infuseTarget_i-b"));
     app.click(app.wait("infuseConfirm"));
     pump(300);
@@ -96,6 +99,19 @@ TEST_CASE("an infusion is put on an item, named on it, and taken off again", "[a
     app.click(app.wait("infusionTakeOff_keen_edge"));
     pump(200);
     CHECK(copyOf(*vm, "i-b")["infusion"].toString().isEmpty());
+}
+
+TEST_CASE("an infusion for another kind of item offers what there is apart, and says so", "[app][infusions][audit]") {
+    App app(gearwright("weapon"));
+    viewModelOf(app)->bag()->learnInfusion("plated_seams");
+    app.click(app.wait("infusionPut_plated_seams"));
+    app.wait("infuseTarget_i-b");
+    CHECK(app.shown("infuseOthers"));
+    CHECK(app.text("infuseNoneFits") == "Nothing you own is the kind it goes on: armor or shield.");
+    app.click("infuseTarget_i-b");   // it can still be put on one
+    app.click(app.wait("infuseConfirm"));
+    pump(300);
+    CHECK(copyOf(*viewModelOf(app), "i-b")["infusion"].toString() == "Plated Seams");
 }
 
 TEST_CASE("forgetting an infusion that is on an item says so, and takes it off", "[app][infusions]") {

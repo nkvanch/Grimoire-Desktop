@@ -43,6 +43,24 @@ TEST_CASE("the five new categories list real bundled content and its detail pane
     CHECK(library.total() >= 0);
 }
 
+TEST_CASE("an entry names the pack it comes from, and only the two SRD packs are the SRD", "[ui][library]") {
+    grimoire::ItemCatalog& catalog = ContentService::instance().catalog();
+    const grimoire::ItemCatalog before = catalog;
+    for (const char* pack : {R"({"manifest":{"id":"a.shared.pack","name":"Cellar finds","version":"1.0.0","ruleset":"dnd5e-2014"},
+                                 "homebrew":{"items":[{"id":"cellar_lamp","name":"Cellar lamp","rulesetId":"dnd5e-2014"}]}})",
+                             R"({"manifest":{"id":"grimoire.srd.5.1.unverified","name":"Unchecked items","version":"1.0.0","ruleset":"dnd5e-2014"},
+                                 "homebrew":{"items":[{"id":"odd_spoon","name":"Odd spoon","rulesetId":"dnd5e-2014"}]}})"})
+        catalog.addPack(grimoire::OrderedJson::parse(pack));
+    LibraryViewModel library;
+    library.setRuleset(QStringLiteral("dnd5e-2014"));
+    library.setCategory(QStringLiteral("items"));
+    const auto source = [&](const char* id) { return library.detail(QString::fromLatin1(id)).value("source").toString().toStdString(); };
+    CHECK(source("cellar_lamp") == "Cellar finds");
+    CHECK(source("odd_spoon") == "Unchecked items");
+    CHECK(source("longsword") == "SRD 5.1");
+    catalog = before;
+}
+
 TEST_CASE("quick search covers the five new categories too", "[ui][library][req-G15]") {
     LibraryViewModel library;
     const QVariantList groups = library.search(QStringLiteral("Fighter"), QString(), QStringLiteral("dnd5e-2014"), 8);

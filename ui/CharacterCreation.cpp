@@ -147,13 +147,17 @@ const std::vector<ClassMeta>& classMetaTable() {
     return table;
 }
 
-// the phone app's CASTER_TYPE: Full Caster, Half Caster or Martial
+// the phone app's CASTER_TYPE: Full Caster, Half Caster, Pact Magic or Martial
 QString casterTypeOf(const std::string& id, const OrderedJson& record) {
     const std::string base = withoutRulesetSuffix(id);
     if (base == "bard" || base == "cleric" || base == "druid" || base == "sorcerer" || base == "wizard") return QStringLiteral("Full Caster");
-    if (base == "paladin" || base == "ranger" || base == "warlock") return QStringLiteral("Half Caster");
+    if (base == "paladin" || base == "ranger") return QStringLiteral("Half Caster");
+    if (base == "warlock") return QStringLiteral("Pact Magic");
     if (base == "barbarian" || base == "fighter" || base == "monk" || base == "rogue") return QStringLiteral("Martial");
-    // a class of one's own: a casting ability makes it a caster
+    // any other class: the casting style its record states, and without one a casting ability makes it a caster
+    const std::string style = textMember(record, "spellcastingStyle");
+    if (style == "half") return QStringLiteral("Half Caster");
+    if (style == "pact") return QStringLiteral("Pact Magic");
     return record.is_object() && record.contains("spellcastingAbility") && record["spellcastingAbility"].is_string() ? QStringLiteral("Full Caster")
                                                                                                                      : QStringLiteral("Martial");
 }
@@ -308,7 +312,25 @@ QVariantMap CharacterCreation::creationOptions(const QString& rulesetId) const {
                                            return lower;
                                        }()}});
     }
-    return QVariantMap{{"species", species}, {"classes", classes}, {"backgrounds", backgrounds}};
+    // what a person made or imported for other rules, by kind: the lists say that it is there and why it is not shown
+    QVariantMap otherRules;
+    for (const char* type : {"race", "background", "class"}) {
+        const auto listed = [&](const std::string& of) { return std::string(type) == "class" ? content.classesFor(of) : content.recordsFor(type, of); };
+        const std::vector<const OrderedJson*> here = listed(ruleset);
+        QVariantList rows;
+        for (const QVariant& declared : RulesetService::instance().playable()) {
+            const QVariantMap other = declared.toMap();
+            const std::string otherId = other["id"].toString().toStdString();
+            if (otherId == ruleset) continue;
+            const std::vector<const OrderedJson*> there = listed(otherId);
+            const auto count = std::count_if(there.begin(), there.end(), [&](const OrderedJson* r) {
+                return std::find(here.begin(), here.end(), r) == here.end() && !sourceName(content, type, *r, false).startsWith(QStringLiteral("SRD"));
+            });
+            if (count > 0) rows.push_back(QVariantMap{{"count", static_cast<int>(count)}, {"label", other["label"]}});
+        }
+        otherRules[type] = rows;
+    }
+    return QVariantMap{{"species", species}, {"classes", classes}, {"backgrounds", backgrounds}, {"otherRules", otherRules}};
 }
 
 QVariantList CharacterCreation::subracesFor(const QString& raceId) const {

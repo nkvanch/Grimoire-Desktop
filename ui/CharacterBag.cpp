@@ -316,6 +316,16 @@ void CharacterBag::swapInfusion(const QString& infusionId, const QString& otherI
     });
 }
 
+QStringList CharacterBag::fittingItems(const QString& itemType) const {
+    const dnd5e::Vocabulary vocabulary = dnd5e::dnd5eVocabulary(vm_.content());
+    QStringList out;
+    for (const QVariant& v : inventory_) {
+        const QVariantMap row = v.toMap();
+        if (infusionFits(itemType.toStdString(), vm_.content().find(row["itemId"].toString().toStdString()), &vocabulary)) out << row["instanceId"].toString();
+    }
+    return out;
+}
+
 void CharacterBag::infuseItem(const QString& instanceId, const QString& infusionId, const QString& damageType) {
     infusionStep("Item infused", [&](CharacterDocument& c, const ItemCatalog* items) {
         return grimoire::infuseItem(c, instanceId.toStdString(), infusionId.toStdString(), damageType.toStdString(), items);

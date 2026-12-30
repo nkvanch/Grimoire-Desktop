@@ -3,6 +3,7 @@
 #include "ui/CharacterViewModelParts.h"
 #include "core/io/JsonMembers.h"
 #include "core/io/JsonParse.h"
+#include "core/ruleset/dnd5e/live/CharacterVitals.h"
 
 using namespace grimoire;
 
@@ -568,6 +569,13 @@ QVariantMap CharacterPlay::applyRequestedChanges(const QVariantList& changes) {
     out["reminder"] = QString::fromStdString(reminder);
     out["ok"] = true;
     return out;
+}
+
+QVariantMap CharacterPlay::roomReport() const {
+    if (!vm_.document_) return {};
+    const OrderedJson vitals = characterVitals(vm_.document_->entity(), recomputeDerived(*vm_.document_, &vm_.content()).derived, &vm_.content());
+    return {{"name", vm_.name_},     {"hp", vm_.shownHp_},           {"maxHp", vm_.shownMaxHp_},
+            {"ac", vm_.armorClass_}, {"rulesetId", vm_.rulesetId()}, {"vitals", QJsonDocument::fromJson(QByteArray::fromStdString(vitals.dump())).toVariant()}};
 }
 
 void CharacterPlay::newDay() {

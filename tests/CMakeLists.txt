@@ -93,6 +93,7 @@ add_executable(grimoire_tests
     test_srd_pack_numbers.cpp
     test_rule_book.cpp
     test_older_character.cpp
+    test_species_picks.cpp
     test_class_levels.cpp
     test_half_proficiency.cpp
     test_one_armor_one_shield.cpp

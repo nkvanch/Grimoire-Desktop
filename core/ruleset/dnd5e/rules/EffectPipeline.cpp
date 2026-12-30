@@ -919,13 +919,19 @@ OrderedJson deriveSenses(DerivedRun& r) {
         OrderedJson note;
     };
     std::vector<Sense> senses;
-    for (const Fx& ae : all) {
+    std::vector<const Fx*> givesSense;
+    for (const Fx& ae : all)
+        if (ae.type() == "grant_sense") givesSense.push_back(&ae);
+    // `senseExtends`: "if you already have it, its range increases by" that many feet, so these come after the ones that give a range
+    const auto extends = [](const Fx& ae) { return numberMember(ae.effect, "senseExtends"); };
+    std::stable_partition(givesSense.begin(), givesSense.end(), [&](const Fx* ae) { return extends(*ae) == 0; });
+    for (const Fx* given : givesSense) {
         if (beastForm) break;   // the beast's senses replace the character's
-        if (ae.type() != "grant_sense") continue;
+        const Fx& ae = *given;
         const std::string t = textMember(ae.effect, "senseType");
         if (t.empty()) continue;
-        const double range = numberOf(ae.effect, "senseRange").value_or(0);
         auto it = std::find_if(senses.begin(), senses.end(), [&](const Sense& s) { return s.type == t; });
+        const double range = it != senses.end() && extends(ae) != 0 ? it->range + extends(ae) : numberMember(ae.effect, "senseRange");
         const OrderedJson* senseNote = anyMember(ae.effect, "senseNote");
         Sense s{t, range, senseNote ? *senseNote : OrderedJson()};
         if (it == senses.end()) senses.push_back(s);

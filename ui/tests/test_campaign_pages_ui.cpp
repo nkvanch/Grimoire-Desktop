@@ -278,6 +278,14 @@ TEST_CASE("every kind of window opens with something in it, and a name on one la
     t.app.type(QStringLiteral("boardPageSearch"), QStringLiteral("selka"));
     t.app.click(QStringLiteral("boardPagePick"));
     CHECK(t.pages->board().size() == 6);
+    // each in a place of its own
+    QList<QRect> places;
+    for (const QVariant& v : t.pages->board()) {
+        const QVariantMap w = v.toMap();
+        const QRect here(w["x"].toInt(), w["y"].toInt(), w["w"].toInt(), w["h"].toInt());
+        for (const QRect& other : places) CHECK_FALSE(here.intersects(other));
+        places << here;
+    }
     // typing in the log's window, brought to the front first: the window stays, with the focus in it
     t.app.click(QStringLiteral("boardAdd_log"));
     t.app.type(QStringLiteral("boardLogField"), QStringLiteral("They met"));

@@ -15,6 +15,7 @@
 #include <QElapsedTimer>
 #include <QHash>
 #include <QHostAddress>
+#include <QJSEngine>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSettings>
@@ -394,6 +395,34 @@ TEST_CASE("a room that needs a packet this app cannot read says which, in the wi
     // stop the retries and let every socket on both ends be destroyed while the room is still alive, as the other tests do
     client.disconnectFromRoom();
     for (int i = 0; i < 40; ++i) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+}
+
+TEST_CASE("the DM is told the character's whole state, not only its hit points and AC", "[ui][session][audit]") {
+    SessionHost::Options o;
+    o.sessionId = "s";
+    TestRoom room(std::move(o));
+    auto& client = SessionClientService::instance();
+    struct Disconnector {
+        ~Disconnector() { SessionClientService::instance().disconnectFromRoom(); }
+    } disconnector;
+    client.connectToRoom(QStringLiteral("127.0.0.1"), room.port(), QStringLiteral("Pat"), QStringLiteral("char1"));
+    REQUIRE(waitUntil([&] { return client.connected(); }));
+
+    CharacterViewModel vm;
+    vm.openFile(QUrl::fromLocalFile(QStringLiteral(GRIMOIRE_FIXTURES_DIR "/synthetic/room-report.json")));
+    REQUIRE(vm.loaded());
+    QJSEngine page;   // the report goes through the page's JavaScript on its way
+    client.reportCharacter(page.fromScriptValue<QVariantMap>(page.toScriptValue(vm.play()->roomReport())));
+    REQUIRE(waitUntil([&] { return !room.host().state()["characters"].empty(); }));
+
+    const OrderedJson told = room.host().state()["characters"].begin().value();
+    CHECK(told["summary"]["name"] == vm.name().toStdString());
+    CHECK(told["vitals"]["conditions"] == OrderedJson::array({"poisoned"}));
+    CHECK(told["vitals"]["concentration"] == "bless");
+    CHECK(told["vitals"]["tempHp"] == 4);
+    CHECK(told["vitals"]["spellSlots"]["1"]["used"] == 2);
+    CHECK(told["vitals"]["defenses"]["resistances"] == OrderedJson::array({"fire", "slashing"}));
+    CHECK(told["vitals"]["passives"]["perception"].is_number());
 }
 
 // ── review findings: nothing leaves in the clear while the channel is settled, and the joiner may refuse a room that does not protect ──

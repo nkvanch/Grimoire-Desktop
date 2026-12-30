@@ -36,6 +36,9 @@ int infusionLimit(const OrderedJson& entity);
 // An item effect that starts at a level (`minLevel`): an infusion's by the class that infuses, any other by the character's.
 bool itemEffectReached(const OrderedJson& effect, const OrderedJson& feature, const OrderedJson& entity, const ItemCatalog* catalog);
 
+// Whether an item is of the kind an infusion says it goes on. That is free text ("wondrous item (boots)", "a suit of armor"), so this only sorts a list.
+bool infusionFits(const std::string& itemType, const OrderedJson* item, const dnd5e::Vocabulary* vocabulary = nullptr);
+
 // The pending choice of kind "infusion", taken.
 ChoiceResult applyInfusionChoice(CharacterDocument& character, const std::string& choiceId, const std::vector<std::string>& infusionIds,
                                  const ItemCatalog& catalog);

@@ -65,7 +65,8 @@ Flow {
 
     FontMetrics { id: metrics; font.family: Theme.fontUi; font.pixelSize: Theme.fontBodyLarge; font.weight: Font.DemiBold }   // as the picked one is drawn
     readonly property real widestLabel: {
-        let widest = 0
+        // a property of the metrics, so the labels are measured again once the font is set (a function call alone is not: every row came out too narrow)
+        let widest = metrics.averageCharacterWidth
         for (const o of shown) widest = Math.max(widest, Math.ceil(metrics.advanceWidth(labelOf(o))))
         return widest
     }

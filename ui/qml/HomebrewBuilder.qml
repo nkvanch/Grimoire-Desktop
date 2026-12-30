@@ -58,7 +58,7 @@ ColumnLayout {
     // title, what is wrong, save
     Rectangle {
         Layout.fillWidth: true
-        Layout.preferredHeight: 72
+        Layout.preferredHeight: Math.max(72, titleBlock.implicitHeight + Theme.space6)
         color: "transparent"
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
         RowLayout {
@@ -76,6 +76,7 @@ ColumnLayout {
                 Text { textFormat: Text.PlainText; id: kindBadge; anchors.centerIn: parent; text: (page.typeIcons[page.editType] || "") + "  " + page.kindLabel; color: Theme.typeColor(page.editType); font.family: Theme.fontUi; font.pixelSize: Theme.fontBody }
             }
             ColumnLayout {
+                id: titleBlock
                 Layout.fillWidth: true
                 spacing: Theme.space2
                 Text {
@@ -84,7 +85,7 @@ ColumnLayout {
                     text: (page.draft.name || "").trim().length > 0 ? page.draft.name.trim() : "New " + page.kindLabel
                     color: Theme.text; font.family: Theme.fontSerif; font.pixelSize: Theme.fontHeadlineLarge; font.weight: Font.DemiBold
                 }
-                Label { Layout.fillWidth: true; text: page.describeKind(page.editType); color: Theme.muted; font.pixelSize: Theme.fontBodyLarge }
+                Label { objectName: "kindLine"; Layout.fillWidth: true; text: page.describeKind(page.editType); color: Theme.muted; font.pixelSize: Theme.fontBodyLarge; wrapMode: Text.Wrap; elide: Text.ElideNone }
             }
             Rectangle {
                 id: statusChip

@@ -67,6 +67,11 @@ An app version says little about whether two devices can talk; what matters is w
   (raised from 20 characters, about 103 bits, on 2026-11-26 after the phone's review).
 - A role is granted by the room's policy or by the host and never by asking: a returning participant may ask for roles and is given none it was not already given (the DM seat waits for the host under the `manual` policy). Every operation is the sender's (the room reads who from the connection, not from the packet). A connection that has not said `hello` has no one to be.
 - Tested in `tests/test_session.cpp` (`req-LIVE-SEC-001`, `req-LIVE-SEC-002`, `req-LIVE-AUTH-002`).
+- **What a device tells the DM of its character is one list in both apps (2026-12-30).** `player.report_character` carries temporary hit
+  points, speed, exhaustion, conditions, concentration, death saves, limited uses, spell slots, passive scores, defenses and running effects.
+  Built by `src/session/characterVitals.ts` on the phone and `core/ruleset/dnd5e/live/CharacterVitals` here; `expected.vitals` of the shared
+  cases compares them. A list has at most 64 rows and a text of one at most 80 letters: the sender cuts to that, since a room refuses the
+  whole report over one that is longer. The desktop room counts bytes and takes 240, so 80 letters of any script fit.
 - **One character, one connected player (2026-12-09, audit finding 14).** The DM's tracker follows a report by its `characterId`, and the
   DM's sealed sends go to the player whose `hello` named it, so the desktop room refuses a `player.report_character` whose character a
   connected participant other than the sender holds (by its hello or its last report) with `character-taken`, and turns away a `hello`
@@ -417,6 +422,9 @@ When the host's computer goes, the co-host starts the room again from its replic
   (long_rest 2), phone `8bd37898` and `0c18c795` (2026-12-09). A class with no Spellcasting yet (a 2014 Ranger 1) does not count as casting, as on
   the phone. A character pinned to an earlier revision keeps the earlier rule in both apps; the parity comparison runs the current ones (fixtures
   re-exported 2026-12-09). A hit die heals with `hp.conModApplied`, the modifier the hit point maximum follows (short_rest 2), as the phone reads it.
+- **The two apps have every operation at the same revision (2026-12-29).** The phone had taken over level_up 5, long_rest 2 and
+  ability_score_improvement 3 without raising its own numbers, so it refused those three steps to every character pinned by the desktop.
+  `parity/operations.json` (written by the phone's export) lists the phone's revisions and `test_pinning_dnd5e.cpp` compares them: raise a revision in both.
 
 ## Parity fixtures
 

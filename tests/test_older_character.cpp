@@ -3,6 +3,7 @@
 #include "tests/TestSupport.h"
 #include "core/io/JsonMembers.h"
 #include "core/ruleset/dnd5e/homebrew/Preview.h"
+#include "core/ruleset/dnd5e/rules/EffectPipeline.h"
 #include "core/ruleset/dnd5e/rules/Leveling.h"
 #include "core/ruleset/dnd5e/rules/OlderCharacter.h"
 #include "core/ruleset/dnd5e/rules/Rest.h"
@@ -234,6 +235,32 @@ TEST_CASE("a spell still to be picked is asked for as today", "[older-character]
     CHECK(correctOlderCharacter(doc.entity(), now));
     CHECK(textMember(doc.entity()["choices"][1]["definition"], "prompt") == "Any list.");
     CHECK(textMember(objectOrEmpty(doc.entity()["choices"][1]["definition"], "spellFilter"), "lists") == "any");
+}
+
+TEST_CASE("an item infused before the rule was right does what today's infusion does", "[older-character][infusions]") {
+    const auto lenses = [](const char* effect) {
+        OrderedJson f = trait("infusion_lenses", 0, "item", "infusion_lenses");
+        f["effects"] = OrderedJson::array({json(effect)});
+        return f;
+    };
+    ItemCatalog c;
+    OrderedJson pack{{"rules", {{"infusions", {{"records", OrderedJson::array()}}}}}};
+    pack["rules"]["infusions"]["records"].push_back(
+        OrderedJson{{"id", "lenses"},
+                    {"name", "Lenses"},
+                    {"minLevel", 2},
+                    {"feature", lenses(R"({"type":"grant_sense","senseType":"darkvision","senseRange":60,"senseExtends":60})")}});
+    c.addPack(pack);
+
+    CharacterDocument doc = character("", "[]", OrderedJson::array({trait("glow", 0, "race", "lantern_folk")}));
+    doc.entity()["features"][0]["effects"] = json(R"([{"type":"grant_sense","senseType":"darkvision","senseRange":60}])");
+    doc.entity()["features"][0]["isActive"] = true;
+    doc.entity()["knownInfusionIds"] = {"lenses"};
+    doc.entity()["inventory"]["equipped"] = json(R"([{"id":"hat","itemId":"hat","quantity":1,"attuned":false,"infusedWith":"lenses"}])");
+    doc.entity()["inventory"]["equipped"][0]["features"] = OrderedJson::array({lenses(R"({"type":"grant_sense","senseType":"darkvision","senseRange":60})")});
+    const auto sees = [&](const CharacterDocument& d) { return recomputeDerived(d, &c).derived["senses"][0]["range"].get<int>(); };
+    CHECK(sees(doc) == 60);
+    CHECK(sees(corrected(doc, c)) == 120);
 }
 
 TEST_CASE("an old copy of a trait becomes today's when it is behind", "[older-character]") {

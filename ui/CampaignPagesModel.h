@@ -87,6 +87,8 @@ public:
     Q_INVOKABLE void clearTable();
 
     Q_INVOKABLE QString addWindow(const QString& kind, const QString& ref, int x, int y);
+    // the same where no other window is: at x, y, or else in the free place beside or under another one that is nearest to it
+    Q_INVOKABLE QString layWindow(const QString& kind, const QString& ref, int x, int y);
     Q_INVOKABLE void placeWindow(const QString& id, int x, int y, int w, int h);
     Q_INVOKABLE void raiseWindow(const QString& id);
     Q_INVOKABLE void setWindowText(const QString& id, const QString& text);

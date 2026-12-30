@@ -111,7 +111,11 @@ std::string describeEffect(const OrderedJson& e) {
     if (type == "grant_immunity") return "Immune to " + target;
     if (type == "condition_immunity") return "Immune to being " + target;
     if (type == "suppress_condition_effects") return "Ignores " + target + " effects";
-    if (type == "grant_sense") return textMember(e, "senseType", "sense") + " " + numberText(numberMember(e, "senseRange")) + " ft";
+    if (type == "grant_sense") {
+        const double more = numberMember(e, "senseExtends");
+        return textMember(e, "senseType", "sense") + " " + numberText(numberMember(e, "senseRange")) + " ft" +
+               (more != 0 ? ", or " + numberText(more) + " ft more than you have" : "");
+    }
     if (type == "grant_movement") return textMember(e, "movementType", "move") + " " + numberText(numberMember(e, "movementRange")) + " ft";
     if (type == "grant_spell") return "Grants spells";
     return {};

@@ -207,6 +207,7 @@ Item {
     readonly property bool hasPreparing: character.play.spellCards.length >= 0 && character.spells.preparedClasses().length > 0
     ReplaceSpellDialog { id: replaceSpellDialog; character: root.viewModel }
     HitPointRecalcDialog { id: hitPointRecalcDialog; character: root.viewModel }
+    SpeciesPicksDialog { id: speciesPicksDialog; character: root.viewModel }
     PrepareSpellsDialog { id: prepareSpellsDialog; objectName: "prepareSpellsDialog"; character: root.viewModel }
     ReplacePoolOptionDialog { id: replacePoolOptionDialog; character: root.viewModel }
     ChangeBackgroundDialog {
@@ -272,6 +273,7 @@ Item {
         anchors.right: parent.right
         character: character
         previewDialog: previewDialog
+        speciesPicksDialog: speciesPicksDialog
         root: root
     }
 
